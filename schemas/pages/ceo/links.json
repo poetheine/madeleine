@@ -1,0 +1,28 @@
+{
+  "$schema": "../../page.schema.json",
+  "id": "ceo.links",
+  "persona": "ceo",
+  "route": "links",
+  "title": "링크",
+  "view": "list",
+  "source": { "table": "portal.links", "order": ["url"] },
+  "summary": ["label", "url"],
+  "cells": [
+    { "key": "url", "label": "주소", "type": "text", "required": true, "placeholder": "https://… · obsidian://open · obsidian://search · vscode://file" },
+    { "key": "label", "label": "이름", "type": "text", "placeholder": "비면 호스트를 보인다 (200자까지)" },
+    {
+      "key": "lens",
+      "label": "보이는 페르소나 (비면 붙은 키워드를 따름)",
+      "type": "checkbox-group",
+      "options": [
+        { "value": "ceo", "label": "CEO" },
+        { "value": "writer", "label": "작가" },
+        { "value": "trader", "label": "트레이더" },
+        { "value": "parent", "label": "부모" }
+      ]
+    },
+    { "key": "labelIds", "label": "레이블", "type": "checkbox-group", "options": { "from": "portal.labels", "value": "id", "label": "name", "order": ["position"] } },
+    { "key": "note", "label": "메모", "type": "textarea", "rows": 2 }
+  ],
+  "note": "같은 주소는 한 줄 — 키워드 여럿이 나눠 쓴다. 이름 · 주소를 고치면 그 링크를 쓰는 모든 키워드에 보인다 (plan-ceo-keyword-board.md 19-6 · 20-4)"
+}

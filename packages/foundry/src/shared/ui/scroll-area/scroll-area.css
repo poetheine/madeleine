@@ -1,0 +1,17 @@
+/* 떠 있는 스크롤바 (ScrollArea.tsx). 높이는 쓰는 쪽이 정한다. 손잡이는 같은 칸의 오른쪽 끝에 겹친다 — 글을 가리지 않으려면 쓰는 쪽이 --scroll-gutter만큼 오른쪽을 비운다 */
+.scroll-area { --scroll-gutter: 12px; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; }
+.scroll-area > * { grid-area: 1 / 1; }
+.scroll-area__view { min-width: 0; min-height: 0; overflow: hidden auto; }
+/* 누르는 자리는 12px, 보이는 것은 그 안의 6px */
+.scroll-area__thumb { justify-self: end; align-self: start; box-sizing: border-box; width: var(--scroll-gutter); padding: 2px 3px; touch-action: none; opacity: 0; transition: opacity 150ms; }
+.scroll-area__thumb::before { content: ''; display: block; height: 100%; border-radius: var(--radius-pill); background: var(--line-strong); }
+.scroll-area__thumb:is(:hover, [data-drag])::before { background: var(--muted); }
+.scroll-area:is(:hover, [data-scrolling]) > .scroll-area__thumb, .scroll-area:has(> .scroll-area__view :focus-visible) > .scroll-area__thumb, .scroll-area__thumb[data-drag] { opacity: 1; }
+.scroll-area__thumb[hidden] { display: none; }
+
+@media (forced-colors: none) {
+  .scroll-area__view { scrollbar-width: none; }
+  .scroll-area__view::-webkit-scrollbar { display: none; } /* scrollbar-width를 모르는 Safari */
+}
+@media (forced-colors: active) { .scroll-area__thumb { display: none; } } /* 사람이 고른 색의 기본 막대를 쓴다 */
+@media (prefers-reduced-motion: reduce) { .scroll-area__thumb { transition: none; } }

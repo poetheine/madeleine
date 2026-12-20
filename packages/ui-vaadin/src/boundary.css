@@ -1,0 +1,163 @@
+/* Vaadin에 우리 토큰을 입히는 경계. 색과 부품 규칙은 [data-ui-lib='vaadin'] 아래로만 — 밖의 요소를 바꾸지 않는다.
+   크기의 눈금만 html에 적는다: Vaadin이 거기서 공통 여백을 계산하므로 경계에 적으면 안쪽이 안 따라온다. --vaadin-* 이름은 Vaadin만 읽는다.
+   색은 거꾸로 경계에 적는다 — 한 덩이만 어둡게 한 자리에서도 맞게 (docs/plan/plan-design-system.md 4-4절의 잰 결과) */
+html {
+  --vaadin-padding-xs: var(--space-2);
+  --vaadin-padding-s: var(--space-3);
+  --vaadin-padding-m: var(--space-4);
+  --vaadin-padding-l: var(--space-5);
+  --vaadin-padding-xl: var(--space-6);
+  --vaadin-gap-xs: var(--space-2);
+  --vaadin-gap-s: var(--space-3);
+  --vaadin-gap-m: var(--space-4);
+  --vaadin-gap-l: var(--space-5);
+  --vaadin-gap-xl: var(--space-6);
+  --vaadin-radius-s: var(--radius-small);
+  --vaadin-radius-m: var(--radius-control);
+  --vaadin-radius-l: var(--radius-box);
+}
+[data-ui-lib='vaadin'] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+
+  /* 물려 들어가는 값 */
+  font-family: var(--font-family);
+  font-size: var(--font-sm);
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-align: start;
+  text-transform: none;
+  color: var(--text);
+
+  /* 색 */
+  --vaadin-text-color: var(--text);
+  --vaadin-text-color-secondary: var(--muted);
+  --vaadin-text-color-disabled: color-mix(in srgb, var(--text) 50%, var(--panel));
+  --vaadin-background-color: var(--panel);
+  --vaadin-background-container: color-mix(in srgb, var(--text) 5%, var(--panel));
+  --vaadin-background-container-strong: color-mix(in srgb, var(--text) 10%, var(--panel));
+  --vaadin-border-color: var(--line);
+  --vaadin-border-color-secondary: var(--line);
+  --vaadin-focus-ring-color: var(--accent);
+
+  /* 입력 칸: native · primeui 칸과 같은 높이 (--ligand-field-*) */
+  --vaadin-field-default-width: 100%;
+  --vaadin-field-baseline-input-height: var(--ligand-field-height);
+  --vaadin-input-field-padding: var(--ligand-field-padding-y) var(--ligand-field-padding-x);
+  --vaadin-input-field-value-font-size: var(--ligand-font-size-md);
+  --vaadin-input-field-value-line-height: var(--ligand-field-line);
+  --vaadin-input-field-placeholder-color: var(--muted);
+  --vaadin-input-field-error-color: var(--error);
+  --vaadin-input-field-error-font-size: var(--font-xs);
+  --vaadin-input-field-border-color: var(--line-strong);
+  --vaadin-input-field-disabled-background: var(--fill-off);
+  --vaadin-input-field-disabled-text-color: var(--text-off);
+  --vaadin-checkbox-size: var(--ligand-check-size);
+  --vaadin-checkbox-label-font-size: var(--ligand-font-size-sm);
+  --vaadin-checkbox-border-color: var(--muted);
+  --vaadin-radio-button-size: var(--ligand-check-size);
+  --vaadin-radio-button-label-font-size: var(--ligand-font-size-sm);
+  --vaadin-radio-button-border-color: var(--muted);
+
+  /* 날짜 */
+  --vaadin-date-picker-date-selected-background: var(--accent);
+  --vaadin-date-picker-date-selected-color: var(--ligand-color-on-primary);
+  --vaadin-date-picker-date-today-color: var(--accent);
+
+  /* 탭 · 옆 패널 · 단추 · 표 */
+  --vaadin-tab-font-size: var(--font-sm);
+  --vaadin-side-nav-item-font-size: var(--font-sm);
+  --vaadin-side-nav-label-font-size: var(--font-xs);
+  --vaadin-button-font-size: var(--font-sm);
+  --vaadin-button-height: var(--control-h);
+  --vaadin-button-padding: 0 var(--space-4);
+  --vaadin-button-line-height: var(--control-line);
+  --vaadin-button-label-wrap: nowrap;
+  --vaadin-button-background: var(--panel);
+  --vaadin-card-background: var(--panel);
+  --vaadin-card-title-font-size: var(--font-sm);
+  --vaadin-card-title-color: var(--muted);
+  --vaadin-grid-header-font-size: var(--font-sm);
+  --vaadin-grid-cell-padding: var(--space-2) var(--space-3);
+}
+/* 폼 칸은 Ligand가 잡은 자리(.lig-field)를 채운다 */
+[data-ui-kind='cell'] { height: 100%; }
+[data-ui-kind='cell'] > :is(vaadin-text-field, vaadin-text-area, vaadin-number-field, vaadin-integer-field, vaadin-select, vaadin-date-picker) { width: 100%; height: 100%; min-height: var(--ligand-field-height); }
+[data-ui-kind='cell']:has(> .ui-vaadin-refused) > :is(vaadin-number-field, vaadin-date-picker) { height: auto; } /* 알림 줄이 붙어도 칸 높이는 그대로 */
+.ui-vaadin-refused { display: block; padding-top: var(--space-1); color: var(--error); font-size: var(--font-xs); }
+/* 폼에 남아 있는 옛 값(선택지에 없음 · 읽을 수 없음): 자리 글이지만 값이라 글자색으로 */
+.ui-vaadin-old { font-size: var(--ligand-font-size-sm); line-height: var(--ligand-option-height); }
+[data-ui-lib='vaadin'] .ui-vaadin-old-shown { --vaadin-input-field-placeholder-color: var(--text); }
+/* 올림: 바탕은 그대로 두고 테두리만 (docs/design/design-ui-parts.md 1-2절) */
+[data-ui-lib='vaadin'] :is(vaadin-text-field, vaadin-text-area, vaadin-number-field, vaadin-integer-field, vaadin-select, vaadin-date-picker):hover:not([disabled], [invalid]) { --vaadin-input-field-border-color: var(--text); }
+/* 고른 값은 항목 부품이라 글자와 줄 높이를 따로 정한다: 그대로 두면 21px 줄이라 칸이 37px가 된다 */
+[data-ui-lib='vaadin'] :is(vaadin-select-item[slot='value'], vaadin-select-value-button > *) { font-size: var(--ligand-font-size-md); line-height: var(--ligand-field-line); }
+[data-ui-lib='vaadin'] vaadin-select::part(toggle-button) { color: var(--muted); }
+/* 묶음: Ligand의 판(.lig-field-size--options)과 같은 사이 · 높이 · 굵기 — 보기와 고치기에서 줄이 같은 자리에서 바뀌게 */
+[data-ui-kind='cell-group'] {
+  display: flex; flex-wrap: wrap; align-content: start; align-items: center; column-gap: var(--ligand-spacing-md); box-sizing: border-box; padding: 0 var(--ligand-field-padding-x);
+  --vaadin-gap-xs: 0px;
+  --vaadin-gap-xl: var(--ligand-spacing-md);
+  --vaadin-padding-block-container: var(--ligand-option-padding-y, 6px);
+  --vaadin-input-field-border-width: 0px; /* 묶음 둘레의 투명한 선 — 강제 색에서 검은 줄로 드러난다 */
+  --vaadin-checkbox-label-font-weight: 400;
+  --vaadin-radio-button-label-font-weight: 400;
+}
+[data-ui-kind='cell-group'] :is(vaadin-checkbox, vaadin-radio-button) { --vaadin-input-field-border-width: 1px; align-content: center; min-height: var(--ligand-option-height); }
+/* 펼침 판은 글자 모양을 처음 값으로 되돌린다(font: initial) → 판에 든 것의 크기를 다시 정한다 */
+[data-ui-lib='vaadin'] :is(vaadin-select-item, vaadin-menu-bar-item) { font-size: var(--font-sm); line-height: 1.5; }
+[data-ui-lib='vaadin'] vaadin-select-list-box { --vaadin-item-checkmark-display: block; } /* 고른 값 자리에 든 같은 항목에는 빈 자리를 두지 않게 목록에만 */
+/* 고른 것의 색: Vaadin 기본은 글자색(검정) */
+[data-ui-lib='vaadin'] vaadin-checkbox[checked]:not([readonly]) { --vaadin-checkbox-background: var(--accent); --vaadin-checkbox-checkmark-color: var(--ligand-color-on-primary); }
+[data-ui-lib='vaadin'] vaadin-radio-button[checked]:not([readonly]) { --vaadin-radio-button-background: var(--accent); --vaadin-radio-button-dot-color: var(--ligand-color-on-primary); }
+[data-ui-lib='vaadin'] :is(vaadin-dialog > *, vaadin-confirm-dialog > *, vaadin-date-picker-overlay-content) { font-size: var(--font-sm); line-height: 1.5; }
+
+/* 단추의 상태 (docs/design/design-ui-parts.md 1-1절). 실제 화면에서는 날짜 칸의 "오늘 · 취소"(맨 단추)만 이 단추다 */
+[data-ui-lib='vaadin'] {
+  vaadin-button:hover { background-color: var(--fill-hover); }
+  vaadin-button:active { background-color: var(--fill-press); }
+  vaadin-button[theme~='tertiary']:hover { background-color: var(--fill-hover-clear); }
+  vaadin-button[theme~='tertiary']:active { background-color: var(--fill-press-clear); }
+  vaadin-button[theme~='primary']:not([theme~='error']):hover { background-color: var(--accent-hover); }
+  vaadin-button[theme~='primary']:not([theme~='error']):active { background-color: var(--accent-press); }
+  vaadin-button[theme~='error']:not([theme~='primary']) { color: var(--error); }
+  vaadin-button[theme~='error']:not([theme~='primary']):active { background-color: var(--fill-press-danger); }
+  vaadin-button[theme~='error'][theme~='primary']:is(:hover, :active) { background-color: var(--error); }
+  vaadin-button[disabled][disabled] { border-color: transparent; background-color: var(--fill-off); color: var(--text-off); opacity: 1; }
+}
+
+/* 움직임 (docs/plan/plan-micro-interactions.md 5절): 이 변수는 물려받지 않게 등록돼 있어 감싸개가 아니라 부품 태그에 적는다. 길이는 tokens.css에만 있고, 움직임 줄이기도 거기서 0이 된다.
+   Vaadin은 닫힘을 여는 움직임의 되감기로 그린다 → 뒤집은 가속을 주어야 바로 떠난다 */
+[data-ui-lib='vaadin'] :is(vaadin-dialog, vaadin-confirm-dialog) {
+  --vaadin-overlay-animation-duration: var(--motion-base);
+  --vaadin-overlay-animation-timing-function: var(--motion-ease);
+  --vaadin-overlay-scale-closed: 0.98;
+}
+[data-ui-lib='vaadin'] :is(vaadin-menu-bar-submenu, vaadin-select, vaadin-date-picker) {
+  --vaadin-overlay-animation-duration: var(--motion-quick);
+  --vaadin-overlay-animation-timing-function: var(--motion-ease);
+  --vaadin-overlay-translate-closed: 0 -4px;
+}
+[data-ui-lib='vaadin'] :is(vaadin-dialog, vaadin-confirm-dialog, vaadin-menu-bar-submenu, vaadin-select, vaadin-date-picker)[closing] {
+  --vaadin-overlay-animation-duration: var(--motion-quick);
+  --vaadin-overlay-animation-timing-function: var(--motion-ease-turned);
+}
+
+/* ── 아래는 시험 화면의 감싸개(trial/)만 쓴다 ── */
+[data-ui-kind='menu'] { width: auto; --vaadin-button-padding: 0; --vaadin-button-height: 30px; --vaadin-button-background: transparent; }
+[data-ui-kind='menu'] vaadin-menu-bar { min-width: 30px; }
+[data-ui-kind='menu'] vaadin-menu-bar-button { width: 30px; border: 0; }
+[data-ui-kind='menu'] vaadin-menu-bar-button::part(suffix) { display: none; } /* 펼침 화살표는 늘 그린다 — 끄는 설정이 없다 */
+[data-ui-kind='nav'] svg { display: block; }
+.ui-vaadin-badge { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--radius-control); background: var(--accent); color: #fff; font-weight: 700; }
+.ui-vaadin-menu-heading { font-size: var(--font-xs); color: var(--muted); }
+.ui-vaadin-menu-row { display: inline-flex; align-items: center; gap: var(--space-3); }
+.ui-vaadin-menu-row small { color: var(--muted); font-size: var(--font-xs); }
+[data-ui-kind='drawer'] { --vaadin-overlay-viewport-inset: 0px; --vaadin-dialog-border-radius: var(--radius-drawer); }
+[data-ui-kind='drawer'] vaadin-dialog::part(overlay) { height: 100dvh !important; max-height: none; } /* 아래 8px 틈은 Dialog가 안에서 정해 변수로 못 없앤다 */
+[data-ui-lib='vaadin'] vaadin-button[theme~='primary'] { --vaadin-button-background: var(--accent); --vaadin-button-text-color: var(--ligand-color-on-primary); }
+[data-ui-lib='vaadin'] vaadin-button[theme~='primary'][theme~='error'] { --vaadin-button-background: var(--error); }
+[data-ui-kind='confirm'] { --vaadin-confirm-dialog-max-width: var(--svc-dialog-w); }

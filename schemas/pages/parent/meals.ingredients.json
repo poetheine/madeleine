@@ -1,0 +1,18 @@
+{
+  "$schema": "../../page.schema.json",
+  "id": "parent.meals.ingredients",
+  "persona": "parent",
+  "route": "meals/ingredients",
+  "title": "재료",
+  "view": "list",
+  "source": { "table": "parent.recipe_ingredients", "order": ["recipeId", "id"] },
+  "summary": ["recipeId", "name", "qty", "grams", "foodId"],
+  "cells": [
+    { "key": "recipeId", "label": "레시피", "type": "select", "required": true, "options": { "from": "parent.recipes", "value": "id", "label": "name" } },
+    { "key": "name", "label": "재료", "type": "text", "required": true, "placeholder": "예: 두부" },
+    { "key": "qty", "label": "양 (보이는 글자)", "type": "text", "placeholder": "예: 1모" },
+    { "key": "grams", "label": "그램 (계산용)", "type": "number" },
+    { "key": "foodId", "label": "식품 (영양 성분)", "type": "select", "options": { "from": "portal.foods", "value": "id", "label": "name" } }
+  ],
+  "note": "그램과 식품을 둘 다 적은 재료만 영양에 들어간다"
+}

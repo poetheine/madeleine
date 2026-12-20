@@ -1,0 +1,63 @@
+/* 책별 메인 (이슈 #162 걸음 2). 스타일은 .book-main 아래로만, 값은 tokens.css 이름. 움직임은 두지 않는다 */
+.book-main {
+  --bm-fact-min: 150px; /* 책 정보 한 칸의 최소 폭 */
+  --bm-check-min: 240px; /* 점검 카드 하나의 최소 폭 */
+  --bm-pair-min: 320px; /* 세트 · 매거진 칸의 최소 폭 */
+  --bm-ring: 96px; /* 고리 지름 */
+  --bm-tall: 70vh; /* 긴 표의 높이 — 넘치면 칸 안에서 밀린다 */
+}
+.book-main .bm-note { margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+.bm-section { min-width: 0; }
+.bm-section .section-title { margin: 0 0 var(--space-3); }
+.bm-section__more { margin-left: var(--space-3); font-size: var(--font-sm); font-weight: 400; color: var(--muted); }
+
+/* 작가 차례: 이 화면에서 맨 먼저 볼 것 */
+.bm-turns { list-style: none; margin: 0; padding: 0; border: 1px solid var(--accent); border-radius: var(--radius-box); background: var(--panel); }
+.bm-turns li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); padding: var(--space-3) var(--space-4); overflow-wrap: anywhere; }
+.bm-turns li + li { border-top: 1px solid var(--line); }
+.bm-turns__id { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.bm-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--bm-fact-min)), 1fr)); gap: var(--space-4); margin: 0; }
+.bm-facts > div { padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-box); background: var(--panel); min-width: 0; }
+.bm-facts dt { font-size: var(--font-sm); color: var(--muted); }
+.bm-facts dd { margin: var(--space-1) 0 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.bm-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--bm-check-min)), 1fr)); gap: var(--space-4); }
+.bm-checks > * { min-width: 0; }
+.bm-checks__main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-5); }
+.bm-checks ul { list-style: none; margin: 0; padding: 0; font-size: var(--font-sm); font-variant-numeric: tabular-nums; }
+.bm-counts { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-5); margin: 0; }
+
+.bm-ring { position: relative; flex: none; display: grid; place-items: center; width: var(--bm-ring); height: var(--bm-ring); font-size: var(--font-lg); }
+.bm-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; }
+.bm-ring circle { fill: none; stroke: var(--line); stroke-width: 4; }
+.bm-ring .bm-ring__on { stroke: var(--accent); }
+
+.bm-bar { display: block; min-width: 48px; height: 8px; border-radius: var(--radius-pill); background: var(--line); overflow: hidden; }
+.bm-bar > span { display: block; height: 100%; background: var(--accent); }
+.bm-bar[data-soft] > span { background: var(--muted); }
+.bm-checks .bm-bars li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(48px, 3fr) minmax(6em, auto); align-items: center; gap: var(--space-3); padding: 2px 0; }
+.bm-bars__name { overflow-wrap: anywhere; }
+.bm-bars__none { color: var(--muted); }
+.bm-bars__value { white-space: nowrap; text-align: right; }
+
+.bm-chip { display: inline-block; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-pill); font-size: var(--font-xs); }
+.bm-chip[data-turn='author'] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.bm-step { display: inline-flex; align-items: center; gap: var(--space-2); font-variant-numeric: tabular-nums; }
+.bm-step .bm-bar { width: 48px; }
+.bm-step[data-soft] { color: var(--muted); font-style: italic; }
+.bm-issues { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
+.bm-issue { font-variant-numeric: tabular-nums; }
+
+/* 긴 표: 바깥 칸이 가로 · 세로로 밀리고 머리 줄이 남는다 (표의 제 칸 .table-wrap은 밀지 않게 푼다) */
+.bm-tall { max-height: var(--bm-tall); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-box); background: var(--panel); }
+.bm-tall .table-wrap { overflow: visible; border: 0; background: none; }
+.bm-tall .data-table th { position: sticky; top: 0; z-index: 1; background: var(--panel); box-shadow: inset 0 -1px 0 var(--line); }
+.book-main .data-table .sentence { display: inline-block; min-width: 8em; overflow-wrap: anywhere; }
+.bm-items > summary { cursor: pointer; font-size: var(--font-sm); }
+.bm-items[open] > summary { margin-bottom: var(--space-3); }
+.book-main :is(.bm-tall, .bm-items > summary, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.bm-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--bm-pair-min)), 1fr)); gap: var(--space-5); align-items: start; }
+
+.bm-more { margin-top: var(--space-4); }

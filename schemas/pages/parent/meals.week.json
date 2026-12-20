@@ -1,0 +1,89 @@
+{
+  "$schema": "../../page.schema.json",
+  "id": "parent.meals.week",
+  "persona": "parent",
+  "route": "meals",
+  "title": "이번 주 식단",
+  "view": "week-grid",
+  "source": {
+    "table": "parent.meals",
+    "week": "date",
+    "order": [
+      "date",
+      "slot"
+    ]
+  },
+  "group": {
+    "rows": "slot",
+    "columns": "date"
+  },
+  "summary": [
+    "menu",
+    "date",
+    "slot",
+    "who"
+  ],
+  "cells": [
+    {
+      "key": "menu",
+      "label": "메뉴",
+      "type": "text",
+      "placeholder": "예: 된장국 · 계란말이"
+    },
+    {
+      "key": "recipes",
+      "label": "레시피",
+      "type": "checkbox-group",
+      "options": {
+        "from": "parent.recipes",
+        "value": "id",
+        "label": "name"
+      }
+    },
+    {
+      "key": "who",
+      "label": "누구",
+      "type": "checkbox-group",
+      "options": {
+        "from": "portal.members",
+        "value": "id",
+        "label": "name"
+      }
+    },
+    {
+      "key": "note",
+      "label": "메모",
+      "type": "textarea",
+      "rows": 2
+    },
+    {
+      "key": "slot",
+      "label": "끼니",
+      "type": "select",
+      "options": [
+        {
+          "value": "breakfast",
+          "label": "아침"
+        },
+        {
+          "value": "lunch",
+          "label": "점심"
+        },
+        {
+          "value": "dinner",
+          "label": "저녁"
+        },
+        {
+          "value": "snack",
+          "label": "간식"
+        }
+      ]
+    },
+    {
+      "key": "date",
+      "label": "날짜",
+      "type": "date"
+    }
+  ],
+  "nutrition": "meal"
+}

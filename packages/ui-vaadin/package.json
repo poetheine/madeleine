@@ -1,0 +1,35 @@
+{
+  "name": "@madeleine/ui-vaadin",
+  "private": true,
+  "license": "MIT",
+  "description": "Vaadin 웹 컴포넌트를 가두는 꾸러미: 폼 칸의 어댑터와 사용 통계를 끊는 자리",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./button": "./src/button.tsx",
+    "./statistics-alias": "./src/statistics-alias.ts",
+    "./statistics-off": "./src/statistics-off.ts"
+  },
+  "sideEffects": [
+    "**/*.css",
+    "./src/statistics-off.ts"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@madeleine/ligand": "workspace:*",
+    "@vaadin/react-components": "25.3.7"
+  },
+  "peerDependencies": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "typescript": "7.0.2"
+  }
+}

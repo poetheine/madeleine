@@ -1,0 +1,21 @@
+{
+  "name": "@madeleine/icons",
+  "private": true,
+  "license": "MIT",
+  "description": "아이콘 자료와 그리는 컴포넌트 하나 (docs/plan/plan-icon-policy.md, 이슈 #143). 모양은 Lucide 1.86.0에서 쓰는 것만 떠 둔 글 자료다. 저작권 글은 LICENSES.md",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "react": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "react": "19.3.0",
+    "typescript": "7.0.2"
+  }
+}

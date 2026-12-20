@@ -1,0 +1,2 @@
+.kb-ask { margin: 0 0 var(--space-2); padding: var(--space-2); border: 1px solid var(--warn-line); border-radius: var(--radius-small); background: var(--warn-bg); font-size: var(--font-xs); }
+.kb-ask .btn { scroll-margin-block: calc(var(--app-top) + var(--space-5)) calc(var(--app-bottom) + 6rem); }

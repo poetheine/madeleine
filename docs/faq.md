@@ -1,0 +1,157 @@
+# FAQ
+
+[한국어](./ko/faq.md) · [Get started](./get-started.md)
+
+- [It does not start](#it-does-not-start)
+- [Your data](#your-data)
+- [Updating](#updating)
+- [The screens](#the-screens)
+- [Other questions](#other-questions)
+
+## It does not start
+
+Look for the text in your terminal. The messages are in Korean.
+
+| Message | Why, and what to do |
+|---|---|
+| `Node 24 이상이 있어야 한다` | Your Node.js is too old. Install a newer one, **open a new terminal**, and try again |
+| `필요한 꾸러미가 아직 깔려 있지 않다` | Packages are missing. Run `pnpm install` in the `madeleine` folder first |
+| `이미 켜져 있다` | It is already running in another terminal. Open the address shown with the message |
+| `번호 19130(화면)를 다른 프로그램이 쓰고 있다` | Another program uses the port. Stop that program, or [change the port](#how-do-i-change-the-port) |
+| `다른 프로그램의 폴더가 이미 있다` | There is another folder named `~/.madeleine`. It was not touched. Rename it, or give another empty folder with the environment variable `MADELEINE_DATA_DIR` |
+| `내장 DB가 이미 켜져 있다` | The database is in use. If you have just stopped the app, wait a few seconds. Do not delete the `db.lock` file: two programs could then open the data together and damage it |
+
+If yours is not here, open an [issue](https://github.com/poetheine/madeleine/issues) with the text from the terminal and your operating system.
+
+### How do I change the port?
+
+Write this in `~/.madeleine/config.json` and start again. Create the file if it is not there.
+
+```json
+{ "port": 19140 }
+```
+
+The API uses the next number (`19141`). The address changes, so unfinished text that was only in the browser does not follow.
+
+### The install warns about `@esbuild-kit`
+
+You can ignore it. A development tool uses those packages internally, and the running app does not.
+
+## Your data
+
+### Where is it saved?
+
+In `.madeleine`, a hidden folder in your home folder.
+
+| System | Place | How to open it |
+|---|---|---|
+| macOS | `~/.madeleine` | run `open ~/.madeleine` in the terminal |
+| Windows | `%USERPROFILE%\.madeleine` | paste it into the address bar of File Explorer |
+
+[Where your data lives](./your-data.md) lists what is inside.
+
+### Does anything leave my computer?
+
+The app does not send your data anywhere by itself, and there is no account. The internet is used to install and update, and when you press something that leads outside. A saved link opens its site, and looking up a keyword on Google, Wikipedia or GitHub sends that word there.
+
+### Can I check that myself?
+
+Yes, and we suggest that you check instead of trusting us.
+
+**What leaves the browser**
+
+1. Open the home and the developer tools (`⌥⌘I` on macOS, `F12` on Windows).
+2. Choose the `Network` tab and reload the page.
+3. Keep a memo, move between screens, and watch the list. Every address should be `127.0.0.1:19130`. Requests of your browser extensions may be mixed in, so a private window shows it more clearly.
+
+**What leaves the API server**
+
+The developer tools do not show what a server sends. On macOS, look at the connections from another terminal window while the app is running.
+
+```sh
+lsof -nP -iTCP -a -c node
+```
+
+The lines of this app should be only ports `19130` and `19131` on `127.0.0.1`. Other programs that run on Node.js show up too. You see only the connections of that moment, so to be surer, read the code. The API server is in `apps/core-api`.
+
+Nobody certifies that a program holds no harmful code. That is why all of the source is open, and you build it on your own computer.
+
+### How do I back up?
+
+Stop the app and copy the whole `.madeleine` folder. To go back, put that folder in its place while the app is stopped. There are no scheduled backups.
+
+### Can I keep it in iCloud or Dropbox?
+
+No. When several computers sync the database files, the data can be damaged. If the app recognizes a synced folder, it does not start and says why. Uploading **a backup you copied while the app was stopped** is fine.
+
+### Can I move to another computer?
+
+Stop the app on both computers and copy the `.madeleine` folder. We have checked that a copied folder opens on the same computer, but not moving between macOS and Windows. Keep the original until you have checked the new one.
+
+### My memos do not show in another browser
+
+Memos you kept with `남기기` (keep) move into the database and show in every browser. Text you are **still writing** is only in the browser you wrote it in. Memos kept while the app was off move when the app is running and you open the memo box in that browser.
+
+### Is it safe to connect my manuscript folder?
+
+Your manuscript is never edited. When you put the folder in `writing` in `config.json`, the app reads it, and the only file it changes there is the `manifest.json` of a book. It does that only after you press `고친 것을 파일에 적기` (write edits to the file) and confirm the fields that will change.
+
+## Updating
+
+### How do I get a new version?
+
+Stop the app, and run this in the `madeleine` folder.
+
+```sh
+git pull
+pnpm install
+pnpm start
+```
+
+Your data carries over. When a version changes the shape of the database, it makes a backup first.
+
+### I want to go back after an update
+
+Stop the app and run `pnpm restore`. It lists the backups with their times, and you choose one by its number. Your current data is not deleted, it is kept beside it. Only `db/` goes back. Book files and home cards stay as they are.
+
+These backups are made only when the shape of the database changes. If that never happened, you see `백업이 없다` (no backup).
+
+### It says `자료를 더 새 판이 만들었다`
+
+A newer version made this data, and you started an older one. The data is unchanged. Get the newer version again and start it.
+
+## The screens
+
+### Are there English screens?
+
+Not yet. The screens are in Korean only.
+
+### A home card is waiting for me to confirm it
+
+When a home card file is changed outside the app, the app asks once. Accept it if you made the change, or go back to the earlier card if you did not.
+
+### A card shows a reason instead of its content
+
+A field in the card file is wrong. The other cards are still drawn. Run `pnpm schema:check` in the `madeleine` folder to see which file and which field.
+
+### Can I open it on my phone?
+
+Not yet. Every server listens on `127.0.0.1` only, so it opens only on the computer it runs on.
+
+## Other questions
+
+### Which operating systems work?
+
+It is checked mainly on macOS. On Windows we have checked that it installs, starts, and keeps your data after a restart. Linux is untested.
+
+### How do I remove it completely?
+
+Delete the `madeleine` folder you cloned and the `.madeleine` folder. Deleting the second one deletes everything you saved. Nothing is installed anywhere else.
+
+### Can it start when I turn on my computer?
+
+Yes. [Start at login](./start-at-login.md) shows how on macOS and Windows.
+
+### I found a security problem
+
+Please do not write it in an issue. Use [GitHub's private report form](https://github.com/poetheine/madeleine/security/advisories/new).

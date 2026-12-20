@@ -1,0 +1,26 @@
+{
+  "name": "core-api",
+  "private": true,
+  "license": "MIT",
+  "description": "로컬 API 서버 (Hono, 127.0.0.1 — 쓰는 사이트 43713 · 개발 사이트 43723, src/site.ts)",
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=../../.env.local --watch src/server.ts",
+    "start": "node --env-file-if-exists=../../.env.local src/server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "@madeleine/db": "workspace:*",
+    "@madeleine/gate": "workspace:*",
+    "@madeleine/gliam": "workspace:*",
+    "hono": "4.13.23",
+    "node-pty": "1.1.0",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "@types/ws": "8.18.2",
+    "typescript": "7.0.2"
+  }
+}

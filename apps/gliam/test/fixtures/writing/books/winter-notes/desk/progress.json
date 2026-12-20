@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "meta": {
+    "updated": "2026-12-01",
+    "note": "지어낸 예시. 관문만 있다"
+  },
+  "book": {
+    "gates": [
+      {
+        "id": "A",
+        "title": "무엇을 담나",
+        "state": "작가 답 대기",
+        "turn": "author"
+      },
+      {
+        "id": "B",
+        "title": "제목",
+        "state": "생각하는 중",
+        "issue": 3
+      }
+    ]
+  }
+}

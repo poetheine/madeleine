@@ -1,0 +1,170 @@
+/* 화면 토큰 (docs/design/ui-tokens.md 첫 판). 새 값은 그 표에 먼저 이름을 붙이고, 코드에서는 이름만 쓴다.
+   @madeleine/shell의 shell.css · base.css와 앱 CSS보다 먼저 읽힘 (apps/core main.tsx). 어두운 화면은 운영체제 설정을 따른다.
+   apps/core/src/app/tokens.css에서 통째로 옮김 (이슈 #100 걸음 1, 값 그대로). 경로로 읽는 곳: 문서 사이트 docs/.vitepress/theme/custom.css · 시험 apps/core/test/labels.test.ts · design-tokens.test.ts
+   색은 light-dark(밝은 값, 어두운 값) 한 줄 — 쓰는 자리의 color-scheme을 따른다. 한 덩이만 어둡게 하려면 거기에 color-scheme: dark (집중 모드의 메모 카드).
+   그래서 :root의 값을 코드로 읽으면(getPropertyValue) 색이 아니라 light-dark(…) 글이 온다 — 색이 필요하면 요소의 color를 읽는다 */
+:root {
+  /* 2. 색 */
+  --bg: light-dark(#f7f7f5, #151517);
+  --panel: light-dark(#ffffff, #1e1e21);
+  --text: light-dark(#1d1d1f, #ececef);
+  --muted: light-dark(#6b6b70, #9a9aa2);
+  --line: light-dark(#e3e3e0, #2e2e33);
+  --accent: light-dark(#2f5bd3, #7c9cff);
+  --warn-bg: light-dark(#fff6e5, #2b2414);
+  --warn-line: light-dark(#e9b45a, #a8823d);
+  --error: light-dark(#c0392b, #ff7b6b);
+  --thin: light-dark(#9a7b2f, #d1b46a);
+  --up: #d64545; /* 오름 · 매수 (한국 관례: 빨강). --up · --down은 밝은 · 어두운 판이 같은 값 (대비 조정은 ui-tokens 7절, Q31) */
+  --down: #2f6fd6; /* 내림 · 매도 (파랑) */
+  --tag-candidate: light-dark(#dff3df, #1f3a26);
+  --tag-hold: light-dark(#fbf3cc, #3b3418);
+  --tag-wall: light-dark(#e4e4e6, #313136);
+  --tag-warn: #e08a1e;
+  /* 상태의 색: 안내 · 됨 · 주의 · 실패 · 보통 · 짙음. 메시지 줄은 보통(neutral)만 쓴다 */
+  --msg-info-bg: light-dark(#eff6ff, #172554); --msg-info-fg: light-dark(#1d4ed8, #bfdbfe); --msg-info-line: light-dark(#bfdbfe, #1e3a8a);
+  --msg-success-bg: light-dark(#f0fdf4, #052e16); --msg-success-fg: light-dark(#15803d, #bbf7d0); --msg-success-line: light-dark(#bbf7d0, #14532d);
+  --msg-warn-bg: light-dark(#fefce8, #2b2414); --msg-warn-fg: light-dark(#a16207, #fde68a); --msg-warn-line: light-dark(#fde68a, #713f12);
+  --msg-danger-bg: light-dark(#fef2f2, #350a0a); --msg-danger-fg: light-dark(#b91c1c, #fecaca); --msg-danger-line: light-dark(#fecaca, #7f1d1d);
+  --msg-neutral-bg: light-dark(#f1f5f9, #1e1e21); --msg-neutral-fg: light-dark(#475569, #cbd5e1); --msg-neutral-line: light-dark(#e2e8f0, #2e2e33);
+  --msg-dark-bg: light-dark(#0f172a, #f8fafc); --msg-dark-fg: light-dark(#f8fafc, #0f172a); --msg-dark-line: light-dark(#0f172a, #f8fafc);
+  --part-thinking: light-dark(#7a5fc9, #b8a4f2); /* 세션 기록 보기의 생각 조각: 왼쪽 띠 + 종류 이름 (옅은 보라, #49 · spec-conversation-viewers 13-4). 도구 부름 · 결과는 --accent */
+  /* 단추 · 칸의 상태 (docs/design/design-ui-parts.md, 이슈 #147): 바탕만 바뀌고 글자색은 그대로. 글자색에서 섞으므로 어두운 화면은 저절로 밝아진다.
+     글자 대비는 apps/core/test/design-tokens.test.ts가 셈한다 (4.5 이상, 막힘은 3 이상) */
+  --fill-hover: color-mix(in srgb, var(--text) 6%, var(--panel)); /* 올림 */
+  --fill-press: color-mix(in srgb, var(--text) 12%, var(--panel)); /* 눌림 */
+  --fill-press-danger: color-mix(in srgb, var(--text) 9%, var(--panel)); /* 위험 단추의 눌림: 12%면 빨간 글자의 대비가 4.5 아래 */
+  --fill-hover-clear: color-mix(in srgb, var(--text) 6%, transparent); /* 맨 단추의 올림: 어떤 바탕 위에서도 한 단계 */
+  --fill-press-clear: color-mix(in srgb, var(--text) 12%, transparent); /* 맨 단추의 눌림 */
+  --fill-selected: color-mix(in srgb, var(--accent) 14%, var(--panel)); /* 고름 (강조색 테두리 · 아래 막대와 함께) */
+  --fill-off: color-mix(in srgb, var(--text) 5%, var(--panel)); /* 막힘의 바탕 */
+  --text-off: color-mix(in srgb, var(--text) 55%, var(--panel)); /* 막힘의 글자 */
+  --accent-hover: color-mix(in srgb, var(--accent) 88%, var(--text)); /* 주 단추의 올림 */
+  --accent-press: color-mix(in srgb, var(--accent) 76%, var(--text)); /* 주 단추의 눌림 */
+  --on-accent: light-dark(#ffffff, #151517); /* 강조색 위의 글자 — 어두운 화면의 강조색은 밝아서 흰 글자가 안 읽힌다 */
+  --line-strong: light-dark(#8c8c88, #6f6f78); /* 적는 자리(칸)의 테두리 */
+  --stale-opacity: 0.6; /* 신선도 stale · timeout: 오래된 숫자를 흐리게 (spec-status-freshness) */
+  /* 레이블 색 열 개 (docs/plan/plan-labels.md 9절, #89): 바탕 · 글자(점) · 테두리. 글자 대비 밝은 5.58 ~ 7.67 · 어두운 9.28 ~ 9.99 (AA). 칩에는 늘 이름이 있다 — 색만으로 뜻을 전하지 않음 */
+  --label-gray-bg: light-dark(#f1f1ef, #2a2a2e); --label-gray-fg: light-dark(#4b4b50, #d4d4d8); --label-gray-line: light-dark(#d6d6d2, #45454c);
+  --label-brown-bg: light-dark(#f4eeea, #2f241c); --label-brown-fg: light-dark(#6b4a33, #e2c9b3); --label-brown-line: light-dark(#dcc8b8, #5a4434);
+  --label-red-bg: light-dark(#fdecec, #3a1616); --label-red-fg: light-dark(#a12a2a, #ffb4b4); --label-red-line: light-dark(#f3c2c2, #6b2a2a);
+  --label-orange-bg: light-dark(#fdf0e3, #3a2410); --label-orange-fg: light-dark(#9a4a0c, #fdc895); --label-orange-line: light-dark(#f3cfa6, #6b4318);
+  --label-yellow-bg: light-dark(#fbf5d6, #352d0e); --label-yellow-fg: light-dark(#715500, #f1dc84); --label-yellow-line: light-dark(#eadc93, #615217);
+  --label-green-bg: light-dark(#e7f5ea, #14301d); --label-green-fg: light-dark(#1f6b35, #a6e3b6); --label-green-line: light-dark(#b5dcbf, #255a35);
+  --label-teal-bg: light-dark(#e2f4f3, #0f2f2d); --label-teal-fg: light-dark(#12645f, #9fe0da); --label-teal-line: light-dark(#a9dbd7, #1f5753);
+  --label-blue-bg: light-dark(#e8f0fd, #152446); --label-blue-fg: light-dark(#2348a8, #b4c9ff); --label-blue-line: light-dark(#bdd0f5, #2a4380);
+  --label-purple-bg: light-dark(#f1ebfc, #261a40); --label-purple-fg: light-dark(#5b34a6, #d2bfff); --label-purple-line: light-dark(#d3c3f2, #4a3477);
+  --label-pink-bg: light-dark(#fcebf3, #3a1528); --label-pink-fg: light-dark(#9b2862, #ffb7d8); --label-pink-line: light-dark(#f0c0d8, #6b2a4b);
+
+  /* 3. 모서리 */
+  --radius-drawer: 0; /* Drawer 셋이 쓴다 */
+  --radius-box: 10px;
+  --radius-control: 6px;
+  --radius-small: 4px;
+  --radius-pill: 999px;
+
+  /* 4. 간격 */
+  --space-1: 4px;
+  --space-2: 6px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 24px; /* 눈금의 맨 끝 (이슈 #147에서 28 → 24). 28을 쓰던 자리는 모두 --page-x */
+  /* 페이지 바깥 여백 — 눈금이 아니라 역할 (docs/plan/plan-design-system.md 4-3) */
+  --page-x: 28px; /* .main 좌우 · Drawer 안쪽 좌우 · 빈 화면 상자 */
+  --page-y: 24px; /* .main 위아래 */
+
+  /* 5. 글자 */
+  --font-family: 'Pretendard Variable', Pretendard, system-ui, -apple-system, 'Segoe UI', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; /* 보는 PC에 설치된 Pretendard만 (웹폰트 · CDN 없음) */
+  /* rem (1rem = 브라우저 글자 설정, 보통 16px · 이슈 #66). 옆 주석은 16px일 때 */
+  --font-base: 1rem; /* 16px */
+  --font-md: 0.9375rem; /* 15px */
+  --font-sm: 0.875rem; /* 14px — 가장 많이 쓰는 글자 */
+  --font-xs: 0.8125rem; /* 13px */
+  --font-2xs: 0.75rem; /* 12px */
+  --font-lg: 1.0625rem; /* 17px */
+  --font-xl: 1.375rem; /* 22px */
+  --font-doc: 16px; /* 문서 사이트(VitePress) 본문 글자 — 앱 화면은 쓰지 않는다. docs/.vitepress/theme/custom.css가 이 이름을 읽는다 (#20: 나중에 앱 설정에서 문서 글자 크기를 고칠 수 있게 앱 토큰에 둔다) */
+
+  /* 6. 크기 · 자리 */
+  /* 단추 · 칸 (docs/design/design-ui-parts.md, 이슈 #147): 높이는 보통 · 작음, 버튼만 큼까지 */
+  --control-h: 36px; /* 보통: 페이지 · 폼 */
+  --control-h-sm: 28px; /* 작음: 옆 칸 · 목록의 줄 · 쪽 넘기기 */
+  --control-h-lg: 44px; /* 큼: 거듭 누르는 자리 (홈을 고칠 때) */
+  --control-line: 20px; /* 한 줄 부품의 줄 높이 — 본문의 1.5배와 따로 */
+  --control-icon: 16px; /* 보통 단추 안의 아이콘 */
+  --control-icon-sm: 14px; /* 작은 단추 안의 아이콘 */
+  --activity-w: 48px; /* 활동 막대(아이콘 세로 줄) 폭 (spec-dashboard-shell) */
+  --side-panel-w: 240px; /* 옆 패널 폭 하나: 실거래 포켓 · 팀 보기 에이전트 트리가 같은 값을 쓴다 */
+  --row-h: 58px; /* 종목 목록 줄 높이 (정수) */
+  --group-h: 28px; /* 묶음 머리 줄 높이 */
+  --lead-w: 18px; /* 종목 목록 줄 맨 앞 상태 칸 = 색 띠 16px + 틈 2px */
+  --sidebar-w: var(--activity-w); /* 본문 왼쪽 시작: Drawer 왼쪽 시작이 같이 씀. 옆 패널이 열리면 shell.css에서 활동 막대 + 옆 패널 */
+  --side-drawer-w: 400px; /* 오른쪽 주문 Drawer · 목록이 비켜 주는 폭 */
+  --bottom-drawer-h: 60vh; /* 바닥 보유 · 기록 Drawer */
+  --top-drawer-max-h: 75vh; /* 위 봇 상태 Drawer */
+  --widget-bar-w: 44px; /* 오른쪽 끝 위젯 막대 폭 (spec-top-header 6절) */
+  --memo-drawer-w: 380px; /* 공통 메모 Drawer 폭 (에이전트 Drawer와 같게 시작) */
+  --rightside-w: 0px; /* 본문 오른쪽 끝에서 비워 둘 폭: 위젯 막대 + 핀으로 선 메모. 껍데기가 있는 화면에서만 shell.css가 바꾼다 (왼쪽의 --sidebar-w와 짝) */
+  --header-h: 36px; /* 맨 위 헤더 높이 (spec-top-header 3절 1) */
+  --finder-w: 600px; /* 헤더 가운데 글로벌 검색 칸의 최대 폭 (plan-top-header 7절) */
+  --app-top: 0px; /* 본문이 비워 둘 위 높이 = 헤더. 껍데기가 있는 화면에서만 shell.css가 --header-h로 바꾼다 */
+  --menu-min-w: 200px; /* 메뉴 (ui/Menu.tsx, plan-primeui-out.md 4절): 적어도 이만큼 */
+  --menu-max-h: min(70vh, 560px); /* 넘치면 메뉴 안에서 스크롤 */
+  --menu-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
+  --statusbar-h: 22px; /* 맨 아래 상태바 높이 (VS Code와 같음, spec-ssh-gate 10-1절 5) */
+  --statusbar-bg: #000000; /* 상태바 바탕: 밝은 · 어두운 화면 모두 검정 */
+  --statusbar-fg: #e6e6e6;
+  --ssh-panel-h: 40vh; /* 상태바 위 터미널 Drawer 높이 */
+  --app-bottom: var(--statusbar-h); /* 본문 · 바닥 Drawer가 비워 둘 바닥 높이 = 상태바 (터미널 Drawer는 열린 동안 본문을 덮으므로 더하지 않음, spec-ssh-gate 10-5절 7) */
+  /* 페르소나 홈 (plan-persona-home.md 3절 · 13-3절, 이슈 #54): 두 줄 폭 1 : 1, 섹션마다 Card */
+  --home-max: none; /* 홈 전체 최대 폭 */
+  --home-focus-w: 552px; /* 집중 모드 메모 카드의 최대 폭 — --home-max와 따로 */
+  --home-gap: var(--space-4); /* 격자의 사이 · 카드 사이 (12px — plan-persona-home-next.md 새 9-2) */
+  --home-row: 56px; /* 12칸 격자의 한 줄 높이. 배치 계산(widgets/persona-home/model/grid.ts CELL_PX)과 짝 */
+  --home-cell-line: color-mix(in srgb, var(--muted) 55%, transparent); /* 놓이지 않는 자리의 빗금 */
+  --home-cell-fill: color-mix(in srgb, var(--muted) 18%, transparent); /* 고칠 때의 빈 칸 */
+  --home-cell-rest: 0.6; /* 쉴 때의 빈 칸 진하기 — 움직이면 1 */
+  --home-memo-min-h: 360px; /* 메모 자리 최소 높이 — 넓게, 둘레에 더할 UI의 자리를 남긴다 */
+  --label-chip-h: 16px; /* 레이블 칩 높이 — 키워드 줄 meta 줄(--font-2xs)을 넘지 않게 (줄이 늘면 컨베이어 칸의 줄 수가 준다, plan-labels.md 8-1) */
+  --label-dot: 7px; /* 칩 앞 점 지름 */
+  --label-swatch: 24px; /* 색 고르기 칸 하나 */
+
+  /* 내 로컬 서비스 (plan-local-services.md 6-2절, 이슈 #7 — 시안의 --plan-ls-*에서 이름만 바꿈) */
+  --svc-log-h: 220px; /* 로그 칸 높이 (넘치면 칸 안에서 밀기) */
+  --svc-dialog-w: 520px; /* 확인 창 최대 폭 */
+
+  /* 집중 모드의 배경 영상 (spec-focus-background) */
+  --focus-bg-opacity: 0.6; /* 영상의 진하기 */
+  --focus-bg-base: light-dark(#ffffff, #000000); /* 영상 뒤 바탕: 밝은 영상에 맞춰 밝은 화면은 흰색 (어두운 화면은 검정 — 눈부시지 않게) */
+  --focus-veil-h: 64px; /* 집중 모드 헤더 뒤 옅은 띠의 높이 — 영상 위 타이틀이 읽히게 (plan-focus-search.md 11-1절 6) */
+  --focus-veil: color-mix(in srgb, var(--bg) 82%, transparent); /* 띠의 진한 쪽(위). 아래로 투명까지 */
+  --focus-glow: 0 0 24px light-dark(rgb(30 110 220 / 0.38), rgb(64 190 255 / 0.35)), 0 0 80px light-dark(rgb(30 90 200 / 0.3), rgb(40 120 255 / 0.28)); /* 배경 영상 위 메모 카드의 빛 번짐 (spec-focus-background 교정) */
+
+  /* 말할 때 움직이는 그림 (spec-voice-visual 3-2절, 이슈 #92 — 시안의 --plan-voice-*에서 이름만 바꿈) */
+  --voice-ink: light-dark(#1f6fb8, #a8dcff); /* 철사 구 선 색: 어두운 화면은 옅은 하늘색(참고 그림) + 번짐, 밝은 화면은 묻히지 않게 진한 파랑 · 번짐 없음 */
+  --voice-size: 240px; /* 구석 칸 크기 — 세분 20 (widgets/voice-visual draw/types.ts detailFor) */
+  --voice-gap: var(--space-4); /* 구석 칸의 오른쪽(위젯 막대에서) · 아래(상태바에서) 여백 */
+  --voice-fade-in: 0.15s;
+  --voice-fade-out: 0.6s; /* 끝나면 사라지는 길이 — entities/voice-cue FADE_OUT_S와 짝 */
+  --voice-z: 1450; /* 상태바 · 헤더(1400) 위 */
+  --voice-caption-bg: color-mix(in srgb, var(--panel) 82%, transparent); /* 문장 뒤 옅은 알약 받침 */
+
+  /* 움직임 (docs/plan/plan-micro-interactions.md 4절, 이슈 #146): 나타날 때보다 닫힐 때가 짧다. 움직임 줄이기에서는 길이 셋이 0 (이 파일 맨 아래).
+     --motion-move · --motion-ease는 apps/core shared/persona/focus.ts의 GLIDE와 같은 값 — 코드는 숫자로 읽으므로 같은지를 시험이 본다 (design-tokens.test.ts) */
+  --motion-quick: 120ms; /* 메뉴 · 펼침 판의 여닫힘, 모든 닫힘 */
+  --motion-base: 200ms; /* 대화상자 · 서랍 · 알림이 나타날 때 */
+  --motion-move: 300ms; /* 자리 옮김 (집중 모드 · 홈 카드) */
+  --motion-ease: cubic-bezier(0.16, 1, 0.3, 1); /* 바로 움직이고 천천히 멈춤 */
+  --motion-ease-turned: cubic-bezier(0.7, 0, 0.84, 0); /* 위를 거꾸로 돌린 것. 닫힘을 여는 움직임의 되감기로 그리는 Vaadin의 닫힘에만 */
+
+  color-scheme: light dark;
+  font-family: var(--font-family);
+  font-size: 100%; /* 1rem = 브라우저 설정 그대로. 본문 글자(--font-base)는 base.css의 body */
+  line-height: 1.5;
+}
+
+/* 움직임 줄이기: 길이만 0으로 — 이 이름을 쓰는 자리는 모두 바로 바뀐다 */
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-quick: 0ms; --motion-base: 0ms; --motion-move: 0ms; }
+}

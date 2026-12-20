@@ -1,0 +1,76 @@
+// 작가의 책 (docs/spec/spec-neurolens-db.md · spec-gliam-forms.md). 고칠 수 있는 칸은 @madeleine/db의 updatePost · updateGroup이 정한다 (잠금에 닿는 칸은 거절)
+import { dirname, join } from 'node:path'
+import { EditError, exportManifest, listEdits, manifestStates, pendingCounts, readBooks, tilde, updateGroup, updatePost, type BookPlaces, type Db } from '@madeleine/db'
+import { PUBLIC } from '@madeleine/db/user-folder'
+import { CONFIG } from '@madeleine/db/user-dir'
+import { jsonBody, type Road } from '@madeleine/gate'
+import { readDashboard } from './dashboard.ts'
+import { exampleIn } from './make/make.ts'
+import { inLine } from './make/mount.ts'
+
+// closed = 만들기 · 들이기의 단추가 눌리지 않는 까닭 (make/mount.ts의 문과 같은 답)
+export function mountBooks(app: Road, db: Db, places: BookPlaces, closed?: string) {
+  // 책 목록: 순서 · 칸은 books.json 파일(원본)에서, DB 사본의 상태(들여온 시각 · 파일과 같은지 · 파일에 안 들어간 고침)를 덧붙인다. 진척 파일은 자리를 싣지 않고 있나만 (docs/security/security-book-dashboard.md BD12)
+  // root는 화면에 보이는 글이다: 홈은 ~로 줄인다 — 화면을 찍어 올리면 계정 이름이 남는다. 파일은 이 값으로 열지 않는다
+  app.get('/books', async (c) => {
+    const { books: list, places: seen } = readBooks(places)
+    const [states, pending] = await Promise.all([manifestStates(db, list), pendingCounts(db)])
+    const books = list.map(({ row: { dashboard, ...b }, place, clash }) => {
+      const id = String(b.id)
+      const state = Object.hasOwn(states, id) ? states[id] : undefined // 책 id가 constructor여도
+      // 자리 · 가려짐은 줄을 편 뒤에 — 파일에 같은 이름의 칸을 적어도 바꾸지 못한다 (docs/security/security-first-book.md FB18)
+      return { ...b, hasDashboard: dashboard != null, hasManifest: !!state, importedAt: state?.importedAt ?? null, fresh: state?.fresh ?? null, pendingEdits: (Object.hasOwn(pending, id) && pending[id]) || 0, place, clash }
+    })
+    const first = places.given === null && seen.every((p) => p.state === 'none')
+    const example = exampleIn(list)
+    return c.json({
+      root: tilde(places.given ?? places.shelf),
+      source: 'neurolens',
+      books,
+      places: seen.map((p) => ({ ...p, root: tilde(p.root) })),
+      ...(places.from && { from: places.from }),
+      ...(PUBLIC && { settings: tilde(join(dirname(places.shelf), CONFIG)) }),
+      ...(example && { example: String(example.id) }), // 예시 책이 이미 있으면 그 id
+      ...(first && { none: true }),
+      ...(closed && { closed }),
+    })
+  })
+
+  // 책 한 권의 매니페스트: DB에서 다시 짠 것 (화면에서 고친 값이 들어 있다)
+  app.get('/books/:id/manifest', async (c) => {
+    const id = c.req.param('id')
+    const manifest = await exportManifest(db, id)
+    if (!manifest) return c.json({ detail: PUBLIC ? '글 목록을 아직 들이지 않았다 → 책 화면의 “파일에서 다시 들이기”' : `DB에 ${id}의 매니페스트가 없다 (pnpm db:import ${id})` }, 404)
+    return c.json(manifest)
+  })
+
+  // 책 한 권의 진척 파일 (이슈 #162 걸음 2): 열 때마다 파일을 바로 읽고 사본을 두지 않는다. 요청은 책 id만 준다 — 파일의 자리는 books.json에서.
+  // 파일이 없거나 틀려도 200에 상태 낱말 — 책 화면은 그것 없이도 선다
+  app.get('/books/:id/dashboard', (c) => {
+    const answer = readDashboard(readBooks(places).books, c.req.param('id'))
+    c.header('Cache-Control', 'no-store')
+    return answer ? c.json(answer) : c.json({ detail: '책 목록에 없는 책' }, 404)
+  })
+
+  app.get('/books/:id/edits', async (c) => c.json(await listEdits(db, c.req.param('id'))))
+
+  // 같은 id의 책이 두 자리에 있고 DB 사본이 보이는 책의 것이 아니면, 고침이 가려진 책의 사본에 쌓인다 → 먼저 들이게 한다 (FB19)
+  async function rightCopy(id: string) {
+    const { books, places: seen } = readBooks(places)
+    // 못 읽은 쪽에 같은 id가 있는지 모른다
+    const bad = seen.find((p) => p.state === 'bad')
+    if (bad) throw new EditError(409, `${bad.name === 'given' ? '원고 폴더' : '앱의 책장'}의 책 목록을 읽지 못해 고치지 않았다. 어느 책의 것인지 알 수 없다. 책 목록 화면에서 까닭을 본다`)
+    const book = books.find((b) => b.row.id === id)
+    if (!book?.clash) return
+    const states = await manifestStates(db, [book])
+    if (!Object.hasOwn(states, id) || !states[id].fresh) throw new EditError(409, '같은 id의 책이 책장에도 있고, DB 사본이 지금 보이는 책의 파일과 다르다. 먼저 “파일에서 다시 들이기”를 누른다')
+  }
+  app.patch('/books/:id/posts/:key', async (c) => {
+    const body = await jsonBody(c)
+    return c.json(await inLine(async () => (await rightCopy(c.req.param('id')), updatePost(db, c.req.param('id'), c.req.param('key'), body))))
+  })
+  app.patch('/books/:id/groups/:slug', async (c) => {
+    const body = await jsonBody(c)
+    return c.json(await inLine(async () => (await rightCopy(c.req.param('id')), updateGroup(db, c.req.param('id'), c.req.param('slug'), body))))
+  })
+}

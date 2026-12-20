@@ -1,0 +1,60 @@
+/* 레이블 칩 (docs/plan/plan-labels.md 8-1 · 9절). 색은 tokens.css의 --label-<색>-bg · -fg · -line */
+.lc {
+  --lc-bg: var(--label-gray-bg);
+  --lc-fg: var(--label-gray-fg);
+  --lc-line: var(--label-gray-line);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: var(--label-chip-h);
+  padding: 0 6px;
+  border: 1px solid var(--lc-line);
+  border-radius: var(--radius-pill);
+  background: var(--lc-bg);
+  color: var(--lc-fg);
+  font-size: var(--font-2xs);
+  font-weight: 400;
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.lc__dot { flex: none; width: var(--label-dot); height: var(--label-dot); border-radius: 50%; background: currentColor; }
+.lc--more { --lc-bg: transparent; --lc-fg: var(--muted); --lc-line: var(--line); }
+/* position: relative — 안의 화면 읽기 글(.sr-only, absolute)이 목록 칸(overflow) 밖으로 새어 문서를 늘리지 않게 */
+.lc-row { position: relative; display: inline-flex; flex-wrap: nowrap; gap: 4px; vertical-align: middle; }
+.lc-row--wrap { flex-wrap: wrap; }
+
+.lc[data-color='brown'] { --lc-bg: var(--label-brown-bg); --lc-fg: var(--label-brown-fg); --lc-line: var(--label-brown-line); }
+.lc[data-color='red'] { --lc-bg: var(--label-red-bg); --lc-fg: var(--label-red-fg); --lc-line: var(--label-red-line); }
+.lc[data-color='orange'] { --lc-bg: var(--label-orange-bg); --lc-fg: var(--label-orange-fg); --lc-line: var(--label-orange-line); }
+.lc[data-color='yellow'] { --lc-bg: var(--label-yellow-bg); --lc-fg: var(--label-yellow-fg); --lc-line: var(--label-yellow-line); }
+.lc[data-color='green'] { --lc-bg: var(--label-green-bg); --lc-fg: var(--label-green-fg); --lc-line: var(--label-green-line); }
+.lc[data-color='teal'] { --lc-bg: var(--label-teal-bg); --lc-fg: var(--label-teal-fg); --lc-line: var(--label-teal-line); }
+.lc[data-color='blue'] { --lc-bg: var(--label-blue-bg); --lc-fg: var(--label-blue-fg); --lc-line: var(--label-blue-line); }
+.lc[data-color='purple'] { --lc-bg: var(--label-purple-bg); --lc-fg: var(--label-purple-fg); --lc-line: var(--label-purple-line); }
+.lc[data-color='pink'] { --lc-bg: var(--label-pink-bg); --lc-fg: var(--label-pink-fg); --lc-line: var(--label-pink-line); }
+
+/* 거르기 줄 (8-3절): 누름 단추 — 켜지면 ✓ + 테두리 (색만이 아님) */
+.lf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: var(--space-1); }
+.lf__name { color: var(--muted); font-size: var(--font-xs); }
+.lf__opt { display: inline-flex; align-items: center; gap: 2px; padding: 1px 4px; border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: inherit; font: inherit; font-size: var(--font-2xs); cursor: pointer; }
+.lf__opt[aria-pressed='true'] { border-color: var(--text); background: var(--panel); }
+.lf__opt--plain { color: var(--muted); }
+.lf__check { color: var(--text); font-weight: 700; } /* 켜진 단추에만 (안 켜진 단추에 빈 자리를 두지 않아 줄이 짧게) */
+.lf__clear, .lf__manage { margin-left: var(--space-2); border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-size: var(--font-xs); cursor: pointer; text-decoration: underline; white-space: nowrap; }
+.lf :is(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lf__sum { margin: 2px 0 0; color: var(--muted); font-size: var(--font-xs); }
+.lf--empty { color: var(--muted); font-size: var(--font-xs); }
+
+/* 고르기 상자 (8-3 끝 · 정한 것 6): 레이블이 열둘을 넘으면 누름 단추들 대신 "레이블 ▾" 하나. 아래에 찾기 칸 + 체크 목록이 뜬다 (줄 높이는 그대로) */
+.lp { position: relative; display: inline-flex; }
+.lp__btn[data-on] { border-color: var(--text); background: var(--panel); } /* 켠 것이 있으면 ✓ + 테두리 (누름 단추와 같은 모양) */
+.lp__btn { border-color: var(--line); }
+.lp__panel { position: absolute; top: calc(100% + var(--space-1)); left: 0; z-index: 5; display: flex; flex-direction: column; gap: var(--space-1); box-sizing: border-box; width: 16rem; max-width: 80vw; padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-box); background: var(--panel); color: var(--text); }
+.lp__find { box-sizing: border-box; width: 100%; padding: 2px var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--bg); color: var(--text); font: inherit; font-size: var(--font-xs); }
+.lp__list { list-style: none; margin: 0; padding: 0; max-height: 16rem; overflow: auto; }
+.lp__item { display: flex; align-items: center; gap: var(--space-2); padding: 2px var(--space-1); border-radius: var(--radius-small); cursor: pointer; }
+.lp__item:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.lp__none { margin: 0; color: var(--muted); font-size: var(--font-xs); }
+.lp :is(button, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

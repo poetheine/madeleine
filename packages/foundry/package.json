@@ -1,0 +1,43 @@
+{
+  "name": "@madeleine/foundry",
+  "private": true,
+  "license": "MIT",
+  "description": "본 앱(core)과 앱 꾸러미(apps/gliam)가 함께 쓰는 화면의 바닥: 부품 · 요청 · 갈무리 보기 · 페르소나 상태 (이슈 #156, docs/plan/plan-gliam-app.md 6-2절). 빌드 없이 소스를 앱이 바로 묶는다. core · gliam을 부르지 않고, 안에서는 상대 경로와 꾸러미 이름만 쓴다('@/…' 없음)",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ui": "./src/shared/ui/index.ts",
+    "./ui/rich-text": "./src/shared/ui/rich-text/index.ts",
+    "./api": "./src/shared/api/index.ts",
+    "./lib": "./src/shared/lib/index.ts",
+    "./persona": "./src/shared/persona/index.ts",
+    "./part": "./src/shared/part/index.ts",
+    "./capture-view": "./src/features/capture-view/index.ts",
+    "./mock-toggle": "./src/features/mock-toggle/index.ts"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.8"
+  },
+  "dependencies": {
+    "@madeleine/browser-keys": "workspace:*",
+    "@madeleine/icons": "workspace:*",
+    "@madeleine/ligand": "workspace:*",
+    "@shikijs/core": "4.6.0",
+    "@shikijs/engine-javascript": "4.6.0",
+    "@shikijs/langs": "4.6.0",
+    "@shikijs/themes": "4.6.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-router": "8.5.3",
+    "swiper": "14.3.0"
+  }
+}

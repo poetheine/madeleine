@@ -1,0 +1,2 @@
+ALTER TABLE "portal"."local_services" ADD COLUMN "kind" text DEFAULT 'etc' NOT NULL;--> statement-breakpoint
+ALTER TABLE "portal"."local_services" ADD CONSTRAINT "local_services_kind_word" CHECK ("kind" in ('infra', 'docs', 'site', 'etc'));

@@ -1,0 +1,234 @@
+/* 셸 칸 스타일 (@madeleine/shell, docs/plan/plan-shell-package.md 3-9 · 정할 것 7): 머리 · 활동 막대 · 옆 패널 틀 · 본문 자리 · 위 줄 자리 · 상태바 틀 · 위젯 막대와 Drawer 틀 · 집중 모드의 숨김 · 페르소나 바꾸기 전환의 이름.
+   apps/core/src/app/styles.css에서 옮김 — 값 · 선택자 · 변수 이름 · 겹침 숫자 그대로 (기획안 10절).
+   셸 변수 약속(--app-top · --app-bottom · --sidebar-w · --rightside-w)은 앱 CSS 여러 곳이 읽는다 — 이름을 바꾸지 않는다 (3-9 #56).
+   읽는 차례: tokens.css → 이 파일 → base.css → 앱 CSS (까닭은 base.css 머리). @layer 밖 (레이어 안에 든 부품의 CSS보다 이 파일이 이긴다). 모양 값은 tokens.css의 이름으로만 */
+body { padding-top: var(--app-top); padding-bottom: var(--app-bottom); } /* 헤더 · 상태바는 fixed라 문서의 처음과 끝이 가리지 않게 */
+/* 헤더가 있는 화면 = 껍데기가 있는 화면 (집중 모드에서도 헤더가 선다). 껍데기 밖은 0 */
+:root:has(.shell) { --app-top: var(--header-h); }
+html { scroll-padding-top: var(--app-top); } /* 앵커 · 초점 · scrollIntoView가 헤더 밑에 서지 않게. 코드는 apps/core shared/lib/viewTop.ts로 읽는다 */
+
+/* 최상위 헤더 (ui/TopHeader.tsx): 창 전체 폭. z-index는 상태바와 같게 — Drawer(1300)보다 위, 늘 보임 */
+.app-header { position: fixed; inset: 0 0 auto; z-index: 1400; height: var(--header-h); display: grid; grid-template-columns: 1fr minmax(0, var(--finder-w)) 1fr; align-items: center; gap: var(--space-4); padding: 0 var(--space-4); border-bottom: 1px solid var(--line); background: var(--bg); } /* 가운데 = 글로벌 검색, 창 가운데 */
+@media (max-width: 720px) { .app-header { grid-template-columns: 1fr auto auto; gap: var(--space-2); } }
+.app-header__title { font-size: var(--font-sm); font-weight: 600; }
+.app-header__end { display: flex; justify-content: flex-end; align-items: center; gap: var(--space-2); }
+.app-header__button { white-space: nowrap; padding: var(--space-1) var(--space-3); font-size: var(--font-sm); line-height: 1.2; }
+.app-header__button[aria-expanded='true'] { border-color: var(--accent); }
+:is(.app-header__button, .widget-bar button, .widget-drawer button):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* 오른쪽 끝 (ui/WidgetBar · ui/WidgetDrawer, docs/spec/spec-top-header.md 6절): 위젯 막대는 늘, 공통 메모 Drawer는 막대 바로 왼쪽. 둘 다 fixed이고 껍데기의 마지막 칸(--rightside-w)이 그 자리를 비운다.
+   핀으로 선 메모(data-docked)만 본문을 밀어낸다. 집중 모드에서도 자리는 그대로 (펼칠 때 본문이 튀지 않게). z-index: 부품 Drawer(1100~) · 터미널(1150) < 메모 < 막대 < 헤더 */
+:root:has(.shell) { --rightside-w: var(--widget-bar-w); }
+:root:has(.widget-drawer[data-docked]) { --rightside-w: calc(var(--widget-bar-w) + var(--memo-drawer-w)); }
+.widget-bar { position: fixed; top: var(--app-top); right: 0; bottom: var(--app-bottom); z-index: 1200; width: var(--widget-bar-w); display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-1); padding: var(--space-3) 0; box-shadow: inset 1px 0 0 var(--line); background: var(--panel); overflow: hidden auto; scrollbar-width: none; }
+.widget-bar__group { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); }
+.widget-bar button { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--radius-control); background: none; color: var(--muted); }
+.widget-bar button:hover { color: var(--text); }
+.widget-bar button.on { color: var(--text); box-shadow: inset -2px 0 0 var(--accent); }
+.widget-bar svg { width: 18px; height: 18px; }
+.widget-bar__dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--msg-warn-fg); }
+.widget-bar__dot[data-state='blocked'] { background: var(--msg-danger-fg); }
+.widget-drawer { position: fixed; top: var(--app-top); right: var(--widget-bar-w); bottom: var(--app-bottom); z-index: 1190; width: min(var(--memo-drawer-w), 100vw - var(--widget-bar-w)); display: flex; flex-direction: column; border-left: 1px solid var(--line); border-radius: var(--radius-drawer); background: var(--panel); color: var(--text); }
+/* 여닫힘 (docs/plan/plan-micro-interactions.md 7절, 이슈 #146): hidden은 바로 붙고 사라지는 때만 CSS가 늦춘다(display의 allow-discrete) — "닫는 중" 상태도 타이머도 없다. 닫는 중에 다시 열면 있던 자리에서 되돌아온다.
+   손으로 여닫을 때만(data-slide). allow-discrete를 모르는 브라우저는 transition 줄을 통째로 버려 바로 여닫힌다 */
+.widget-drawer { --drawer-move: var(--motion-base); }
+.widget-drawer[hidden] { --drawer-move: var(--motion-quick); display: none; translate: 100%; }
+.widget-drawer:not([data-docked], [hidden]) { box-shadow: -6px 0 18px rgb(0 0 0 / 0.12); } /* [hidden]도 뺀다: 닫는 순간 data-docked가 빠져, 핀으로 선 Drawer에 없던 그림자가 나가는 동안 생긴다 */
+.widget-drawer[data-slide] { transition: translate var(--drawer-move) var(--motion-ease), box-shadow var(--drawer-move) var(--motion-ease), display var(--drawer-move) allow-discrete; }
+@starting-style { .widget-drawer { translate: 100%; } }
+.widget-drawer__head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); }
+.widget-drawer__head h2 { margin: 0 auto 0 0; font-size: var(--font-sm); }
+.widget-drawer__head svg { width: 12px; height: 12px; vertical-align: -1px; }
+.widget-drawer__head [aria-pressed='true'] { border-color: var(--accent); color: var(--text); }
+.widget-drawer__body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: var(--space-4); }
+/* Drawer 머리의 글자 단추 (위젯 Drawer의 핀 · 닫기. 페이지 서랍의 닫기도 같은 이름 — 크기와 상태 색은 아래 .page-drawer에서 명세대로) — 앱 styles.css에서 옮김 (이슈 #100 걸음 5, 값 그대로).
+   셸만 읽는 앱에서도 맨 button이 아니게. 같은 요소에 같은 속성을 다투는 같은 우선순위 규칙이 없어 읽는 차례가 바뀌어도 이기는 쪽이 같다 */
+.drawer__close { font: inherit; font-size: var(--font-sm); padding: var(--space-1) var(--space-3); border-radius: var(--radius-control); border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+/* 페이지 서랍 (ui/PageDrawer.tsx): 위 탭 줄에서 내려오는 것 · 에이전트 공간의 오른쪽 것. 터미널(1150) · 위젯 막대 · 공통 메모보다 아래. 자리(top · height)는 코드가 잰다.
+   여닫힘은 위젯 Drawer와 같은 길(hidden + allow-discrete). 위에서 내려올 때는 밀린 만큼 잘라(clip-path) 탭 줄과 머리 글을 덮지 않고 그 아래에서 나온다 */
+.page-drawer, .page-drawer__backdrop { --drawer-move: var(--motion-base); position: fixed; z-index: 1100; right: var(--rightside-w); }
+:is(.page-drawer, .page-drawer__backdrop)[hidden] { --drawer-move: var(--motion-quick); display: none; }
+.page-drawer { display: flex; flex-direction: column; overflow: hidden; border: 0 solid var(--line); border-radius: var(--radius-drawer); background: var(--panel); color: var(--text); }
+.page-drawer:focus { outline: none; } /* 열면 초점이 서랍 자신에 선다 — 보이는 것은 안의 단추부터 */
+.page-drawer[data-from='top'] { top: var(--app-top); left: var(--sidebar-w); max-height: var(--top-drawer-max-h); border-bottom-width: 1px; background: var(--bg); clip-path: inset(0); --edge-x: var(--page-x); }
+.page-drawer[data-from='right'] { top: var(--app-top); height: calc(100vh - var(--app-top) - var(--app-bottom)); width: min(var(--memo-drawer-w), 80vw, 100vw - var(--sidebar-w) - var(--rightside-w)); border-left-width: 1px; box-shadow: -6px 0 18px rgb(0 0 0 / 0.12); --edge-x: var(--space-5); }
+.page-drawer[data-from='top'][hidden] { translate: 0 -100%; clip-path: inset(100% 0 0); }
+.page-drawer[data-from='right'][hidden] { translate: 100%; }
+.page-drawer__backdrop { left: var(--sidebar-w); bottom: 0; background: rgb(0 0 0 / 0.45); } /* 본문 폭만 어둡게 */
+.page-drawer__backdrop[hidden] { opacity: 0; }
+.page-drawer[data-slide] { transition: translate var(--drawer-move) var(--motion-ease), clip-path var(--drawer-move) var(--motion-ease), display var(--drawer-move) allow-discrete; }
+.page-drawer__backdrop[data-slide] { transition: opacity var(--drawer-move) var(--motion-ease), display var(--drawer-move) allow-discrete; }
+@starting-style {
+  .page-drawer[data-slide][data-from='top'] { translate: 0 -100%; clip-path: inset(100% 0 0); }
+  .page-drawer[data-slide][data-from='right'] { translate: 100%; }
+  .page-drawer__backdrop[data-slide] { opacity: 0; }
+}
+.page-drawer__head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); padding: var(--space-3) var(--edge-x); border-bottom: 1px solid var(--line); }
+.page-drawer__head h2 { margin: 0; font-size: var(--font-sm); }
+.page-drawer__body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--space-4) var(--edge-x) var(--space-5); }
+.page-drawer .drawer__close { height: var(--control-h-sm); padding: 0 var(--space-3); background: var(--panel); color: var(--text); font-size: var(--font-xs); line-height: var(--control-line); font-weight: 500; white-space: nowrap; }
+.page-drawer .drawer__close:hover { background: var(--fill-hover); }
+.page-drawer .drawer__close:active { background: var(--fill-press); }
+.page-drawer .drawer__close:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* 탭 줄 (ui/OpenTabs.tsx): 누르면 열리는 단추들. 높이와 상태 색은 docs/design/design-ui-parts.md 1-1 (맨 단추), 열린 것은 옅은 바탕 + 아래 막대 — 굵기는 그대로라 옆이 밀리지 않는다 */
+.open-tabs { display: flex; align-items: stretch; min-width: 0; max-width: 100%; border-bottom: 1px solid var(--line); }
+.open-tabs__row { flex: 1 1 auto; min-width: 0; display: flex; overflow: auto hidden; scrollbar-width: none; }
+.open-tabs :is(.open-tabs__tab, .open-tabs__nav) { flex: none; height: var(--control-h); border: 0; border-radius: 0; background: none; font-size: var(--font-sm); font-weight: 500; line-height: var(--control-line); white-space: nowrap; }
+.open-tabs__tab { padding: 0 var(--space-4); }
+.open-tabs__nav { padding: 0 var(--space-3); color: var(--muted); }
+.open-tabs[data-small] :is(.open-tabs__tab, .open-tabs__nav) { height: var(--control-h-sm); padding: 0 var(--space-3); font-size: var(--font-xs); }
+.open-tabs :is(.open-tabs__tab, .open-tabs__nav):hover { background: var(--fill-hover-clear); }
+.open-tabs :is(.open-tabs__tab, .open-tabs__nav):active { background: var(--fill-press-clear); }
+.open-tabs .open-tabs__tab[aria-expanded='true'] { background: var(--fill-selected); box-shadow: inset 0 -2px 0 var(--accent); }
+.open-tabs :is(.open-tabs__tab, .open-tabs__nav):disabled { background: none; color: var(--text-off); cursor: default; }
+.open-tabs__tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* 도움말 칸 (ui/Help.tsx, 기획안 7절 · 정할 것 8): 위젯 Drawer의 몸 — 차례(글이 둘 이상일 때) + 지금 글. Madeleine은 켜지 않는다 (정할 것 10) */
+.shell-help { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--space-4); overflow: auto; }
+.shell-help__topics ul { list-style: none; margin: 0; padding: 0 0 var(--space-3); display: flex; flex-direction: column; gap: var(--space-1); border-bottom: 1px solid var(--line); }
+.shell-help__topic { width: 100%; padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-control); background: none; color: var(--muted); font-size: var(--font-sm); text-align: left; }
+.shell-help__topic:hover { color: var(--text); }
+.shell-help__topic[aria-current] { color: var(--text); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); }
+.shell-help__entry h3 { margin: 0 0 var(--space-3); font-size: var(--font-base); }
+/* 글: 쓰는 앱의 Drawer 몸 규칙(Madeleine의 메모 안내 줄 .widget-drawer__body p — 흐린 작은 글)보다 세게, 읽는 글 크기로 */
+.widget-drawer__body .shell-help__text :is(p, ul, ol) { margin: 0 0 var(--space-3); color: var(--text); font-size: var(--font-sm); }
+.widget-drawer__body .shell-help__text :is(ul, ol) { padding-left: var(--space-5); }
+
+/* 껍데기: 활동 막대 | 옆 패널 | 본문 | 오른쪽 끝(빈 칸). 본문 왼쪽 시작(--sidebar-w)은 Drawer가 같이 씀 → 옆 패널이 열리면 :root에서 바꿈 (Drawer는 body에 그려져서) */
+.shell { display: grid; grid-template-columns: var(--activity-w) 1fr var(--rightside-w); min-height: calc(100vh - var(--app-top) - var(--app-bottom)); }
+.shell--side { grid-template-columns: var(--activity-w) var(--side-panel-w) 1fr var(--rightside-w); }
+:root:has(.shell--side) { --sidebar-w: calc(var(--activity-w) + var(--side-panel-w)); }
+
+/* 활동 막대 */
+.nav { position: sticky; top: var(--app-top); height: calc(100vh - var(--app-top) - var(--app-bottom)); box-shadow: inset -1px 0 0 var(--line); padding: var(--space-3) 0; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden auto; scrollbar-width: none; } /* 낮은 창: 막대 안에서 스크롤 (쪽의 스크롤을 늘리지 않게). 오른쪽 선이 그림자인 까닭: 테두리면 아이콘 칸(--activity-w)이 1px 넘쳐 옆으로도 스크롤된다 */
+.nav__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); }
+.nav__list a, .nav__note, .nav__off { display: flex; align-items: center; justify-content: center; width: var(--activity-w); height: 40px; color: var(--muted); text-decoration: none; }
+.nav__list svg { width: 20px; height: 20px; } /* 격자 20의 값(Icon grid={20})과 같은 크기 — 1배 모니터에서 선이 점에 맞는다 (docs/plan/plan-icon-policy.md 12절) */
+.nav__list a:hover, .nav__note:hover { color: var(--text); }
+.nav__list a.active { color: var(--text); box-shadow: inset 2px 0 0 var(--accent); } /* VS Code처럼 고른 활동은 왼쪽 막대 */
+.nav__note { cursor: help; }
+.nav__off { opacity: 0.35; cursor: default; } /* 아직 연결되지 않은 활동 */
+
+/* 옆 패널 (ui/SidePanel.tsx): 머리(깊이 2 고르기)는 서 있고 몸만 스크롤된다. 한 줄의 높이는 줄 높이 + 위아래 여백 (--row = 32px) */
+.side-panel, .shell-menu { --row: calc(var(--control-line) + 2 * var(--space-2)); font-size: var(--font-sm); line-height: var(--control-line); }
+.side-panel { position: sticky; top: var(--app-top); height: calc(100vh - var(--app-top) - var(--app-bottom)); border-right: 1px solid var(--line); padding: 0; display: flex; flex-direction: column; overflow: auto; background: var(--panel); }
+.side-panel__head { flex: none; padding: var(--space-3); }
+.side-panel__body { flex: 1; min-width: 0; min-height: 0; overflow: auto; scrollbar-width: none; }
+.side-group { padding: var(--space-3); }
+.side-group__label { padding: var(--space-2) var(--space-3); font-size: var(--font-2xs); font-weight: 500; color: var(--muted); }
+.side-group ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 0; list-style: none; }
+.side-title, .side-link { display: flex; align-items: center; gap: var(--space-3); min-height: var(--row); border-radius: var(--radius-small); color: inherit; }
+.side-title { width: 100%; padding: 0 var(--space-3); border: 0; background: none; font-size: inherit; font-weight: 600; text-align: start; }
+.side-title svg { flex: none; width: var(--control-icon); height: var(--control-icon); }
+.side-title__text { flex: 1; min-width: 0; }
+.side-title__badge { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: var(--radius-control); font-size: var(--font-xs); font-weight: 700; }
+.side-link { padding: 0 10px; text-decoration: none; }
+.side-link__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-link[aria-current] { background: var(--fill-hover-clear); font-weight: 600; box-shadow: inset 2px 0 0 var(--accent); } /* 색만으로 알리지 않는다: 굵게 + 왼쪽 막대 */
+:is(.side-link, .side-title):hover, .side-title[aria-expanded='true'] { background: var(--fill-hover-clear); }
+:is(.side-link, .side-title):active { background: var(--fill-press-clear); }
+:is(.side-link, .side-title):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.side-panel__title { margin: 0; padding: 0 var(--space-3); font-size: var(--font-xs); font-weight: 600; color: var(--muted); letter-spacing: 0.04em; }
+
+/* 메뉴 (ui/Menu.tsx): 자리(left · top)는 코드가 단추 옆에 잡는다. 흐려짐 + 4px 내려옴 (docs/plan/plan-micro-interactions.md 4절), 닫는 중에는 눌리지 않는다.
+   부르는 단추 옆에 그려져서 둘레(활동 막대)의 아이콘 크기 규칙이 닿는다 → svg 크기를 여기서 다시 적는다 */
+.shell-menu { position: fixed; inset: auto; margin: 0; min-width: var(--menu-min-w); max-width: calc(100vw - 2 * var(--space-3)); max-height: var(--menu-max-h); overflow: auto; padding: var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--panel); color: var(--text); box-shadow: var(--menu-shadow); }
+.shell-menu { transition: opacity var(--motion-quick) var(--motion-ease), translate var(--motion-quick) var(--motion-ease), overlay var(--motion-quick) allow-discrete, display var(--motion-quick) allow-discrete; }
+.shell-menu:not(:popover-open) { opacity: 0; translate: 0 calc(-1 * var(--space-1)); pointer-events: none; }
+@starting-style { .shell-menu:popover-open { opacity: 0; translate: 0 calc(-1 * var(--space-1)); } }
+.shell-menu:focus { outline: none; } /* 초점은 메뉴 자신에서 시작한다 — 보이는 것은 항목의 초점 */
+.shell-menu__head { padding: var(--space-2) var(--space-3); font-size: var(--font-xs); font-weight: 600; color: var(--muted); }
+.shell-menu hr { margin: var(--space-1) 0; border: 0; border-top: 1px solid var(--line); }
+.shell-menu__item { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--row); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-small); background: none; text-align: start; }
+.shell-menu__item:is(:hover, :focus) { background: var(--fill-hover-clear); }
+.shell-menu__item:active { background: var(--fill-press-clear); }
+.shell-menu__item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.shell-menu__item[aria-disabled] { background: none; color: var(--text-off); cursor: default; }
+.shell-menu__item .side-title__note { margin-left: 0; }
+.shell-menu svg { flex: none; width: var(--control-icon); height: var(--control-icon); }
+.shell-menu__check { display: inline-flex; margin-left: auto; }
+/* 강제 색: 바탕 · 그림자가 지워지므로 고른 줄과 지금 줄을 테두리로 */
+@media (forced-colors: active) {
+  .side-link[aria-current], .shell-menu__item:focus, .open-tabs__tab[aria-expanded='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .shell-menu__item[aria-disabled], .open-tabs__tab:disabled { color: GrayText; }
+}
+
+/* 본문 자리 */
+.main { padding: var(--page-y) var(--page-x); min-width: 0; }
+/* 본문이 창 높이에 맞는 화면 ([data-fill] — 본문 자리의 바로 아래 요소에 적는다): 셸은 늘어나지 않고 속에서만 밀린다 */
+.shell:has(> .main > [data-fill]) { height: calc(100dvh - var(--app-top) - var(--app-bottom)); min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.main:has(> [data-fill]) { display: flex; flex-direction: column; min-height: 0; }
+.main > .top-bar:has(~ [data-fill]) { flex: none; }
+.main > [data-fill] { flex: 1; min-height: 0; }
+
+@media (max-width: 720px) {
+  :root, :root:has(.shell--side) { --sidebar-w: 0px; }
+  .shell, .shell--side { grid-template-columns: 1fr var(--rightside-w); }
+  .shell > * { grid-column: 1; }
+  .nav, .side-panel { position: static; height: auto; flex-direction: row; flex-wrap: wrap; border-right: none; border-bottom: 1px solid var(--line); padding: 0 var(--space-3); }
+  .nav { box-shadow: none; }
+  .nav__list { flex-direction: row; flex-wrap: wrap; }
+  .side-panel { flex-direction: column; flex-wrap: nowrap; }
+  .side-panel__title { display: none; }
+  .main { padding: var(--space-5); }
+  /* 막대가 본문 위로 올라가 함께 밀린다 — 본문은 창 하나의 높이를 그대로 갖는다 */
+  .shell:has(> .main > [data-fill]) { height: auto; grid-template-rows: none; }
+  .main > [data-fill] { flex: none; height: calc(100dvh - var(--app-top) - var(--app-bottom) - 2 * var(--space-5)); }
+}
+
+/* 집중 모드 (docs/spec/spec-entrance-modeling.md 9절, apps/core shared/persona/focus.ts): data-focus인 동안 껍데기와 홈의 나머지(data-focus-rest)가 숨는다.
+   자리는 그대로 두고 투명도만 바뀐다. 메모 카드가 창의 가운데로 나오는 것은 앱의 persona-home.css. fade는 펼치고 접은 자리에서만 (data-toggled).
+   켜는 값(data-focus · data-toggled · 움직임 변수 --focus-move · --focus-ease)은 앱이 준다. 통합 검색 칸의 빛 번짐은 앱 styles.css */
+.shell[data-focus] { height: calc(100dvh - var(--app-top) - var(--app-bottom)); min-height: 0; overflow: clip; } /* 숨은 섹션이 스크롤을 만들지 않게 */
+.shell[data-toggled] > :is(.nav, .side-panel), .shell[data-toggled] > .main > .top-bar, .shell[data-toggled] [data-focus-rest], .shell-status[data-toggled], :is(.widget-bar, .widget-drawer)[data-toggled] { transition: opacity var(--focus-move) var(--focus-ease), visibility var(--focus-move); }
+/* 위젯 Drawer는 여닫힘의 transition도 쓴다 — 나중 것이 앞의 것을 통째로 덮으므로 둘을 합쳐 적는다 */
+.widget-drawer[data-slide][data-toggled] { transition: translate var(--drawer-move) var(--motion-ease), box-shadow var(--drawer-move) var(--motion-ease), display var(--drawer-move) allow-discrete, opacity var(--focus-move) var(--focus-ease), visibility var(--focus-move); }
+@starting-style { .shell[data-toggled] > :is(.nav, .side-panel), .shell[data-toggled] > .main > .top-bar, .shell[data-toggled] [data-focus-rest], .shell-status[data-toggled], :is(.widget-bar, .widget-drawer:not([data-slide]))[data-toggled] { opacity: 0; } } /* 위젯 Drawer: 열어 둔 채 처음 펼칠 때만 흐려지며 나온다 — 손으로 여는 것(data-slide)은 밀려 나오기만 */
+.shell[data-focus] > :is(.nav, .side-panel), .shell[data-focus] > .main > .top-bar, .shell[data-focus] [data-focus-rest], .shell-status[data-focus], :is(.widget-bar, .widget-drawer)[data-focus] { opacity: 0; visibility: hidden; }
+/* 헤더는 집중 모드에서도 그 자리에 선다 (docs/plan/plan-focus-search.md 11-1절, 이슈 #79): 배경 · 가름줄을 걷고 메모 단추만 숨긴다(자리는 남김 — 펼쳐도 칸이 움직이지 않게).
+   배경 영상 위 타이틀이 읽히게 뒤에 옅은 띠(바탕 82% → 투명)를 늘 둔다. 펼치고 접을 때는 카드와 같은 길이로 */
+.app-header::before { content: ''; position: absolute; inset: 0 0 auto; z-index: -1; height: var(--focus-veil-h); background: linear-gradient(to bottom, var(--focus-veil), transparent); opacity: 0; pointer-events: none; }
+.app-header[data-focus] { background-color: transparent; border-bottom-color: transparent; }
+.app-header[data-focus]::before { opacity: 1; }
+.app-header[data-focus] > .app-header__end { opacity: 0; visibility: hidden; }
+.app-header[data-toggled] { transition: background-color var(--focus-move) var(--focus-ease), border-color var(--focus-move) var(--focus-ease); }
+.app-header[data-toggled]::before, .app-header[data-toggled] > .app-header__end { transition: opacity var(--focus-move) var(--focus-ease), visibility var(--focus-move); }
+@media (prefers-reduced-motion: reduce) { .shell > :is(.nav, .side-panel), .shell > .main > .top-bar, .shell [data-focus-rest], .shell-status, .app-header, .app-header::before, .app-header__end, .widget-bar, .widget-drawer { transition: none !important; } }
+
+/* 상태바 (VS Code 맨 아래 줄): 화면 폭 전체 · 검은 바탕 */
+.status-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1400; height: var(--statusbar-h); display: flex; align-items: stretch;
+              background: var(--statusbar-bg); color: var(--statusbar-fg); font-size: var(--font-xs); line-height: var(--statusbar-h); } /* Drawer(1300)보다 위: 늘 보임 */
+.status-bar__item { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-3); white-space: nowrap; }
+.status-bar__muted { opacity: 0.7; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.status-bar__end { margin-left: auto; opacity: 0.7; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.status-bar__note { opacity: 0.8; flex-shrink: 0; }
+
+/* ── 활동 막대 맨 위 · 페르소나 배지 메뉴 (앱 styles.css "gliam" 절에서 옮김, 차례 그대로) ── */
+/* 입구: 활동 막대 맨 위, 페르소나보다 윗 층 (이슈 #19) — 아래에 구분선을 두어 페르소나 묶음과 가른다 */
+.nav__home { padding-bottom: var(--space-2); margin-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
+/* 선택부 두 깊이: 깊이 1 페르소나 배지 (입구 바로 아래) · 깊이 2 작업 공간 (옆 패널 머리) */
+.nav__persona { padding-bottom: var(--space-2); margin-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
+.persona-badge { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--radius-control); background: var(--accent); color: #fff; font-size: var(--font-sm); font-weight: 700; cursor: pointer; }
+.persona-badge:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.persona-badge--mark { cursor: default; } /* 페르소나 없는 앱의 표지 (ui/ActivityBar의 IdentityMark, 4절 · 정할 것 4): 같은 자리 · 같은 크기, 누르지 않는다 */
+.side-title__badge--persona { background: var(--accent); color: #fff; } /* 페르소나 배지 (선택 목록 · 페르소나 관리): 바탕은 페르소나의 accent, 없으면 이 값(작가). 글자는 모두 흰색 */
+.side-title__note { margin-left: var(--space-2); font-size: var(--font-xs); font-weight: 400; color: var(--muted); }
+.nav__list a.nav__muted { opacity: 0.4; } /* 맡지 않는 영역 (눌러서 갈 수는 있음) */
+/* 위 줄 자리: 메시지 줄(왼쪽 정렬, 늘어남) + 탭 줄(오른쪽, 제 폭). 탭 줄이 있던 자리(본문 맨 위)를 그대로 쓴다. 칸 안의 것은 앱 */
+.top-bar { display: flex; align-items: center; gap: var(--space-4); margin: calc(-1 * var(--page-x)) 0 var(--space-4); padding-top: var(--space-3); }
+.side-title__note--default { color: var(--accent); font-weight: 600; } /* 배지 메뉴의 "기본" (처음 들어올 때 열리는 페르소나) */
+/* 페르소나 바꾸기 전환 (packages/foundry/src/shared/persona/transition.ts): View Transitions API. 페르소나를 바꾸는 이동에만 켜진다
+   - 화면 전체(root): 0.18초 겹쳐 페이드
+   - 배지 · 상태바 페르소나 칸: 이름을 붙여 같은 자리에서 이어 바뀌게 (색 · 글자가 겹쳐 바뀜) */
+.nav__persona .persona-badge { view-transition-name: persona-badge; }
+.status-bar .status-bar__persona { view-transition-name: persona-chip; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; animation-timing-function: ease; }
+::view-transition-group(persona-badge), ::view-transition-group(persona-chip) { animation-duration: 180ms; animation-timing-function: ease; }
+::view-transition-old(persona-badge), ::view-transition-new(persona-badge), ::view-transition-old(persona-chip), ::view-transition-new(persona-chip) { animation-duration: 180ms; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
+/* 설정 메뉴 단추 (활동 막대 맨 아래 톱니): 다른 아이콘과 같은 크기 · 색. 페르소나 관리 화면에 있으면 밝게 */
+.nav__settings { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: var(--activity-w); height: 40px; color: var(--muted); cursor: pointer; }
+.nav__settings:hover, .nav__settings[aria-expanded='true'], .nav__settings.active { color: var(--text); }
+.nav__settings.active { box-shadow: inset 2px 0 0 var(--accent); }
+.nav__settings:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

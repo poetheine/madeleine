@@ -1,0 +1,227 @@
+// 받은 사람의 판을 임시 폴더에 놓고 실제로 켠다 (docs/spec/spec-public-start.md 받아들이는 조건, docs/security/security-public-start.md ST3 ~ ST8 · ST12).
+// 홈은 지어낸 폴더이고 이름에 표지 낱말(CANARY)이 들어 있다 — 터미널의 글에 한 번도 나오지 않아야 한다. 번호는 43900 ~ 43929의 빈 다섯 (43950부터는 함께 도는 다른 시험의 가짜 서버가 무작위로 고른다)
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createServer, type Server } from 'node:http'
+import { request } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { AGAIN, greeting } from '../../core-api/start/greet.ts'
+import { portTaken } from '../../core-api/start/ports-free.ts'
+import { USER_MARK } from '../../../packages/db/src/user-dir.ts'
+import { publicCopy } from './public-copy'
+
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 }) // 다른 시험과 함께 돌면 몇 배로 걸린다
+const posix = process.platform !== 'win32'
+const CANARY = 'canary-user'
+const TMP = realpathSync(mkdtempSync(join(tmpdir(), 'public-start-')))
+const COPY = join(TMP, 'copy')
+const all = new Set<ChildProcess>()
+let n = 0
+let P = 0
+const home = (files: Record<string, string> | null = { 'config.json': `{ "port": ${P} }` }) => {
+  const h = join(TMP, `h${n++}`, CANARY)
+  mkdirSync(files ? join(h, '.madeleine') : h, { recursive: true })
+  for (const [f, text] of Object.entries(files ?? {})) writeFileSync(join(h, '.madeleine', f), text)
+  return h
+}
+
+beforeAll(async () => {
+  mkdirSync(COPY)
+  publicCopy(COPY)
+  for (P = 43900; P < 43930; P += 5) if ((await Promise.all([0, 1, 2, 3, 4].map((i) => portTaken(P + i)))).every((t) => t === null)) return
+  throw new Error('빈 번호 다섯이 없다')
+})
+afterAll(() => {
+  for (const c of all) c.kill('SIGKILL')
+  rmSync(TMP, { recursive: true, force: true })
+})
+
+// 켠다. 다 켜졌거나 끝났을 때 돌려준다
+async function start(h: string, env: Record<string, string> = {}, args = ['apps/core-api/start/start.cjs'], upWhen = AGAIN) {
+  const c = spawn(process.execPath, args, { cwd: COPY, env: { PATH: process.env.PATH!, HOME: h, USERPROFILE: h, ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+  all.add(c)
+  let out = ''
+  const done = new Promise<number | string | null>((r) => c.once('close', (code, signal) => r(code ?? signal)))
+  const up = new Promise<boolean>((r) => {
+    for (const s of [c.stdout!, c.stderr!]) s.on('data', (d: Buffer) => ((out += d), out.includes(upWhen) && r(true)))
+    void done.then(() => r(false))
+  })
+  return { pid: c.pid!, up: await up, out: () => out, done, signal: (s: NodeJS.Signals) => c.kill(s) }
+}
+type Run = Awaited<ReturnType<typeof start>>
+const NOTICE = process.platform === 'darwin' || process.platform === 'win32' ? '' : `아직 시험하지 않은 운영체제다 (${process.platform}). 이어 간다\n`
+const shown = (r: Run) => {
+  expect(r.out()).not.toContain(CANARY)
+  return r.out().replace(NOTICE, '')
+}
+const hello = (data: string, guide: boolean) => greeting({ name: 'Madeleine', address: `http://127.0.0.1:${P}`, data, guide, bold: false })
+const both = async () => [await portTaken(P), await portTaken(P + 1)]
+const freed = () => vi.waitFor(async () => expect(await both()).toEqual([null, null]), { timeout: 15_000, interval: 50 })
+
+// fetch는 Host · Origin을 정하지 못하게 한다
+const ask = (port: number, path: string, { method = 'GET', headers = {}, body }: { method?: string; headers?: Record<string, string>; body?: object } = {}) =>
+  new Promise<{ status: number; text: string }>((done, fail) => {
+    const req = request({ host: '127.0.0.1', port, path, method, headers: { host: `127.0.0.1:${port}`, ...(body && { 'content-type': 'application/json' }), ...headers } }, (res) => {
+      let text = ''
+      res.on('data', (d) => (text += d)).on('end', () => done({ status: res.statusCode!, text }))
+    })
+    req.on('error', fail).end(body && JSON.stringify(body))
+  })
+const addWord = (port: number, term: string, origin: string) => ask(port, '/api/data/portal.keywords', { method: 'POST', headers: { origin }, body: { term } }).then((r) => r.status)
+const words = async (port = P) => (JSON.parse((await ask(port, '/api/data/portal.keywords')).text) as { term: string }[]).map((r) => r.term)
+
+describe('다 켜진 뒤의 글', () => {
+  const of = (guide: boolean, bold = false) => greeting({ name: 'Madeleine', address: 'http://127.0.0.1:19130', data: '~/.madeleine', guide, bold })
+  it('안내가 가리키는 글이 모두 있고, 80칸을 넘지 않는다. 굵은 글씨를 걷으면 같은 글이다', () => {
+    const docs = of(true).match(/docs\/\S+\.md/g)!
+    expect([docs.length, docs.filter((d) => !existsSync(join(COPY, d)))]).toEqual([4, []])
+    const wide = (s: string) => [...s].reduce((w, c) => w + (/[\u1100-\uffdc]/.test(c) ? 2 : 1), 0)
+    for (const g of [true, false]) {
+      expect(of(g).split('\n').filter((l) => wide(l) > 80)).toEqual([])
+      expect(of(g, true).replace(/\x1b\[\d+m/g, '')).toBe(of(g))
+    }
+  })
+  it('모르는 낱말은 쓰는 법을 말하고 끝난다', async () => {
+    const h = home(null)
+    const r = await start(h, {}, ['apps/core-api/start/start.cjs', '--quiet'])
+    expect([await r.done, shown(r).startsWith('쓰는 법: pnpm start [--guide]'), existsSync(join(h, '.madeleine'))]).toEqual([1, true, false])
+  })
+})
+
+describe('켜고 · 쓰고 · 끄고 · 다시 켜기', () => {
+  it('처음: 짓고 만들고 켜진다. 저장한 것이 다시 켠 뒤에도 있다. 폴더를 옮기면 홈에 아무것도 생기지 않는다', async () => {
+    const h = home(null)
+    const moved = join(TMP, 'moved', 'mine')
+    mkdirSync(moved, { recursive: true })
+    writeFileSync(join(moved, 'config.json'), `{ "port": ${P} }`)
+    const env = { MADELEINE_DATA_DIR: moved }
+    const a = await start(h, env)
+    expect([a.up, shown(a)]).toEqual([true, `Madeleine 켜기\n  화면을 짓는다 (처음 한 번)\n  내장 DB를 처음 만든다 (몇 초 걸린다)\n${hello(moved, true)}\n`])
+
+    const page = await ask(P, '/')
+    expect([page.status, page.text.includes('<title>Madeleine</title>')]).toEqual([200, true])
+    // ST5: 옮긴 번호만 듣는다 — 기본 번호의 Host · Origin은 막힌다
+    const own = `http://127.0.0.1:${P}`
+    expect([await addWord(P, '시험 하나', own), await addWord(P + 1, '시험 둘', `http://localhost:${P}`)]).toEqual([200, 200])
+    for (const bad of ['http://127.0.0.1:19130', 'http://localhost:19130', `http://127.0.0.1:${P + 3}`, 'null', 'https://example.invalid']) expect([bad, await addWord(P, 'x', bad), await addWord(P + 1, 'x', bad)]).toEqual([bad, 403, 403])
+    for (const host of ['127.0.0.1:19130', '127.0.0.1:19131', 'example.invalid', `example.invalid:${P}`]) expect([host, (await ask(P + 1, '/api/pages', { headers: { host } })).status, (await ask(P, '/api/pages', { headers: { host } })).status]).toEqual([host, 403, 403])
+    expect((await ask(P, '/', { headers: { host: 'example.invalid' } })).status).toBe(403) // 화면도
+    // ST6
+    if (posix) {
+      const open = execFileSync('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN'], { encoding: 'utf8' }).split('\n').filter((l) => [P, P + 1].some((p) => l.includes(`:${p} `)))
+      expect(open.map((l) => /TCP (\S+):/.exec(l)![1])).toEqual(['127.0.0.1', '127.0.0.1'])
+    }
+    // 켜진 채 한 번 더: 알아보고, 아무것도 바꾸지 않는다
+    const before = readdirSync(moved).sort()
+    const second = await start(h, env)
+    expect([second.up, await second.done, shown(second), readdirSync(moved).sort()]).toEqual([false, 1, `이미 켜져 있다 → http://127.0.0.1:${P}\n`, before])
+    const busy = await start(h, env, ['apps/core-api/start/start.cjs', 'restore'])
+    expect([await busy.done, shown(busy).includes('백업이 없다')]).toEqual([1, true])
+    expect(await words()).toEqual(['시험 하나', '시험 둘'])
+
+    // 거듭 눌러도 한 번이다
+    for (let i = 0; i < 5; i++) a.signal(i % 2 ? 'SIGTERM' : 'SIGINT')
+    expect(await a.done).toBe(posix ? 0 : 'SIGINT')
+    await freed()
+    const b = await start(h, env)
+    expect([b.up, shown(b), await words()]).toEqual([true, `Madeleine 켜기\n${hello(moved, false)}\n`, ['시험 하나', '시험 둘']])
+    b.signal('SIGTERM')
+    await b.done
+    await freed()
+    expect(readdirSync(h)).toEqual([]) // ST1
+    expect([existsSync(join(moved, USER_MARK)), readdirSync(moved).sort()]).toEqual([true, ['config.json', 'db', 'db.lock', USER_MARK]])
+  })
+
+  it('부모를 강제로 끝내면 API도 스스로 닫고, 바로 다시 켜진다. API만 죽으면 함께 끝난다', async () => {
+    const h = home()
+    const a = await start(h)
+    expect([a.up, shown(a).includes('\n  자료     ~/.madeleine   (')]).toEqual([true, true])
+    expect(await addWord(P, '남는 것', `http://127.0.0.1:${P}`)).toBe(200)
+    a.signal('SIGKILL')
+    await freed()
+    await vi.waitFor(() => expect(existsSync(join(h, '.madeleine/db.lock.pid'))).toBe(false), { timeout: 15_000, interval: 50 }) // 닫고 풀었다
+    const b = await start(h)
+    expect([b.up, await words()]).toEqual([true, ['남는 것']])
+    if (!posix) return
+    const api = execFileSync('pgrep', ['-P', String(b.pid)], { encoding: 'utf8' }).trim().split('\n')
+    expect(api.length).toBe(1)
+    process.kill(Number(api[0]), 'SIGKILL')
+    expect([await b.done, shown(b).endsWith('API가 꺼졌다 (SIGKILL)\n')]).toEqual([1, true])
+    await freed()
+  })
+
+  it('짓는 중 · DB를 만드는 중에 끄면 남는 것이 없고, 다음에 처음부터 켜진다', async () => {
+    const h = home()
+    writeFileSync(join(COPY, 'schemas/changed.json'), '{}') // 소스가 바뀌었다
+    for (const at of ['화면을 다시 짓는다', '내장 DB를 처음 만든다']) {
+      const a = await start(h, {}, undefined, at)
+      a.signal('SIGINT')
+      expect([at, await a.done]).toEqual([at, posix ? 0 : 'SIGINT'])
+      await freed()
+    }
+    const b = await vi.waitFor(async () => {
+      const r = await start(h) // 만들던 프로세스가 자물쇠를 놓을 때까지 (몇 초)
+      if (!r.up) throw new Error(r.out())
+      return r
+    }, { timeout: 30_000, interval: 300 })
+    b.signal('SIGTERM')
+    await b.done
+    await freed()
+    expect(readdirSync(join(COPY, 'apps/core/dist'))).toEqual(['start'])
+  })
+})
+
+describe('개발 사이트', () => {
+  it('먼저 켜도 폴더에 표지가 남아 pnpm start가 막히지 않는다. DB 쓰기는 되고, 남의 Origin과 다른 쓰기는 그대로 막힌다', async () => {
+    const h = home()
+    const dev = await start(h, {}, ['--no-warnings', 'apps/core-api/src/server.ts'], '실은 묶음')
+    expect([dev.up, shown(dev).includes(`http://127.0.0.1:${P + 4}/api · DB 쓰기 됨 · 내장 DB 새로 만듦 (~/.madeleine/db-dev)`)]).toEqual([true, true])
+    const own = `http://127.0.0.1:${P + 3}`
+    const got = []
+    for (const origin of [own, 'null', 'https://example.invalid', `http://127.0.0.1:${P}`]) got.push(await addWord(P + 4, '개발', origin))
+    expect(got).toEqual([200, 403, 403, 403])
+    expect((await ask(P + 4, '/api/home/ceo/save', { method: 'POST', headers: { origin: own, 'sec-fetch-site': 'same-origin' }, body: {} })).status).toBe(403)
+    const a = await start(h) // 켜 둔 채로도: 번호와 폴더가 다르다
+    expect([a.up, await words(), await words(P + 4)]).toEqual([true, [], ['개발']])
+    for (const r of [a, dev]) {
+      r.signal('SIGTERM')
+      await r.done
+    }
+    await freed()
+  })
+  it('PostgreSQL을 고르면 막힌 채다', async () => {
+    const r = await start(home(), { MADELEINE_DB: 'postgres', PGPASSWORD: 'made-up', PGHOST: '127.0.0.1', PGPORT: '1' }, ['--no-warnings', 'apps/core-api/src/server.ts'], '실은 묶음')
+    expect([r.up, r.out().includes('DB 읽기 전용'), await addWord(P + 4, 'x', `http://127.0.0.1:${P + 3}`)]).toEqual([true, true, 403])
+    r.signal('SIGKILL')
+    await r.done
+  })
+})
+
+describe('켜지 않고 멈추는 때: 한두 줄로 말하고, 만들거나 바꾸지 않는다 (옛 Node · 깔지 않음은 start-parts.test.ts)', () => {
+  const stopped = async (h: string, env: Record<string, string> = {}) => {
+    const look = () => (existsSync(join(h, '.madeleine')) ? [readdirSync(join(h, '.madeleine')).sort(), statSync(join(h, '.madeleine')).mode, statSync(join(h, '.madeleine')).mtimeMs] : null)
+    const before = look()
+    const r = await start(h, env)
+    expect([r.up, await r.done, look(), readdirSync(h)]).toEqual([false, 1, before, before ? ['.madeleine'] : []])
+    return shown(r)
+  }
+  it('남의 폴더', async () => {
+    expect(await stopped(home({ 'theirs.txt': 'x' }))).toBe('다른 프로그램의 폴더가 이미 있다: ~/.madeleine. 건드리지 않았다\n그 폴더의 이름을 바꾸거나, 환경 변수 MADELEINE_DATA_DIR에 다른 빈 폴더의 절대 경로를 주고 다시 켠다\n')
+  })
+  it('번호가 차 있음: 어느 번호인지와 바꾸는 법. 그 프로그램은 그대로다', async () => {
+    for (const [at, what] of [[0, '화면'], [1, 'API']] as const) {
+      const s: Server = createServer((_q, r) => r.end('다른 프로그램'))
+      await new Promise<void>((r) => s.listen(P + at, '127.0.0.1', r))
+      expect(await stopped(home())).toBe(`번호 ${P + at}(${what})를 다른 프로그램이 쓰고 있다 → 그 프로그램을 끄고 다시 켠다.\n번호를 바꾸려면 ~/.madeleine/config.json에 { "port": ${P + 10} }을 적는다. 바꾸면 브라우저에 저장된 것(쓰던 메모 등)은 따라오지 않는다\n`)
+      expect((await ask(P + at, '/')).text).toBe('다른 프로그램')
+      await new Promise((r) => s.close(r))
+    }
+  })
+  it('번호를 잘못 적음 · 자리를 잘못 줌', async () => {
+    expect(await stopped(home({ 'config.json': '{ "port": "1@example.invalid:80" }' }))).toBe('~/.madeleine/config.json: port는 따옴표 없는 정수여야 한다 → { "port": 19140, "writing": "/내/원고 폴더" }처럼 적는다. 두 칸 다 없어도 된다\n')
+    const h = home(null)
+    expect([await stopped(h, { MADELEINE_DATA_DIR: 'mine' }), await stopped(h, { MADELEINE_DATA_DIR: h })]).toEqual(['MADELEINE_DATA_DIR는 절대 경로여야 한다\n', '자료 폴더를 둘 수 없는 자리다: ~ → 홈 안이나 다른 디스크의 빈 폴더를 준다\n'])
+  })
+})

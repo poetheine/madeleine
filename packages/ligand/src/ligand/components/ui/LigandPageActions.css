@@ -1,0 +1,48 @@
+.ligand-page-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ligand-action-btn {
+  padding: 8px 16px;
+  border: 1px solid var(--ligand-color-border);
+  border-radius: var(--ligand-border-radius-md);
+  background: white;
+  color: var(--ligand-color-text);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.ligand-action-btn:hover:not(:disabled) {
+  background: var(--ligand-color-surface);
+  border-color: var(--ligand-color-text-muted);
+}
+
+.ligand-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* variant — primary (emphasized action) */
+.ligand-action-btn--primary {
+  background: var(--ligand-color-text);
+  color: white;
+  border-color: var(--ligand-color-text);
+}
+
+.ligand-action-btn--primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+/* variant — danger (destructive/high-risk action) */
+.ligand-action-btn--danger {
+  border-color: var(--ligand-color-error);
+  color: var(--ligand-color-error);
+}
+
+.ligand-action-btn--danger:hover:not(:disabled) {
+  background: rgba(255, 0, 0, 0.05);
+}

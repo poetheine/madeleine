@@ -1,0 +1,97 @@
+import { goOf, webPlaceOf } from '@madeleine/db/home'
+import { homeReadOf } from '@schemas/home-reads'
+import type { HomeRowShow, HomeSection, PageSchema } from '@schemas/page-schema'
+import { DATA_CHANGED, type Row } from '@/entities/page-data'
+import { useFetch } from '@madeleine/foundry/api'
+import { formatKst, loremTitle, rngFor, useMock } from '@madeleine/foundry/lib'
+import { usePersona } from '@madeleine/foundry/persona'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { countFor, sortByOptions, type HomeRowsState } from '@/widgets/persona-home'
+import { display, mockRow, useResolvedCells } from '@/widgets/schema-views'
+import { readSection } from '../model/read-section'
+
+// 표에서 줄을 읽는 홈 섹션 (docs/plan/plan-persona-home.md 8절 단위 2). 읽기만 — 고치는 일은 활동 화면에서.
+// 무엇을 읽나(표 · 거름 · 차례)와 무엇을 보이나(row)는 모두 선언에서. 값을 글로 바꾸는 칸(옵션 이름 · 끼니 차례)은 그 활동 화면의 페이지 스키마를 빌린다
+// /api/data에 없는 표는 페르소나 정의가 준 읽는 길(homeReads)로 (schemas/home-reads.ts) — 여기는 어느 페르소나인지 모른다
+// 섹션마다 따로 읽는다 — 하나가 실패해도 다른 섹션은 그려진다
+
+// fit = 카드 높이에 들어가는 줄 수 (widgets/persona-home model/grid.ts rowsFit) · show = 읽은 줄로 카드를 그리는 일
+type Props = { section: HomeSection; page: PageSchema | undefined; today: string; fit: number; show: (state: HomeRowsState) => ReactNode }
+
+const NO_ROW: HomeRowShow = { text: 'id' }
+
+const shownFields = (show: HomeRowShow) => [...(show.label ? [show.label] : []), show.text, ...(show.meta ?? [])]
+
+export function HomeTableSection({ section, page, today, fit, show: draw }: Props) {
+  const { seed } = useMock()
+  const { source } = section
+  const show = source.row ?? NO_ROW
+  const order = source.order ?? []
+  const fields = new Set([...shownFields(show), ...order.map((k) => k.replace(/^-/, ''))])
+  const used = (page?.cells ?? []).filter((c) => fields.has(c.key))
+  // 보일 칸만 옵션을 푼다 (홈에 안 보이는 칸의 표는 읽지 않음)
+  const cells = useResolvedCells({ cells: used } as PageSchema, seed)
+  const persona = usePersona()
+  const own = persona.homeReads?.[source.table ?? '']
+  // 페르소나의 읽는 길(own)은 씨앗을 받아 이미 바뀐 글을 돌려준다 — 받은 때의 씨앗을 함께 쥐고, 지금 씨앗과 다르면(갈무리 보기를 막 켜고 끔) 다시 읽는 동안 줄을 그리지 않는다.
+  // useFetch는 그린 뒤에야 "읽는 중"으로 바뀌어, 켜는 순간 앞서 받은 실제 줄이 한 번 그려졌다
+  const key = JSON.stringify([source, today, own ? seed : null])
+  const { state: read, reload } = useFetch(
+    async () => {
+      const rows = own && ((await own(seed)) as Row[])
+      return { ...(rows ? { rows, counted: [], count: rows.length } : await readSection(section, today, persona.id)), seed, at: new Date(), key }
+    },
+    [key],
+  )
+  // 이 화면에서 그 표가 바뀌면(친 주소를 링크로 저장) 그 자리에서 다시 읽는다. 읽는 동안에는 앞의 줄을 그대로 둔다
+  useEffect(() => {
+    const onChange = (e: Event) => (e as CustomEvent<{ table?: string }>).detail?.table === source.table && reload()
+    window.addEventListener(DATA_CHANGED, onChange)
+    return () => window.removeEventListener(DATA_CHANGED, onChange)
+  }, [source.table, reload])
+  const last = useRef(read)
+  if (read.status !== 'loading') last.current = read
+  const before = last.current
+  const state = read.status === 'loading' && before.status === 'ready' && before.data.key === key ? before : read
+  const stale = !!own && state.status === 'ready' && state.data.seed !== seed
+  // 무엇을 가릴지는 화면의 칸에서 안다 — 칸을 모르면 갈무리 보기에서 줄을 그리지 않는다
+  const blind = seed !== null && !own && !page
+
+  let shown: HomeRowsState
+  if (state.status === 'error') shown = { status: 'error', message: state.message, retry: reload }
+  else if (state.status === 'loading' || !cells || stale || blind) shown = { status: 'loading' }
+  else {
+    const { rows, counted, count, at } = state.data
+    const options = Object.fromEntries(used.flatMap((c) => (Array.isArray(c.options) ? [[c.key, c.options.map((o) => o.value)]] : [])))
+    const isLinks = source.table === 'portal.links'
+    const text = (row: Row, key: string) => {
+      const cell = cells.find((c) => c.key === key)
+      const v = row[key]
+      return !cell && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) ? formatKst(v) : display(cell, v)
+    }
+    shown = {
+      status: 'ready',
+      count,
+      at,
+      rows: source.show === 'count' ? [] : sortByOptions(rows, order, options)
+        .slice(0, Math.min(fit, homeReadOf(source.table ?? '')?.max ?? fit))
+        .map((raw) => {
+          const row = mockRow(raw, used, source.table ?? '', seed)
+          // 링크의 줄: 갈 곳은 서버와 같은 판정으로. 갈무리 보기에는 고리도 갈 곳도 없다 — 빈 이름도 가짜 글로 (security-link-capture.md LC13 · LC16)
+          const go = isLinks && seed === null ? goOf({ id: raw.id, url: String(raw.url ?? ''), origin: String(raw.origin ?? ''), deletedAt: null }) : undefined
+          const nameless = !isLinks ? '' : seed !== null ? loremTitle(rngFor(seed, 'portal.links', raw.id, show.text), 1, 3) : go?.kind === 'web' ? webPlaceOf(go.href) : ''
+          return {
+            id: row.id,
+            label: show.label && text(row, show.label),
+            text: text(row, show.text) || nameless || '(비어 있음)',
+            ...(go && { go }),
+            meta: [
+              ...(show.counts ?? []).map((c, i) => `${c.label} ${countFor(row.id, c, counted[i].list, counted[i].alive)}`),
+              ...(show.meta ?? []).filter((k) => !(go && k === 'url')).map((k) => text(row, k)),
+            ].filter(Boolean),
+          }
+        }),
+    }
+  }
+  return draw(shown)
+}

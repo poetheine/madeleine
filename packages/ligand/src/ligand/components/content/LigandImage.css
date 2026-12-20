@@ -1,0 +1,11 @@
+.ligand-image { margin: 0; }
+.ligand-image__img {
+  display: block;
+  max-width: 100%;
+  border-radius: var(--ligand-border-radius-md);
+}
+.ligand-image__caption {
+  margin-top: var(--ligand-spacing-xs);
+  font-size: var(--ligand-font-size-sm);
+  color: var(--ligand-color-text-muted);
+}

@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(~/.madeleine/db/**)",
+      "Edit(~/.madeleine/db/**)",
+      "Read(~/.madeleine/db-backups/**)",
+      "Edit(~/.madeleine/db-backups/**)",
+      "Read(~/.madeleine/db-dev/**)",
+      "Edit(~/.madeleine/db-dev/**)",
+      "Read(~/.madeleine/db-dev-backups/**)",
+      "Edit(~/.madeleine/db-dev-backups/**)",
+      "Read(~/.madeleine/home/.confirmed/**)",
+      "Edit(~/.madeleine/home/.confirmed/**)",
+      "Read(~/.madeleine/home/.backups/**)",
+      "Edit(~/.madeleine/home/.backups/**)",
+      "Read(.env.local)",
+      "Read(**/.env.local)"
+    ]
+  }
+}

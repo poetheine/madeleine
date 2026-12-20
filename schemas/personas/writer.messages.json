@@ -1,0 +1,10 @@
+{
+  "persona": "writer",
+  "note": "작가 페르소나의 메시지 줄. 정의 나머지는 코드(apps/gliam/src/part.tsx)",
+  "messages": [
+    { "text": "순서는 나중에 바꿀 수 있다", "icon": "refresh" },
+    { "text": "쓰지 않은 장면도 이야기의 일부다", "icon": "book" },
+    { "text": "인물은 작가보다 적게 알고 있다", "icon": "lock" },
+    { "text": "한 줄만 적어도 이어서 쓸 자리가 생긴다", "icon": "lightbulb" }
+  ]
+}

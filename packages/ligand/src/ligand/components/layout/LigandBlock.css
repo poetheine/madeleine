@@ -1,0 +1,109 @@
+/* ── Shared structure ───────────────────────────────────── */
+.ligand-block {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Block title */
+.ligand-block__title {
+  padding: 8px 12px;
+  font-size: var(--ligand-font-size-sm);
+  font-weight: var(--ligand-font-weight-bold);
+  color: var(--ligand-color-text);
+  border-bottom: 0.5px solid var(--ligand-color-border);
+}
+
+/* Subheading row */
+.ligand-block__sub-title {
+  padding: 6px 12px;
+  font-size: var(--ligand-font-size-sm);
+  font-weight: var(--ligand-font-weight-bold);
+  color: var(--ligand-color-text);
+  border-top: 0.5px solid var(--ligand-color-border);
+  border-bottom: 0.5px solid var(--ligand-color-border);
+  background: var(--ligand-color-surface);
+}
+
+/* Row — 4-column grid (label | value | label | value) */
+.ligand-block__row {
+  display: grid;
+  grid-template-columns: var(--label-width, 160px) minmax(0, 1fr) var(--label-width, 160px) minmax(0, 1fr);
+  border-bottom: 0.5px solid var(--ligand-color-border);
+}
+
+.ligand-block__row:last-child {
+  border-bottom: none;
+}
+
+/* Single-row mode: value cell spans remaining columns */
+.ligand-block__row--single .ligand-block__value {
+  grid-column: 2 / -1;
+}
+
+.ligand-block__label {
+  background: var(--ligand-color-background);
+  padding: 8px 12px;
+  font-size: var(--ligand-font-size-sm);
+  color: var(--ligand-color-text-muted);
+  border-right: 0.5px solid var(--ligand-color-border);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ligand-block__label--required::after {
+  position: relative;
+  top: -0.75rem;
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  /* background: var(--ligand-color-error); */
+  flex-shrink: 0;
+  margin-bottom: 6px;
+  color: var(--ligand-color-error);
+  font-size: 1.4rem;
+  content: '*';
+}
+
+.ligand-block__value {
+  background: var(--ligand-color-surface);
+  padding: 6px 12px;
+  font-size: var(--ligand-font-size-sm);
+  border-right: 0.5px solid var(--ligand-color-border);
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.ligand-block__value:last-child {
+  border-right: none;
+}
+
+/* ── default variant overrides ──────────────────────────── */
+/* `default` uses a pure columns grid with no fixed label width */
+.ligand-block--default .ligand-block__row {
+  grid-template-columns: repeat(var(--ligand-columns, 2), minmax(0, 1fr));
+}
+
+.ligand-block--default .ligand-block__label {
+  background: transparent;
+  border-right: none;
+  padding: 4px 0;
+  font-size: var(--ligand-font-size-sm);
+}
+
+.ligand-block--default .ligand-block__value {
+  border-right: none;
+  padding: 4px 0;
+}
+
+.ligand-block--default .ligand-block__row {
+  border-bottom: none;
+  column-gap: var(--ligand-spacing-md); /* no row gap: a row may wrap into several lines, and those must sit as close as the rows themselves (gliam #142) */
+}
+
+/* With one column the value goes under its label, also when the field is alone in its row (gliam #142) */
+.ligand-block--default .ligand-block__row--single .ligand-block__value {
+  grid-column: min(2, var(--ligand-columns, 2)) / -1;
+}

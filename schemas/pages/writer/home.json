@@ -1,0 +1,49 @@
+{
+  "$schema": "../../page.schema.json",
+  "id": "writer.home",
+  "persona": "writer",
+  "route": "",
+  "title": "오늘",
+  "view": "home",
+  "sections": [
+    {
+      "id": "books",
+      "title": "붙든 책",
+      "weight": "lead",
+      "source": { "kind": "table", "ref": "writer.books · writer.manifests — 책 목록과 같은 차례 (GET /api/books)", "table": "writer.books", "row": { "text": "title", "meta": ["status", "posts", "imported", "fresh"] } },
+      "empty": "책 목록의 책이 여기에 온다 — 더하는 법은 책 화면에",
+      "activity": "/books"
+    },
+    {
+      "id": "published",
+      "title": "최근 발행",
+      "weight": "normal",
+      "source": { "kind": "table", "ref": "writer.posts — 발행일 최근 것부터 셋 (GET /api/books/<책>/manifest)", "table": "writer.posts", "row": { "label": "no", "text": "title", "meta": ["book", "published"] } },
+      "empty": "발행한 글 셋이 여기에 온다 — 글 번호 · 제목 · 책 · 발행일",
+      "activity": "/books"
+    },
+    {
+      "id": "links",
+      "title": "최근 저장한 링크",
+      "weight": "normal",
+      "source": {
+        "kind": "table",
+        "ref": "portal.links — 넣은 때 최근 것부터",
+        "table": "portal.links",
+        "order": ["-createdAt"],
+        "row": { "text": "label", "meta": ["url", "createdAt"] }
+      },
+      "empty": "저장한 링크가 최근 것부터 여기에 온다",
+      "activity": "/links"
+    },
+    {
+      "id": "my-context",
+      "title": "나의 맥락",
+      "weight": "normal",
+      "source": { "kind": "document", "ref": "자료 폴더의 문서 — my-context-writer", "doc": "my-context-writer", "from": "end" },
+      "empty": "문서를 쓰면 여기에 보인다"
+    }
+  ],
+  "layout": { "memo": [0, 0, 6, 6], "books": [6, 0, 6, 3], "published": [6, 3, 6, 3], "links": [0, 6, 12, 3], "my-context": [0, 9, 6, 4] },
+  "note": "홈에서는 고치지 않는다 — 원고 본문도 싣지 않는다"
+}

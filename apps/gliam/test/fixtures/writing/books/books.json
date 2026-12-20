@@ -1,0 +1,8 @@
+[
+  { "id": "wind-map", "title": "바람의 지도", "status": "drafting", "version": "0.3.0", "path": "books/wind-map", "dashboard": "desk/progress.json" },
+  { "id": "winter-notes", "title": "겨울 수첩", "status": "drafting", "version": "0.1.0", "path": "books/winter-notes", "dashboard": "desk/progress.json" },
+  { "id": "salt-road", "title": "소금길", "status": "seed", "version": "0.0.1", "path": "books/salt-road", "dashboard": "desk/progress.json" },
+  { "id": "paper-boat", "title": "종이배", "status": "seed", "version": "0.0.1", "path": "books/paper-boat", "dashboard": "desk/progress.json" },
+  { "id": "far-lamp", "title": "먼 등불", "status": "seed", "version": "0.0.1", "path": "books/far-lamp", "dashboard": "../wind-map/desk/progress.json" },
+  { "id": "blank-page", "title": "빈 쪽", "status": "seed", "version": "0.0.1", "path": "books/blank-page" }
+]

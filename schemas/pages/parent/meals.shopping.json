@@ -1,0 +1,16 @@
+{
+  "$schema": "../../page.schema.json",
+  "id": "parent.meals.shopping",
+  "persona": "parent",
+  "route": "meals/shopping",
+  "title": "장보기",
+  "view": "list",
+  "source": { "table": "parent.shopping", "order": ["boughtOn", "id"] },
+  "summary": ["item", "qty", "boughtOn"],
+  "cells": [
+    { "key": "item", "label": "품목", "type": "text", "required": true },
+    { "key": "qty", "label": "수량", "type": "text", "placeholder": "예: 2개 · 1팩" },
+    { "key": "boughtOn", "label": "산 날", "type": "date" }
+  ],
+  "note": "산 날이 비어 있으면 살 것"
+}

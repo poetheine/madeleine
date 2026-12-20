@@ -1,0 +1,26 @@
+{
+  "$schema": "../../page.schema.json",
+  "id": "parent.family",
+  "persona": "parent",
+  "route": "family",
+  "title": "가족 구성원",
+  "view": "list",
+  "source": { "table": "portal.members", "order": ["id"] },
+  "summary": ["name", "relation", "birthYear"],
+  "cells": [
+    { "key": "name", "label": "이름 · 별칭", "type": "text", "required": true },
+    {
+      "key": "relation",
+      "label": "관계",
+      "type": "select",
+      "options": [
+        { "value": "me", "label": "나" },
+        { "value": "spouse", "label": "배우자" },
+        { "value": "child", "label": "아이" },
+        { "value": "other", "label": "그 밖" }
+      ]
+    },
+    { "key": "birthYear", "label": "태어난 해", "type": "number" }
+  ],
+  "note": "포털 공통 구성원 (다른 페르소나도 같이 본다). 실제 이름 대신 별칭도 된다"
+}

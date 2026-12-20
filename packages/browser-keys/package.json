@@ -1,0 +1,16 @@
+{
+  "name": "@madeleine/browser-keys",
+  "private": true,
+  "license": "MIT",
+  "description": "브라우저에 저장하는 값의 열쇠와, 옛 열쇠에서 옮기는 일 (이슈 #45, docs/design/design-rename-madeleine.md 7-1절 다). 읽히는 순간 옮기므로 sideEffects를 거짓으로 적지 않는다",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

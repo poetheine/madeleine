@@ -1,0 +1,37 @@
+{
+  "$schema": "../../page.schema.json",
+  "id": "parent.home",
+  "persona": "parent",
+  "route": "",
+  "title": "오늘",
+  "view": "home",
+  "sections": [
+    {
+      "id": "meals",
+      "title": "오늘 식단",
+      "weight": "lead",
+      "source": { "kind": "table", "ref": "parent.meals — 오늘 날짜의 끼니", "table": "parent.meals", "order": ["slot"], "filter": [{ "field": "date", "is": "today" }], "row": { "label": "slot", "text": "menu", "meta": ["who"] } },
+      "empty": "오늘 날짜의 끼니가 여기에 온다 — 끼니 · 메뉴 · 누구. 식단에서 적는다",
+      "activity": "meals",
+      "area": "meals"
+    },
+    {
+      "id": "shopping",
+      "title": "살 것",
+      "weight": "normal",
+      "source": { "kind": "table", "ref": "parent.shopping — 산 날이 빈 줄", "table": "parent.shopping", "order": ["id"], "filter": [{ "field": "boughtOn", "is": "empty" }], "row": { "text": "item", "meta": ["qty"] } },
+      "empty": "산 날이 빈 품목이 여기에 온다 — 품목 · 수량. 장보기에서 적는다",
+      "activity": "meals/shopping",
+      "area": "meals"
+    },
+    {
+      "id": "my-context",
+      "title": "나의 맥락",
+      "weight": "normal",
+      "source": { "kind": "document", "ref": "자료 폴더의 문서 — my-context-parent", "doc": "my-context-parent", "from": "end" },
+      "empty": "문서를 쓰면 여기에 보인다"
+    }
+  ],
+  "layout": { "memo": [0, 0, 6, 6], "meals": [6, 0, 6, 3], "shopping": [6, 3, 6, 3], "my-context": [0, 6, 6, 4] },
+  "note": "가족 기록은 이 컴퓨터에만 있다"
+}

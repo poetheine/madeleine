@@ -1,0 +1,36 @@
+/* 글 그리기 (shared/ui/rich-text). 모양 값은 tokens.css의 이름만 */
+.rich-text { min-width: 0; overflow-wrap: anywhere; line-height: 1.6; }
+.rich-text__p, .rich-text__h, .rich-text__list, .rich-text__quote { margin: 0; }
+.rich-text > * + * { margin-top: var(--space-3); } /* 위 줄보다 뒤에 — 무게가 같아 나중 것이 이긴다 */
+.rich-text__plain { white-space: pre-wrap; }
+.rich-text__h { font-weight: 700; }
+.rich-text__h--1 { font-size: var(--font-xl); }
+.rich-text__h--2 { font-size: var(--font-lg); }
+.rich-text__h--3, .rich-text__h--4 { font-size: var(--font-base); }
+/* 겹친 목록 (이슈 #52): 터미널처럼 번호는 "1.", 점은 단마다 • ◦ ▪. 하위 목록은 부모 항목 안에서 한 단 더 들여 쓴다 */
+.rich-text__list { padding-left: var(--page-x); }
+.rich-text__list--ol { list-style-type: decimal; }
+.rich-text__list--ul[data-bullet='1'] { list-style-type: disc; }
+.rich-text__list--ul[data-bullet='2'] { list-style-type: circle; }
+.rich-text__list--ul[data-bullet='3'] { list-style-type: square; }
+.rich-text__li > .rich-text__list { margin-top: var(--space-1); }
+.rich-text__li + .rich-text__li { margin-top: var(--space-1); }
+.rich-text__quote { padding: 0 var(--space-4); border-left: 3px solid var(--line); color: var(--muted); }
+.rich-text__rule { border: none; border-top: 1px solid var(--line); }
+.rich-text__code { padding: 0 var(--space-1); border-radius: var(--radius-small); background: var(--bg); border: 1px solid var(--line); font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.9em; }
+/* 링크 (켠 화면만, 18절): 고리는 밑줄, 누르지 못하는 상대 경로는 점 밑줄 */
+.rich-text__link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.rich-text__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-small); }
+.rich-text__path { text-decoration: underline dotted var(--muted); text-underline-offset: 2px; }
+.rich-text__pre-wrap { position: relative; min-width: 0; }
+.rich-text__lang { position: absolute; top: var(--space-1); right: var(--space-3); font-size: var(--font-2xs); color: var(--muted); }
+.rich-text__pre { margin: 0; padding: var(--space-4); overflow-x: auto; max-height: 70vh; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-control); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--font-sm); line-height: 1.5; overflow-wrap: normal; }
+/* 코드 색 (spec-conversation-viewers 16절): 조각마다 테마의 글자색 둘을 들고, 어두운 화면은 tokens.css와 같은 조건으로 고른다. 글자색만 — 바탕 · 굵기 · 기울임은 그대로 */
+.rich-text__tok { color: var(--tok-light); }
+@media (prefers-color-scheme: dark) { .rich-text__tok { color: var(--tok-dark); } }
+.rich-text__pre:focus-visible, .rich-text__table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rich-text__table-wrap { overflow-x: auto; min-width: 0; }
+.rich-text__table { border-collapse: collapse; font-size: var(--font-sm); }
+.rich-text__table th, .rich-text__table td { padding: var(--space-1) var(--space-3); border: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: normal; }
+.rich-text__table th { font-weight: 600; background: var(--bg); }
+.rich-text__mark { background: var(--tag-hold); color: inherit; border-radius: var(--radius-small); box-shadow: 0 0 0 1px var(--warn-line); }

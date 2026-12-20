@@ -1,0 +1,105 @@
+// 내 자료 폴더의 자리 — 짓는 곳은 여기 하나 (docs/security/security-public-start.md ST1 ~ ST4). 이름은 user-folder.ts.
+// 공개판에서는 환경 변수 MADELEINE_DATA_DIR로 폴더를 통째로 옮기고, 우리가 만든 폴더라는 표지를 본다. 이 저장소에서는 둘 다 하지 않는다:
+// 변수가 있으면 멈춘다 — 남은 변수 하나로 쓰는 사이트가 빈 카드 · 빈 설정으로 뜨지 않게 (ST2)
+import { chmodSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { isAbsolute, join, parse, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { DbStop, stopOf } from './db-stop.ts'
+import { readEnv, type Env } from './env.ts'
+import { canonical, inCloud, within } from './places.ts'
+import { GUARDED_FOLDERS, PUBLIC, USER_FOLDER } from './user-folder.ts'
+
+const repo = () => fileURLToPath(new URL('../../..', import.meta.url))
+const NAME = 'MADELEINE_DATA_DIR'
+
+// own · root는 시험이 바꿔 끼운다
+export function userDir(home = homedir(), env: Env = process.env, { own = PUBLIC, root }: { own?: boolean; root?: string } = {}): string {
+  const raw = readEnv(env, 'DATA_DIR')
+  if (raw === undefined) return join(home, USER_FOLDER)
+  if (!own) throw new DbStop(`이 저장소에서는 ${NAME}를 받지 않는다 → 변수를 지운다`)
+  if (!isAbsolute(raw)) throw new DbStop(`${NAME}는 절대 경로여야 한다`)
+  const dir = resolve(raw)
+  const at = canonical(dir)
+  if (/^[\\/]{2}/.test(dir)) throw new DbStop(`${NAME}에 네트워크 폴더를 주지 않는다 (자료가 깨진다)`)
+  if ([parse(dir).root, home].some((p) => canonical(p) === at) || within(dir, root ?? repo())) throw new DbStop(`자료 폴더를 둘 수 없는 자리다: ${dir} → 홈 안이나 다른 디스크의 빈 폴더를 준다`)
+  if (GUARDED_FOLDERS.some((name) => within(dir, join(home, name)))) throw new DbStop(`다른 자료 폴더의 안이다: ${dir} → 그 밖의 빈 폴더를 준다`)
+  if (inCloud(dir, home)) throw new DbStop(`다른 컴퓨터로 올라가는 폴더에는 자료를 두지 않는다 (자료가 깨진다): ${dir}`)
+  return dir
+}
+
+// ── 표지 ── 같은 이름의 남의 폴더를 건드리지 않는다
+export const USER_MARK = 'user-folder.txt'
+export const CONFIG = 'config.json'
+const MARK_TEXT = '앱의 자료가 모두 든 폴더다. 지우면 자료도 지워진다. 이 파일이 없으면 앱이 이 폴더를 남의 것으로 보고 켜지 않는다.\n'
+
+const kindAt = (p: string) => lstatSync(p, { throwIfNoEntry: false })
+
+// 읽기만 한다. 우리 것도 빈 것도 아니면 멈춘다.
+// 설정 파일만 든 것은 빈 것이다 — 처음 켤 때 번호가 차 있던 사람은 그 파일부터 만든다. .DS_Store는 맥이 열어만 봐도 만든다
+export function lookUserDir(dir: string): 'none' | 'empty' | 'ours' {
+  try {
+    const there = kindAt(dir)
+    if (!there) return 'none'
+    if (there.isSymbolicLink()) throw new DbStop(`자료 폴더가 심볼릭 링크다: ${dir} → 진짜 폴더의 경로를 ${NAME}로 준다`)
+    if (!there.isDirectory()) throw new DbStop(`자료 폴더의 자리에 폴더가 아닌 것이 있다: ${dir}. 건드리지 않았다`)
+    if (kindAt(join(dir, USER_MARK))?.isFile()) return 'ours'
+    if (readdirSync(dir).every((f) => f === CONFIG || f === '.DS_Store')) return 'empty'
+  } catch (e) {
+    throw stopOf(`자료 폴더를 열지 못했다: ${dir}`, e)
+  }
+  throw new DbStop(`다른 프로그램의 폴더가 이미 있다: ${dir}. 건드리지 않았다\n그 폴더의 이름을 바꾸거나, 환경 변수 ${NAME}에 다른 빈 폴더의 절대 경로를 주고 다시 켠다`)
+}
+
+// 이 폴더에 무엇이든 쓰기 전에 지난다 (openDb · 되돌리기). 새로 만들면 표지가 맨 먼저다. 이 저장소에서는 아무 일도 하지 않는다
+export function claimUserDir(dir = userDir(), own = PUBLIC): void {
+  if (!own) return
+  const ours = lookUserDir(dir) === 'ours'
+  try {
+    if (!ours) {
+      mkdirSync(dir, { recursive: true, mode: 0o700 })
+      writeFileSync(join(dir, USER_MARK), MARK_TEXT, { mode: 0o600, flag: 'wx' })
+    }
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw stopOf(`자료 폴더를 만들지 못했다: ${dir}`, e) // 있으면 함께 켜진 다른 프로그램이 방금 쓴 것
+  }
+  if (process.platform !== 'win32') chmodSync(dir, 0o700) // Windows에서는 뜻이 없는 숫자다
+}
+
+// ── 설정 ── 자료 폴더의 config.json { "port": 첫 번호, "writing": 원고 폴더 }. 원고 폴더의 자리를 따지는 것은 book-places.ts. 번호의 값은 주소와 허락 목록에 글로 들어가므로 정수만 (ST4)
+const PORT_MIN = 1024
+const PORT_MAX = 65531 // 나머지 넷이 뒤따른다
+export const portOf = (text: string): number | null => (/^[1-9]\d{3,4}$/.test(text) && Number(text) >= PORT_MIN && Number(text) <= PORT_MAX ? Number(text) : null)
+
+// 적지 않았으면 null. 오류 글에 파일의 내용을 싣지 않는다
+export const configPort = (dir: string): number | null => configOf(dir).port
+export function configOf(dir: string): { port: number | null; writing?: string } {
+  const file = join(dir, CONFIG)
+  const bad = (why: string) => new DbStop(`${file}: ${why} → { "port": 19140, "writing": "/내/원고 폴더" }처럼 적는다. 두 칸 다 없어도 된다`)
+  let sources: Record<string, string | undefined> = {}
+  let writing: string | undefined
+  try {
+    const there = kindAt(file)
+    if (!there) return { port: null }
+    if (!there.isFile() || there.size > 4096) throw bad('보통 파일이 아니거나 너무 크다')
+    const reviver = function (this: unknown, key: string, v: unknown, context?: { source?: string }) {
+      if (key) sources[key] = context?.source
+      return v
+    }
+    const v = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''), reviver) as unknown // Windows의 편집기는 앞에 BOM을 붙이기도 한다
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) throw bad('꼴이 틀렸다')
+    if (Object.keys(v).some((k) => k !== 'port' && k !== 'writing')) throw bad('모르는 칸이 있다. 아는 칸은 port와 writing이다')
+    if ('writing' in v) {
+      if (typeof v.writing !== 'string') throw bad('writing은 따옴표로 감싼 경로여야 한다')
+      writing = v.writing
+    }
+    if (!('port' in v)) return { port: null, writing }
+    if (typeof v.port !== 'number') throw bad('port는 따옴표 없는 정수여야 한다')
+  } catch (e) {
+    if (e instanceof SyntaxError) throw bad('JSON으로 읽지 못했다 (UTF-8로 저장했는지 본다)')
+    throw stopOf(`설정 파일을 읽지 못했다: ${file}`, e)
+  }
+  const port = portOf(sources.port ?? '')
+  if (port === null) throw bad(`port는 ${PORT_MIN} ~ ${PORT_MAX}의 정수여야 한다`)
+  return { port, writing }
+}

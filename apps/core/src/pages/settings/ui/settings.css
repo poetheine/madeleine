@@ -1,0 +1,16 @@
+/* 설정 페이지 (docs/plan/plan-labels.md 7절): 목차 | 칸 */
+.settings { max-width: 960px; }
+.settings__body { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.settings__toc ul { list-style: none; margin: 0; padding: 0; }
+.settings__toc li + li { margin-top: var(--space-1); }
+.settings__parts { min-width: 0; display: grid; gap: var(--page-x); }
+.settings__relay :is(h3, p) { margin: 0 0 var(--space-2); }
+.settings__relay h3 { font-size: var(--font-md); }
+.settings__relay p { font-size: var(--font-sm); }
+.settings__relay a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.settings__toc-item { display: block; padding: var(--space-1) var(--space-2); border-radius: var(--radius-small); background: var(--panel); color: inherit; font-size: var(--font-sm); font-weight: 600; text-decoration: none; }
+.settings__toc-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+@media (max-width: 720px) {
+  .settings__body { grid-template-columns: minmax(0, 1fr); }
+}

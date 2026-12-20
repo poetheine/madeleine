@@ -1,0 +1,20 @@
+.ligand-section {
+  border: 1px solid var(--ligand-color-border);
+  border-radius: var(--ligand-border-radius-lg);
+  overflow: hidden;
+}
+
+.ligand-section__title {
+  padding: var(--ligand-spacing-sm) var(--ligand-spacing-md);
+  font-size: var(--ligand-font-size-md);
+  font-weight: var(--ligand-font-weight-bold);
+  border-bottom: 1px solid var(--ligand-color-border);
+  background: var(--ligand-color-background);
+}
+
+.ligand-section__body {
+  padding: var(--ligand-spacing-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ligand-spacing-lg);
+}

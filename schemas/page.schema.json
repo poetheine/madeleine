@@ -1,0 +1,295 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "page.schema.json",
+  "title": "페이지 스키마",
+  "description": "화면 하나 = 파일 하나. 바인딩(source · cells.key)으로 데이터 스키마와 잇는다. 같은 규칙을 schemas/page-schema.ts의 checkPageSchema가 코드로 검사한다 (편집기 도움용 파일)",
+  "type": "object",
+  "required": [
+    "id",
+    "persona",
+    "route",
+    "title",
+    "view"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "persona": {
+      "type": "string"
+    },
+    "route": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "view": {
+      "enum": [
+        "form",
+        "list",
+        "week-grid",
+        "home"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "table"
+      ],
+      "properties": {
+        "table": {
+          "type": "string"
+        },
+        "order": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "정렬 필드. 앞에 '-'를 붙이면 큰 것부터 ('-updatedAt')"
+        },
+        "single": {
+          "type": "boolean"
+        },
+        "week": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "group": {
+      "type": "object",
+      "required": [
+        "rows",
+        "columns"
+      ],
+      "properties": {
+        "rows": {
+          "type": "string"
+        },
+        "columns": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "summary": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "note": {
+      "type": "string"
+    },
+    "cells": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "type"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "text",
+              "number",
+              "select",
+              "checkbox",
+              "radio-group",
+              "checkbox-group",
+              "date",
+              "textarea"
+            ]
+          },
+          "placeholder": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "span": {
+            "type": "integer"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "options": {
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "value",
+                    "label"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "from",
+                  "value",
+                  "label"
+                ],
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "order": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "옵션 차례 (source.order와 같은 약속, '-'면 큰 것부터). 없으면 id 차례"
+                  }
+                }
+              }
+            ]
+          },
+          "maxFractionDigits": {
+            "type": "integer",
+            "description": "number 칸의 소수 자리"
+          }
+        }
+      }
+    },
+    "nutrition": {
+      "enum": [
+        "recipe",
+        "meal"
+      ],
+      "description": "영양 줄: recipe = 줄마다 1인분 영양, meal = 끼니 · 하루 합"
+    },
+    "expand": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "related",
+          "links",
+          "nav",
+          "docs",
+          "memo",
+          "search"
+        ]
+      },
+      "uniqueItems": true,
+      "minItems": 1,
+      "description": "list: 펼침 덩이 — 찾기 겸 더하기 칸 + 목록 + 옆 칸. 차례는 머리 → related → links → nav → docs → memo → search로 고정 (schemas/page-schema.ts EXPAND_PARTS)"
+    },
+    "layout": { "type": "object", "description": "home 뷰: 카드 id(메모는 memo) → [x, y, 폭, 높이]. 12칸. 없으면 weight로 두 줄에 선다" },
+    "sections": {
+      "type": "array",
+      "description": "home 뷰: 섹션 목록 — 화면 차례 = 파일 차례 (docs/plan/plan-persona-home.md 13-3절). 줄 · 수는 적지 않는다 (출처가 채움)",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "weight", "source", "empty"],
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "weight": { "enum": ["lead", "normal", "aside"], "description": "lead = 먼저 볼 것 (오른쪽 맨 위, 하나까지) · normal · aside = 왼쪽 메모 아래" },
+          "source": {
+            "type": "object",
+            "required": ["kind", "ref"],
+            "properties": {
+              "kind": { "enum": ["table", "file", "spec", "external", "shortcut", "heading", "document"], "description": "table = 이 PC의 표 · file = 이 PC의 파일 (table에 issue-turns · issue-turns-company를 적으면 답 · 확인을 기다리는 이슈, local-services를 적으면 내 로컬 서비스의 켜짐 · 꺼짐) · spec = 명세에만 (표 없음) · external = 바깥 (누를 때만) · shortcut = 바로가기 · heading = 구분 제목 · document = 자료 폴더의 문서 하나" },
+              "ref": { "type": "string", "description": "사람이 읽는 출처 글" },
+              "table": { "type": "string" },
+              "order": { "type": "array", "items": { "type": "string" } },
+              "filter": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["field", "is"],
+                  "properties": { "field": { "type": "string" }, "is": { "enum": ["today", "week", "empty", "yes", "label"] }, "value": { "type": "string", "description": "label: 레이블 이름" } },
+                  "additionalProperties": false
+                }
+              },
+              "to": { "type": "string", "description": "shortcut: 저장된 링크의 번호(link:40) 또는 화면 이름" },
+              "doc": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$", "description": "document: 문서의 이름" },
+              "from": { "const": "end", "description": "document: 끝에서부터 보인다" },
+              "show": { "const": "count", "description": "table: 줄 대신 수 하나 (row와 둘 중 하나)" },
+              "row": {
+                "type": "object",
+                "description": "table: 줄에 보일 필드. 옵션 이름 · 옵션 차례는 activity 화면의 페이지 스키마 칸에서",
+                "required": ["text"],
+                "properties": {
+                  "label": { "type": "string", "description": "앞글" },
+                  "text": { "type": "string" },
+                  "meta": { "type": "array", "items": { "type": "string" }, "description": "곁글" },
+                  "counts": {
+                    "type": "array",
+                    "description": "딸린 줄의 수 (다른 표에서 이 줄의 id를 가리키는 줄)",
+                    "items": {
+                      "type": "object",
+                      "required": ["label", "table", "by"],
+                      "properties": {
+                        "label": { "type": "string" },
+                        "table": { "type": "string" },
+                        "by": { "type": "string", "description": "이 줄의 id를 담은 필드" },
+                        "except": {
+                          "type": "object",
+                          "required": ["field", "values"],
+                          "properties": { "field": { "type": "string" }, "values": { "type": "array", "items": { "type": "string" } } },
+                          "additionalProperties": false
+                        },
+                        "alive": {
+                          "type": "object",
+                          "required": ["field", "table"],
+                          "properties": { "field": { "type": "string" }, "table": { "type": "string" } },
+                          "description": "field가 가리키는 table의 줄이 살아 있는 것만",
+                          "additionalProperties": false
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          },
+          "empty": { "type": "string", "description": "빈 상태 한 줄 — 무엇이 생기면 여기에 오나" },
+          "activity": { "type": "string", "description": "누르면 가는 활동 화면 (깊이 2 아래 route, 코드 정의 페르소나는 '/'로 시작하는 주소)" },
+          "area": { "type": "string", "description": "부모: 맡는 영역 값 — 맡지 않으면 섹션 대신 맨 아래 한 줄" },
+          "note": { "type": "string", "description": "선언에 남기는 메모 (화면에 안 보임)" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "if": { "properties": { "view": { "const": "home" } } },
+  "then": { "required": ["sections"], "properties": { "route": { "const": "" } } },
+  "else": { "required": ["source", "cells"] }
+}

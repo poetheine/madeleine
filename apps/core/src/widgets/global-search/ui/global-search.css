@@ -1,0 +1,43 @@
+/* 헤더 가운데의 글로벌 검색. 시안 plan/top-header/ui/plan.css에서 고른 것만. 오버레이는 헤더(z-index 1400) 안 — Drawer · 메모 위, 상태바 앞에서 멈춘다 */
+.gs { --gs-field-h: 26px; position: relative; }
+.gs__field { position: relative; }
+.gs__input { display: block; box-sizing: border-box; width: 100%; height: var(--gs-field-h); padding: 0 64px 0 var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--panel); color: var(--text); font: inherit; font-size: var(--font-xs); text-overflow: ellipsis; }
+.gs__input::placeholder { color: var(--muted); opacity: 1; }
+:is(.gs__input, .gs__button, .gs__clear):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.gs__kbd { position: absolute; right: var(--space-3); top: 0; font: inherit; font-size: var(--font-2xs); line-height: var(--gs-field-h); color: var(--muted); pointer-events: none; }
+.gs__clear { position: absolute; right: 1px; top: 50%; translate: 0 -50%; width: 24px; height: 24px; padding: 0; border: 0; background: none; color: var(--muted); font-size: var(--font-xs); line-height: 1; } /* 누를 자리 24px (WCAG 2.5.8) */
+.gs__clear:hover { color: var(--text); }
+.gs__button { display: none; }
+.gs__pop { position: absolute; top: calc(100% + var(--space-1)); left: 0; right: 0; max-height: calc(100dvh - var(--header-h) - var(--app-bottom) - var(--space-4)); overflow: auto; padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-box); background: var(--panel); color: var(--text); box-shadow: 0 8px 24px rgb(0 0 0 / 0.14); font-size: var(--font-xs); }
+.gs__pop[hidden] { display: none; }
+.gs__group + .gs__group { margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--line); }
+.gs__group > p { overflow: hidden; margin: 0 0 2px; padding: 0 var(--space-3); text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--font-2xs); }
+.gs__row { display: grid; grid-template-columns: 12px auto minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; min-height: 28px; padding: 0 var(--space-2); border-radius: var(--radius-control); cursor: pointer; white-space: nowrap; }
+.gs__row:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.gs__row[aria-selected='true'] { background: var(--msg-info-bg); color: var(--msg-info-fg); }
+.gs__row > :is(b, span) { overflow: hidden; text-overflow: ellipsis; }
+.gs__row > b { max-width: 260px; font-weight: 600; }
+.gs__why, .gs__end { color: var(--muted); }
+.gs__end { max-width: 16em; } /* 글자를 따라간다 (전에 12px 글자에 190px) */
+.gs__row--app { color: inherit; text-decoration: none; } /* 앱 링크 줄은 <a> (#75) — 다른 줄과 같은 모양 */
+.gs__end--app { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--msg-info-fg); }
+.gs__end--app svg { width: 0.9em; height: 0.9em; flex: none; }
+.gs__row--send > .gs__why { white-space: normal; overflow-wrap: anywhere; } /* 실제로 보낼 말이 잘리지 않게 */
+.gs__say { margin: var(--space-1) 0; padding: 0 var(--space-3); color: var(--muted); }
+
+/* 좁은 창: 칸은 "찾기" 단추로 접히고, 초점이 들면 헤더 한 줄을 다 덮는다 (@madeleine/shell shell.css의 좁은 창과 같은 값) */
+@media (max-width: 720px) {
+  .gs { position: static; }
+  .gs__button { display: inline-block; }
+  .gs__field { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; padding: 0 var(--space-1); background: var(--bg); visibility: hidden; }
+  .gs[data-inside] .gs__field { visibility: visible; }
+  .gs__field > :first-child { flex: 1; }
+  .gs__kbd { display: none; }
+  .gs__input { --gs-field-h: 28px; padding: 0 36px 0 var(--space-4); }
+  .gs__clear { right: var(--space-2); }
+  .gs__pop { left: var(--space-1); right: var(--space-1); }
+  .gs__row { grid-template-columns: 12px minmax(0, 1fr) auto; }
+  .gs__row > b { max-width: none; }
+  .gs__why { grid-column: 2 / -1; grid-row: 2; padding-bottom: var(--space-1); }
+  .gs__why:empty { display: none; }
+}

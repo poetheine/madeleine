@@ -1,0 +1,9 @@
+/* 메모 화면 (pages/memo). 셸 안에서는 셸이 창 높이에 맞춰 주고(@madeleine/shell의 [data-fill]), 셸 없이는 제가 창을 다 쓴다. 안의 높이 규칙은 widgets/memo-pad/ui/memo-pad.css */
+.memo-page { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.memo-page[data-alone] { height: 100dvh; padding: var(--space-4); }
+:root:has(.memo-page[data-alone]) { --app-bottom: 0px; } /* 상태바가 없다 */
+.memo-page__head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); min-height: var(--control-h-sm); font-size: var(--font-sm); }
+.memo-page__head :is(h1, h2) { margin: 0; font-size: var(--font-base); }
+.memo-page__end { margin-left: auto; display: flex; align-items: center; gap: var(--space-3); font-size: var(--font-xs); }
+.memo-page__end a { color: var(--accent); }
+.memo-page__note { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin: 0; font-size: var(--font-xs); }

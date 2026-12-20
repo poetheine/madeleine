@@ -1,0 +1,8 @@
+/* 머리와 동작 줄 (docs/design/design-ui-parts.md 1-4절). 이름이 먼저 접히고, 그래도 좁으면 동작이 아랫줄 오른쪽 끝으로 */
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); min-height: var(--control-h); }
+.head__name { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.head__name h2 { margin: 0; }
+.head__acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-3); margin-left: auto; }
+.head[data-size='sm'] { gap: var(--space-2) var(--space-5); min-height: var(--control-h-sm); }
+.head[data-size='sm'] .head__name { flex-basis: 8rem; }
+.head__gap { width: var(--space-4); }

@@ -1,0 +1,10 @@
+.ligand-layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ligand-spacing-lg);
+}
+
+/* Global visual tone for view mode */
+.ligand-layout--view .ligand-block__field-label {
+  color: var(--ligand-color-text-muted);
+}

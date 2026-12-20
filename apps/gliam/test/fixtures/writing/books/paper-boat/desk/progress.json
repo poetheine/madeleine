@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "meta": {
+    "updated": "2026-12-02"
+  },
+  "tasks": [
+    {
+      "key": "draft",
+      "label": "초고"
+    }
+  ],
+  "items": [
+    {
+      "id": "p1",
+      "posts": [],
+      "type": "장면",
+      "title": "배가 뜨는 장면",
+      "tasks": {
+        "draft": 120
+      }
+    }
+  ]
+}

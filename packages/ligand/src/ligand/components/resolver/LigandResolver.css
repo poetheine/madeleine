@@ -1,0 +1,75 @@
+/* 보기와 고치기가 같은 자리: 칸 하나 = 높이를 정하는 안 보이는 판(lig-field-size) 위에 보기 글이나 입력을 겹친다.
+   판은 두 모드에서 같은 글을 같은 여백으로 그리므로 높이가 같다 — 브라우저가 field-sizing을 몰라도, 칸(lazy)을 읽는 동안에도 */
+.lig-field {
+  --ligand-option-padding-y: calc((var(--ligand-field-height) - var(--ligand-option-height)) / 2);
+  display: grid;
+  grid-template: minmax(var(--ligand-field-height), auto) / minmax(0, 1fr);
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.lig-field > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.lig-field-size,
+.lig-field-view {
+  box-sizing: border-box;
+  min-height: calc(var(--lig-rows, 1) * var(--ligand-field-line) + var(--ligand-field-padding-y) * 2 + 2px);
+  padding: var(--ligand-field-padding-y) var(--ligand-field-padding-x);
+  border: 1px solid transparent;
+  font-size: var(--ligand-font-size-md);
+  line-height: var(--ligand-field-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lig-field-view {
+  color: var(--ligand-color-text);
+}
+
+.lig-field-size {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.lig-field-size[data-text]::before {
+  content: attr(data-text);
+}
+
+/* 묶음(radio-group · checkbox-group)의 판: 옵션 줄 모양 그대로 */
+.lig-field-size--options {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 0 var(--ligand-spacing-md);
+  min-height: var(--ligand-field-height);
+  padding: var(--ligand-option-padding-y) var(--ligand-field-padding-x);
+  border: 0;
+  font-size: var(--ligand-font-size-sm);
+}
+
+.lig-field-size__option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--ligand-option-height);
+}
+
+.lig-field-size__option::before {
+  content: '';
+  flex: none;
+  width: var(--ligand-check-size);
+}
+
+.lig-field-size__option::after {
+  content: attr(data-text);
+  min-width: 0;
+}
+
+.lig-field--checkbox > :not(.lig-field-size, .lig-field-view) {
+  align-self: center;
+  justify-self: start;
+  margin-left: var(--ligand-field-padding-x);
+}

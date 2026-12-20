@@ -1,0 +1,20 @@
+{
+  "name": "madeleine",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@11.5.2",
+  "scripts": {
+    "start": "node apps/core-api/start/start.cjs",
+    "restore": "node apps/core-api/start/start.cjs restore",
+    "core:dev": "pnpm --filter core dev",
+    "core:build": "pnpm --filter core build",
+    "api:dev": "pnpm --filter core-api dev",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test && pnpm test:core && pnpm test:gliam",
+    "test:core": "pnpm --filter @madeleine/ligand exec vitest run --globals --root ../../apps/core/test",
+    "test:gliam": "pnpm --filter @madeleine/ligand exec vitest run --globals --root ../../apps/gliam/test",
+    "schema:check": "pnpm --filter @madeleine/db run schema:check",
+    "db:migrate": "pnpm --filter @madeleine/db run migrate"
+  }
+}

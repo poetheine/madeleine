@@ -1,0 +1,21 @@
+{
+  "name": "@madeleine/gate",
+  "private": true,
+  "license": "MIT",
+  "description": "로컬 API의 문의 꼴: 기능 묶음(part)의 선언 형과 문의 종류 · 상수 (이슈 #156, docs/plan/plan-gliam-app.md 12절 정할 것 5). core-api와 앱 꾸러미의 API(apps/gliam/api)가 함께 쓴다. 화면 꾸러미(foundry)와 섞지 않는다. 빌드 없이 node가 소스를 바로 읽는다",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@madeleine/db": "workspace:*",
+    "hono": "4.13.23"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "typescript": "7.0.2"
+  }
+}

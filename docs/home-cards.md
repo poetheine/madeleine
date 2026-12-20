@@ -1,0 +1,109 @@
+# Home cards
+
+[한국어](./ko/home-cards.md) · [Get started](./get-started.md) · [FAQ](./faq.md)
+
+You can drag the cards of the home on screen, or edit a JSON file by hand. Both change the same file.
+
+## On screen
+
+Press `고치기` (edit) at the top right of the home. In a narrow window it cannot be pressed.
+
+| To | Do this |
+|---|---|
+| Move | Drag a card. The others make room |
+| Resize | Drag the corner of a card |
+| Add | Press `카드 더하기` (add a card), or the `+` that appears in an empty cell |
+| Put a default card away | Select it and hide it. You can place it again from the `카드 더하기` window |
+| Undo | `한 걸음 되돌리기` (undo one step). `그만두기` (cancel) drops everything |
+
+Press `끝내기` (finish) when you are done. That saves it. After saving, `마지막 저장 되돌리기` (undo the last save) takes back one save.
+
+**With the keyboard:** focus a card and press Enter to pick it up. Move it with the arrows, resize it with `Shift` and the arrows, and press Enter to put it down. Esc cancels.
+
+The memo box always stays at the top left. Only its size can change.
+
+## Cards you can add
+
+| Card | What it shows |
+|---|---|
+| Data | A list of that persona, such as links, keywords, books or meals. As rows, or only the count |
+| One keyword and its links | Only the links that belong to the keyword you choose |
+| Shortcut | Opens one saved link or one screen of the app |
+| Heading | One line of text above a group of cards |
+| Document | One of your documents. For now it can be added only in the file |
+
+## In the file
+
+There is one file for each persona in `home/` in your [data folder](./your-data.md): `ceo.json`, `writer.json` and `parent.json`. Create it if it is not there.
+
+This puts a card at the lower left that counts the links you saved this week.
+
+```json
+{
+  "persona": "ceo",
+  "cards": [
+    {
+      "id": "count-8wm2xa",
+      "title": "Saved this week",
+      "source": {
+        "kind": "table",
+        "table": "portal.links",
+        "filter": [{ "field": "createdAt", "is": "week" }],
+        "show": "count"
+      }
+    }
+  ],
+  "layout": { "count-8wm2xa": [0, 6, 3, 2] }
+}
+```
+
+Save it and reload the home. You do not need to restart the app.
+
+### Place and size
+
+The four numbers in `layout` are `[x, y, width, height]`. The home is 12 columns wide, and x and y start at 0. `[0, 6, 3, 2]` is at the left edge, in the seventh row, 3 columns wide and 2 rows high. Without a line in `layout`, a card goes to an empty place.
+
+For a finer grid, use 24 columns.
+
+```json
+{ "persona": "ceo", "grid": { "cols": 24 }, "layout": { "links": [12, 0, 12, 12] } }
+```
+
+24 columns split each of the 12 columns in half. When you change an existing file to 24, **double every number in `layout`**.
+
+### Change or hide a default card
+
+- If your card has the same `id` as a default card, yours takes its place **as a whole**.
+- `"hidden": ["keywords"]` hides that card.
+- The `id` of each default card is in `schemas/pages/<persona>/home.json`. Do not edit that file, because updates change it.
+
+### Check what you wrote
+
+Run this in the `madeleine` folder.
+
+```sh
+pnpm schema:check
+```
+
+It names the card and the field that are wrong, and the names you can use. The other cards are still drawn when one is wrong.
+
+## Cards that wait for you
+
+The app notices when the file is changed outside of it. A new card shows at once, marked as not confirmed. If a card you had now **shows more data or opens another place**, the earlier version stays until you confirm.
+
+The mark does not go away by itself. Above the cards on the home there is a line named `확인할 카드` (cards to check). Press the name of a card there to see what changed.
+
+- **A new card:** if it is what you asked for, press `봤다` (seen). The mark goes away.
+- **A card waiting with its earlier look:** press `받아들이기` (accept) if the change is yours, or `앞 모습으로` (back to the earlier look) if you do not know it.
+
+This is also where you see what changed when you let an agent edit your cards.
+
+## Ask an agent
+
+Cards are files, so you can ask a coding agent to "put a card with this week's links on my home". Let it read [schemas/README.md](../schemas/README.md) (in Korean) first. It has all the rules, fields and limits, with examples.
+
+## Go back
+
+Each time you save on screen, the file from just before is kept in `home/.backups/`. To go back, copy it to `home/<persona>.json` and reload the home. Edits you make in the file by hand are not kept there, so copy the file before a big change.
+
+To start over, rename `home/<persona>.json`. The default home is drawn again.

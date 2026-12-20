@@ -1,0 +1,350 @@
+{
+  "version": 1,
+  "meta": {
+    "updated": "2026-12-19",
+    "note": "지어낸 예시. 사실 점검과 이슈만 믿을 수 있고 모음 · 은유 · 조판은 임시 값이다",
+    "source": [
+      "desk/plan.md"
+    ]
+  },
+  "issues": {
+    "base": "https://git.example.com/mock/wind-map/issues"
+  },
+  "book": {
+    "title": "바람의 지도",
+    "credit": "홍길동 지음",
+    "facts": [
+      {
+        "label": "자리",
+        "value": "24자리"
+      },
+      {
+        "label": "놓인 글",
+        "value": "8편"
+      },
+      {
+        "label": "판형",
+        "value": "B5 · 180쪽"
+      },
+      {
+        "label": "먼저 낼 꼴",
+        "value": "전자책"
+      }
+    ],
+    "gates": [
+      {
+        "id": "A",
+        "title": "글의 차례",
+        "state": "정함",
+        "issue": 11,
+        "turn": "done"
+      },
+      {
+        "id": "B",
+        "title": "차례 쪽의 모양",
+        "state": "작가 답 대기",
+        "issue": 12,
+        "turn": "author"
+      },
+      {
+        "id": "C",
+        "title": "사실 점검",
+        "state": "점검하는 중",
+        "issue": 13,
+        "turn": "team"
+      },
+      {
+        "id": "D",
+        "title": "면책 글",
+        "state": "작가 답 대기",
+        "issue": 15,
+        "turn": "author"
+      },
+      {
+        "id": "E",
+        "title": "표지",
+        "state": "작가가 볼 차례 같은 글",
+        "issue": null
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "key": "found",
+      "label": "찾음"
+    },
+    {
+      "key": "source",
+      "label": "출처 조사"
+    },
+    {
+      "key": "fact",
+      "label": "사실 판정"
+    },
+    {
+      "key": "pick",
+      "label": "고침 고르기"
+    },
+    {
+      "key": "fix",
+      "label": "고침"
+    }
+  ],
+  "postTasks": [
+    {
+      "key": "collect",
+      "label": "모음",
+      "provisional": true
+    },
+    {
+      "key": "fact",
+      "label": "사실 점검",
+      "from": "items"
+    },
+    {
+      "key": "metaphor",
+      "label": "은유 점검",
+      "provisional": true
+    },
+    {
+      "key": "fix",
+      "label": "교정",
+      "from": "items"
+    },
+    {
+      "key": "layout",
+      "label": "조판",
+      "provisional": true
+    }
+  ],
+  "posts": [
+    {
+      "seq": 1,
+      "order": "앞 1",
+      "kind": "앞붙이",
+      "series": "앞붙이",
+      "title": "표지",
+      "post": null,
+      "key": null,
+      "slot": null,
+      "issue": 16,
+      "tasks": {
+        "collect": 100,
+        "metaphor": null,
+        "layout": 0
+      }
+    },
+    {
+      "seq": 2,
+      "order": "앞 2",
+      "kind": "앞붙이",
+      "series": "앞붙이",
+      "title": "일러두기",
+      "post": null,
+      "key": null,
+      "slot": null,
+      "issue": null,
+      "tasks": {
+        "collect": 0,
+        "metaphor": null,
+        "layout": 0
+      }
+    },
+    {
+      "seq": 3,
+      "order": "본문 1",
+      "kind": "글",
+      "series": "섬의 편지",
+      "title": "바람이 먼저 닿는 곳",
+      "post": 101,
+      "key": "letter-1",
+      "slot": null,
+      "issue": null,
+      "tasks": {
+        "collect": 100,
+        "metaphor": 50,
+        "layout": 0
+      }
+    },
+    {
+      "seq": 4,
+      "order": "본문 2",
+      "kind": "글",
+      "series": "섬의 편지",
+      "title": "등대지기의 장부",
+      "post": 102,
+      "key": "letter-2",
+      "slot": null,
+      "issue": null,
+      "tasks": {
+        "collect": 100,
+        "metaphor": 50,
+        "layout": 0
+      }
+    },
+    {
+      "seq": 5,
+      "order": "본문 3",
+      "kind": "글",
+      "series": "섬의 편지",
+      "title": "물때를 적는 법",
+      "post": 103,
+      "key": "letter-3",
+      "slot": null,
+      "issue": null,
+      "tasks": {
+        "collect": 100,
+        "metaphor": 0,
+        "layout": 0
+      }
+    },
+    {
+      "seq": 6,
+      "order": "본문 4",
+      "kind": "글",
+      "series": "밤의 기록",
+      "title": "소리로 그린 지도",
+      "post": 104,
+      "key": "night-1",
+      "slot": null,
+      "issue": null,
+      "tasks": {
+        "collect": 100,
+        "metaphor": 0,
+        "layout": 0
+      }
+    },
+    {
+      "seq": 7,
+      "order": "본문 5",
+      "kind": "글",
+      "series": "밤의 기록",
+      "title": "아직 올리지 않은 글",
+      "post": null,
+      "key": "night-2",
+      "slot": null,
+      "issue": null,
+      "tasks": {
+        "collect": 50,
+        "metaphor": 0,
+        "layout": 0
+      }
+    },
+    {
+      "seq": 8,
+      "order": "뒤 1",
+      "kind": "뒤붙이",
+      "series": "뒤붙이",
+      "title": "찾아보기",
+      "post": null,
+      "key": null,
+      "slot": null,
+      "issue": null,
+      "tasks": {
+        "collect": 0,
+        "metaphor": null,
+        "layout": 0
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "w1",
+      "posts": [
+        101
+      ],
+      "type": "숫자",
+      "title": "바람의 빠르기를 적은 줄",
+      "issue": 21,
+      "tasks": {
+        "found": 100,
+        "source": 100,
+        "fact": 100,
+        "pick": 100,
+        "fix": 100
+      }
+    },
+    {
+      "id": "w2",
+      "posts": [
+        101,
+        102
+      ],
+      "type": "출처",
+      "title": "등대를 세운 해",
+      "issue": 22,
+      "tasks": {
+        "found": 100,
+        "source": 100,
+        "fact": 50,
+        "pick": 0,
+        "fix": 0
+      }
+    },
+    {
+      "id": "w3",
+      "posts": [
+        102
+      ],
+      "type": "숫자",
+      "title": "불빛이 닿는 거리",
+      "issue": null,
+      "tasks": {
+        "found": 100,
+        "source": 0,
+        "fact": 0,
+        "pick": 0,
+        "fix": 0
+      }
+    },
+    {
+      "id": "w4",
+      "posts": [
+        103
+      ],
+      "type": "용어",
+      "title": "물때의 이름",
+      "issue": null,
+      "tasks": {
+        "found": 100,
+        "source": null,
+        "fact": null,
+        "pick": null,
+        "fix": null
+      }
+    },
+    {
+      "id": "w5",
+      "posts": [
+        103,
+        104
+      ],
+      "type": "출처",
+      "title": "지도의 축척",
+      "issue": null,
+      "tasks": {
+        "found": 100,
+        "source": 50,
+        "fact": 0,
+        "pick": 0,
+        "fix": 0
+      }
+    },
+    {
+      "id": "w6",
+      "posts": [
+        104
+      ],
+      "type": "용어",
+      "title": "옛말 풀이",
+      "issue": null,
+      "tasks": {
+        "found": null,
+        "source": null,
+        "fact": null,
+        "pick": null,
+        "fix": null
+      }
+    }
+  ]
+}

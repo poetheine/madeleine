@@ -1,0 +1,30 @@
+/* 알아본 것 한 덩이 (widgets/link-offer). 무엇이 나타나도 글 칸과 단추 줄이 움직이지 않는다. 자리는 둘 가운데 하나다:
+   비워 둠(집중 모드) = 단추 줄 위에 높이를 늘 비운다 · 빌림([data-over]) = 흐름에서 높이 0이고, 남긴 메모 목록의 윗부분에 겹쳐 선다.
+   폭은 감싸는 입력부로 잰다 (memo-pad) */
+.link-offer { flex: none; height: 84px; font-size: var(--font-xs); line-height: 18px; }
+.link-offer__box { box-sizing: border-box; height: 100%; display: flex; flex-direction: row-reverse; align-items: center; gap: var(--space-3); border: 1px solid transparent; border-radius: var(--radius-control); }
+.link-offer[data-state] .link-offer__box { padding: var(--space-2) var(--space-3); border-color: var(--line); background: var(--msg-info-bg); color: var(--text); }
+.link-offer__box > .btn, .link-offer__acts { flex: none; }
+.link-offer__acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2) var(--space-3); }
+.link-offer__acts a { color: var(--accent); }
+.link-offer__text { flex: 1; min-width: 0; max-height: 100%; overflow: auto; overflow-wrap: anywhere; }
+.link-offer__text:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: var(--radius-small); }
+.link-offer .link-offer__text p { margin: 0; color: inherit; font-size: inherit; }
+.link-offer .link-offer__text :is(.link-offer__head, .link-offer__warn) { font-weight: 600; }
+.link-offer__note { white-space: pre-wrap; }
+
+/* 빌림. DOM에서는 단추 줄보다 앞(칸에서 Tab 한 번), 보이는 자리는 단추 줄 아래. --list-h = 목록의 높이(LinkOffer.tsx가 잰다) */
+.link-offer[data-over] { order: 1; height: 0; margin-bottom: calc(-1 * var(--space-2)); position: relative; z-index: 1; }
+.link-offer[data-over] .link-offer__box { position: absolute; inset: 0 0 auto; height: max(62px, min(84px, var(--list-h, 84px))); }
+.link-offer[data-over]:not([data-state]) .link-offer__box { height: 0; overflow: hidden; border: 0; }
+.link-offer[data-over] .link-offer__acts { flex-wrap: nowrap; }
+/* 목록의 높이는 그대로 두고 속만 안내 아래로 내린다. 넘치면 제 안에서 굴린다 */
+.memo-pad__write:has(> .link-offer[data-over][data-state]) ~ .memo-pad__list { padding-top: 90px; }
+
+@container memo-pad (max-width: 360px) {
+  .link-offer:not([data-over]) { height: 140px; }
+  .link-offer:not([data-over]) .link-offer__box { flex-direction: column-reverse; align-items: stretch; gap: var(--space-1); }
+  .link-offer:not([data-over]) .link-offer__text { min-height: 0; }
+  .link-offer:not([data-over]) .link-offer__box > .btn { align-self: flex-start; }
+  .link-offer:not([data-over]) .link-offer__acts { justify-content: flex-start; }
+}

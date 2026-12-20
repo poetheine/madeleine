@@ -1,0 +1,16 @@
+/* 문서 카드의 속 (DocumentCard.tsx). 글은 들어가는 만큼만 보이고 카드 안에서 밀지 않는다. 넘치면 잘린 쪽을 흐리게 */
+.doc-in { --doc-fade: 20px; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.doc-from { margin-left: auto; flex: none; display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.doc-from .btn { margin-right: calc(-1 * var(--space-2)); }
+@container (max-width: 259px) { .home-card .doc-edited { display: none; } }
+.doc-body { flex: 1; min-height: 0; overflow: clip; margin: 0 var(--space-4) var(--space-2); font-size: var(--font-sm); }
+.doc-body[data-from='end'][data-more] { display: flex; flex-direction: column; justify-content: flex-end; }
+.doc-body__text { flex: none; }
+.doc-body .rich-text { line-height: 20px; }
+.doc-body[data-more] { mask-image: linear-gradient(to bottom, #000 calc(100% - var(--doc-fade)), transparent); }
+.doc-body[data-from='end'][data-more] { mask-image: linear-gradient(to top, #000 calc(100% - var(--doc-fade)), transparent); }
+.doc-body .rich-text__h { font-size: var(--font-sm); }
+.doc-body .rich-text__pre { max-height: none; overflow: hidden; }
+.doc-body .rich-text__table-wrap { overflow: hidden; }
+.doc-blank { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); padding: 0 var(--space-4); font-size: var(--font-sm); line-height: 20px; color: var(--muted); }
+.doc-blank p { margin: 0; }

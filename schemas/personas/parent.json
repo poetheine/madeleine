@@ -1,0 +1,50 @@
+{
+  "id": "parent",
+  "label": "부모",
+  "badge": "부",
+  "group": "가정",
+  "accent": "#be185d",
+  "app": "cns",
+  "pages": true,
+  "scope": {
+    "label": "어디",
+    "items": [
+      { "id": "home", "label": "우리 집" },
+      { "id": "kids", "label": "아이", "note": "자녀별" }
+    ]
+  },
+  "activities": [
+    { "path": "", "label": "오늘", "icon": "sun" },
+    { "path": "meals", "label": "식단", "icon": "shopping-cart", "area": "meals" },
+    { "path": "kids", "label": "아이 일정", "icon": "calendar", "area": "kids" },
+    { "path": "health", "label": "건강 관리", "icon": "heart", "area": "health" },
+    { "path": "budget", "label": "가계 운용", "icon": "wallet", "area": "budget" },
+    { "path": "house", "label": "집", "icon": "home", "area": "house" }
+  ],
+  "side": {
+    "label": "식단 · 가족",
+    "items": [
+      { "path": "meals", "label": "이번 주 식단" },
+      { "path": "meals/recipes", "label": "레시피" },
+      { "path": "meals/ingredients", "label": "재료" },
+      { "path": "meals/foods", "label": "식품 · 영양 성분" },
+      { "path": "meals/shopping", "label": "장보기" },
+      { "path": "family", "label": "가족 구성원" },
+      { "path": "settings", "label": "설정" }
+    ]
+  },
+  "tabs": ["오늘 할 일", "이번 주 장보기", "학교 알림"],
+  "messages": [
+    { "text": "계획과 다른 저녁도 저녁이다", "icon": "heart" },
+    { "text": "메뉴 이름만 적어도 식단이 된다", "icon": "lightbulb" },
+    { "text": "산 것은 장보기 목록에서 빠진다", "icon": "check" },
+    { "text": "잘 먹은 날을 적어 두면 다음에 고르기 쉽다", "icon": "sparkles" },
+    { "text": "맡지 않는 영역은 설정에서 끌 수 있다", "source": "부모 설정", "icon": "heart", "needs": "areas" }
+  ],
+  "note": "엄마 · 아빠는 같은 틀 — 내가 누구인지 · 무엇을 맡는지는 설정이 정한다. 가족 기록은 이 PC의 DB에만",
+  "settings": {
+    "table": "parent.settings",
+    "role": { "key": "role", "labels": { "mom": "엄마", "dad": "아빠" } },
+    "areas": "areas"
+  }
+}

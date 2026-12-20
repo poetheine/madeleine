@@ -1,0 +1,7 @@
+/* 책 안의 옆 패널 (이슈 #162 걸음 1). 고리 · 묶음의 모양은 셸 것(.side-link · .side-group), 여기는 책 이름 칸과 들여 쓰기만 */
+.side-book { display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) 10px; }
+.side-book__title { font-weight: 600; overflow-wrap: anywhere; }
+.side-book__status { font-size: var(--font-xs); color: var(--muted); }
+.side-group .side-nest { padding-left: var(--space-4); }
+.side-nest .side-link { font-size: var(--font-sm); }
+.side-nest__note { margin: 0; padding: var(--space-1) 10px; font-size: var(--font-xs); color: var(--muted); }

@@ -1,0 +1,52 @@
+{
+  "name": "@madeleine/db",
+  "private": true,
+  "license": "MIT",
+  "description": "neurolens DB: Drizzle 스키마 · 마이그레이션 · 들여오기와 꺼내기 (명세: docs/spec/spec-neurolens-db.md)",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema.ts",
+    "./links": "./src/app-links.ts",
+    "./cue": "./src/cue.ts",
+    "./memo": "./src/memo-rules.ts",
+    "./capture": "./src/capture-text.ts",
+    "./env": "./src/env.ts",
+    "./home": "./src/home-pure.ts",
+    "./repos": "./src/repos.ts",
+    "./user-folder": "./src/user-folder.ts",
+    "./file-moves": "./src/file-moves.ts",
+    "./book-check": "./src/book-check.ts",
+    "./json-merge": "./src/json-merge.ts",
+    "./book-places": "./src/book-places.ts",
+    "./user-dir": "./src/user-dir.ts",
+    "./db-choice": "./src/db-choice.ts",
+    "./db-stop": "./src/db-stop.ts",
+    "./tilde": "./src/tilde.ts",
+    "./places": "./src/places.ts",
+    "./safe-files": "./src/safe-files.ts",
+    "./documents": "./src/document-rules.ts",
+    "./document-places": "./src/document-places.ts",
+    "./session-desk": "./src/session-desk-rules.ts"
+  },
+  "scripts": {
+    "generate": "drizzle-kit generate",
+    "migrate": "node --env-file-if-exists=../../.env.local scripts/only-postgres.ts && node --env-file-if-exists=../../.env.local node_modules/drizzle-kit/bin.cjs migrate",
+    "import": "node --env-file-if-exists=../../.env.local scripts/import.ts",
+    "export": "node --env-file-if-exists=../../.env.local scripts/export.ts",
+    "roundtrip": "node --env-file-if-exists=../../.env.local scripts/roundtrip.ts",
+    "backup": "node --env-file-if-exists=../../.env.local scripts/backup.ts",
+    "typecheck": "tsc --noEmit",
+    "schema:check": "node scripts/schema-check.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "drizzle-orm": "0.45.4",
+    "postgres": "4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "drizzle-kit": "0.31.11",
+    "typescript": "7.0.2"
+  }
+}

@@ -1,0 +1,206 @@
+import guide from '@schemas/home-cards.schema.json'
+import { HOME_READS, homeReadOf } from '@schemas/home-reads'
+import { CARD_ID_RE, isLocalServices, MEMO_ID, turnsRepoOf, type HomeCard, type HomeGo, type HomeKeyword } from '@schemas/home-cards'
+import { CARD_TEXT_MAX, checkHomeSection, type HomeFilter, type HomeSource, type PageSchema } from '@schemas/page-schema'
+import { keywordIdOf, linkIdOf, textProblem } from '@madeleine/db/home'
+
+// 카드 하나의 선언을 화면의 네 단계로 — 순수 함수 (docs/plan/plan-persona-home-next.md 새 4). 자료와 칸의 이름은 안내(home-cards.schema.json)에서 읽는다: 에이전트가 읽는 말과 같다.
+// 고치기는 늘 파일의 날것(RawCard)에서 시작하고 손댄 칸만 바꾼다 — 손잡이가 없는 칸은 그대로 남는다 (security-home-cards.md HC6)
+export type RawCard = Record<string, unknown> & { id: string; title: string; source: Partial<HomeSource> & Record<string, unknown> }
+export const isRaw = (v: unknown): v is RawCard => {
+  const o = v as RawCard | null
+  return typeof o === 'object' && o !== null && typeof o.id === 'string' && CARD_ID_RE.test(o.id) && o.id !== MEMO_ID && typeof o.source === 'object' && o.source !== null
+}
+
+type Told = { description: string; oneOf: { const: string; description: string }[] }
+const told = guide.$defs.fields as Record<string, Told>
+const toldOf = (table: string): Told | undefined => (Object.hasOwn(told, table) ? told[table] : undefined)
+const afterPersona = (table: string) => (toldOf(table)?.description ?? table).replace(/^.*? · /, '')
+export const tableName = (table: string) => afterPersona(table).split(' — ')[0]
+const tableAbout = (table: string) => afterPersona(table).split(' — ')[1]?.split('. ')[0] ?? ''
+export const fieldName = (table: string, key: string) => toldOf(table)?.oneOf.find((f) => f.const === key)?.description.split(' (')[0] ?? key
+const has = (table: string, key: string) => !!toldOf(table)?.oneOf.some((f) => f.const === key)
+
+// ── 1. 무엇을 ── 이 페르소나에 그 자료를 그리는 화면이 있는 것 (서버의 tablesOf와 같은 규칙). 하나만 고르면 나머지가 채워진 카드가 선다
+type Start = Pick<HomeSource, 'order' | 'filter'> & { row: NonNullable<HomeSource['row']>; title?: string }
+const STARTS: Record<string, Start> = {
+  'portal.links': { order: ['-updatedAt'], row: { text: 'label', meta: ['updatedAt'] } },
+  'portal.keywords': { order: ['-updatedAt'], row: { text: 'term', meta: ['updatedAt'] } },
+  'portal.members': { order: ['id'], row: { text: 'name', meta: ['relation'] }, title: '구성원' },
+  'portal.foods': { order: ['name'], row: { text: 'name', meta: ['kcal'] }, title: '식품 영양 성분' },
+  'parent.meals': { order: ['date', 'slot'], filter: [{ field: 'date', is: 'week' }], row: { label: 'slot', text: 'menu', meta: ['date'] }, title: '이번 주 식단' },
+  'parent.shopping': { order: ['id'], filter: [{ field: 'boughtOn', is: 'empty' }], row: { text: 'item', meta: ['qty'] }, title: '살 것' },
+  'parent.recipes': { order: ['name'], row: { text: 'name', meta: ['servings'] }, title: '레시피' },
+  'parent.recipe_ingredients': { order: ['name'], row: { text: 'name', meta: ['qty'] }, title: '재료' },
+  'writer.books': { row: { text: 'title', meta: ['status'] }, title: '책' },
+  'writer.edits': { row: { text: 'post', meta: ['at'] }, title: '교정 기다림' },
+  'writer.posts': { row: { text: 'title', meta: ['published'] }, title: '최근 발행' },
+}
+export type TableChoice = { table: string; name: string; about: string } // 제 읽는 길(책 · 교정 · 발행)이 있으면 앞에
+export const tableChoices = (persona: string, pages: readonly PageSchema[]): TableChoice[] =>
+  [...new Set([...Object.entries(HOME_READS).flatMap(([t, r]) => (r.persona === persona ? [t] : [])), ...pages.filter((p) => p.persona === persona).map((p) => p.source.table)])]
+    .filter((t) => Object.hasOwn(STARTS, t))
+    .map((table) => ({ table, name: tableName(table), about: tableAbout(table) }))
+
+// 모달의 목록: 자료(이 페르소나의 표) · 열기 · 꾸밈 (새 9-10). 종류는 선언에서 안다 — key는 고르기에만 쓴다
+export const KEYWORD_KIND = 'keyword'
+export type Kind = { key: string; name: string; about: string }
+export function kindChoices(persona: string, pages: readonly PageSchema[]): { name: string; items: Kind[] }[] {
+  const tables = tableChoices(persona, pages)
+  const both = ['portal.links', 'portal.keywords'].every((t) => tables.some((x) => x.table === t))
+  return [
+    { name: '자료', items: [...tables.map(({ table, ...t }) => ({ key: table, ...t })), ...(both ? [{ key: KEYWORD_KIND, name: '키워드 하나와 그 링크', about: '고른 키워드에 붙은 링크' }] : [])] },
+    { name: '열기', items: [{ key: 'shortcut', name: '바로가기', about: '누르면 한 곳을 연다' }] },
+    { name: '꾸밈', items: [{ key: 'heading', name: '구분 제목', about: '카드 무리 위의 글 한 줄' }] },
+  ]
+}
+export const kindOf = (s: RawCard['source']): string | undefined => (s.kind !== 'table' ? s.kind : keywordOnly(s) ? KEYWORD_KIND : s.table)
+
+export const startTitle = (table: string) => STARTS[table]?.title ?? `최근 ${tableName(table)}`
+export function startSource(table: string): HomeSource & Record<string, unknown> {
+  const { title: _, ...start } = STARTS[table]
+  return { kind: 'table', table, ...structuredClone(start) } as HomeSource & Record<string, unknown>
+}
+
+export const startKeyword = (ref: string): HomeSource & Record<string, unknown> => ({ ...startSource('portal.links'), filter: [{ field: 'id', is: 'keyword', value: ref }] })
+// 화면이 채우는 이름. 못 찾은 키워드 · 구분 제목은 빈 이름 — 사람이 적는다
+export function autoTitle(s: RawCard['source'], o: { keywordTo: (id: number) => HomeKeyword; linkName: (to: string) => string }): string {
+  if (s.kind === 'shortcut') return o.linkName(s.to ?? '')
+  if (s.kind !== 'table') return ''
+  const only = keywordOnly(s)
+  if (!only) return startTitle(s.table ?? '')
+  const now = o.keywordTo(keywordIdOf({ filter: [only] }) ?? 0)
+  return 'term' in now ? now.term : ''
+}
+
+// 자료가 바뀌면 앞 자료에 매인 칸은 뺀다 (누르면 갈 화면 · 빈 때의 글). 나머지(메모 · 무게 …)는 남긴다
+export function withSource(raw: RawCard, source: RawCard['source']): RawCard {
+  const { activity: _a, empty: _e, icon: _i, color: _c, ...rest } = raw
+  return { ...rest, source } as RawCard
+}
+// 칸 하나를 바꾸거나 뺀다 (undefined = 뺌 — 파일에 빈 칸을 남기지 않는다). 칸의 차례는 그대로
+export function patch<T extends Record<string, unknown>>(o: T, over: Record<string, unknown>): T {
+  return Object.fromEntries(Object.entries({ ...o, ...over }).filter(([, v]) => v !== undefined)) as T
+}
+
+// ── 2. 어떤 것만 ── 손잡이는 둘: 레이블 하나 · 때 하나. 나머지 거름은 그대로 두고, 모두 합쳐 둘까지
+export type WhenChoice = { key: string; name: string; filter: HomeFilter }
+export function whenChoices(table: string, pages: readonly PageSchema[]): WhenChoice[] {
+  const dates = [...new Set(pages.filter((p) => p.source.table === table).flatMap((p) => p.cells.filter((c) => c.type === 'date').map((c) => c.key)))]
+  const one = (field: string, is: 'today' | 'week', name: string): WhenChoice => ({ key: `${field}:${is}`, name, filter: { field, is } })
+  return [
+    ...dates.flatMap((k) => [one(k, 'today', `${fieldName(table, k)}가 오늘인 것`), one(k, 'week', `${fieldName(table, k)}가 이번 주인 것`)]),
+    ...(has(table, 'updatedAt') ? [one('updatedAt', 'week', '이번 주에 고친 것')] : []),
+    ...(has(table, 'createdAt') ? [one('createdAt', 'week', '이번 주에 넣은 것')] : []),
+  ]
+}
+export const hasLabels = (table: string) => has(table, 'labelIds')
+const isLabel = (f: HomeFilter) => f.is === 'label'
+export const filtersOf = (s: RawCard['source']): HomeFilter[] => (Array.isArray(s.filter) ? s.filter : [])
+export const keywordOnly = (s: RawCard['source']) => filtersOf(s).find((f) => f.is === 'keyword')
+export const labelOf = (s: RawCard['source']) => filtersOf(s).find(isLabel)
+// 고르기에 있는 때만 손잡이가 맡는다. 파일에서 적은 다른 때(고친 때가 오늘 …)는 글에서만 고치는 것
+export const whenOf = (s: RawCard['source'], pages: readonly PageSchema[]) => {
+  const known = whenChoices(s.table ?? '', pages)
+  return filtersOf(s).find((f) => known.some((w) => w.filter.field === f.field && w.filter.is === f.is))
+}
+// 그 손잡이가 맡은 거름(was) 하나만 바꾼다. 없으면 더한다
+export function withFilter(s: RawCard['source'], was: HomeFilter | undefined, next: HomeFilter | undefined): RawCard['source'] {
+  const list = filtersOf(s)
+  const at = was ? list.indexOf(was) : -1
+  const now = at < 0 ? [...list, ...(next ? [next] : [])] : list.flatMap((f, i) => (i === at ? (next ? [next] : []) : [f]))
+  return patch(s, { filter: now.length ? now : undefined })
+}
+
+// ── 3. 어떻게 보일지 ──
+export const isOwnRead = (table: string) => !!homeReadOf(table) // 차례 · 거름이 읽는 길에 정해져 있다 (작가 홈의 셋)
+export function orderChoices(table: string, now?: string): { key: string; name: string }[] {
+  const text = STARTS[table]?.row.text
+  const first = STARTS[table]?.order?.[0]
+  const name = (o: string) => {
+    const key = o.replace(/^-/, '')
+    if (o === '-updatedAt') return '최근 고친 것부터'
+    if (o === '-createdAt') return '최근 넣은 것부터'
+    if (o === 'id') return '넣은 차례'
+    return `${fieldName(table, key)}${o.startsWith('-') ? ' 거꾸로' : ' 차례'}`
+  }
+  return [...new Set([first, has(table, 'updatedAt') && '-updatedAt', has(table, 'createdAt') && '-createdAt', text, now].filter((x): x is string => !!x))].map((key) => ({ key, name: name(key) }))
+}
+export const metaChoices = (table: string, text: string | undefined) =>
+  (toldOf(table)?.oneOf ?? []).filter((f) => f.const !== 'id' && f.const !== text && f.const !== 'lens').map((f) => ({ key: f.const, name: f.description.split(' (')[0] }))
+
+// ── 손잡이가 없는 것: 읽어서 보이고 그대로 둔다 ──
+const KEPT: [string, string][] = [['empty', '빈 때의 글'], ['activity', '누르면 가는 화면'], ['area', '맡는 영역'], ['weight', '배치에 없을 때의 자리'], ['note', '나에게 남기는 메모']]
+export function fileOnly(raw: RawCard, pages: readonly PageSchema[]): string[] {
+  const s = raw.source
+  const table = typeof s.table === 'string' ? s.table : ''
+  const held = [labelOf(s), whenOf(s, pages), keywordOnly(s)]
+  const beside = new Set(metaChoices(table, s.row?.text).map((f) => f.key))
+  return [
+    ...(s.row?.counts ?? []).map((c) => `딸린 것 세기 "${c.label}"`),
+    ...filtersOf(s).filter((f) => !held.includes(f)).map((f) => filterWord(table, f)),
+    ...(s.row?.meta ?? []).filter((k) => !beside.has(k)).map((k) => `곁글 ${fieldName(table, k)}`),
+    ...(s.row?.label ? [`앞글 ${fieldName(table, s.row.label)}`] : []),
+    ...(s.row && STARTS[table] && s.row.text !== STARTS[table].row.text ? [`줄의 글 ${fieldName(table, s.row.text)}`] : []),
+    ...((s.order?.length ?? 0) > 1 ? [`그다음 차례 ${s.order!.slice(1).map((o) => fieldName(table, o.replace(/^-/, ''))).join(' · ')}`] : []),
+    ...(s.ref ? ['출처 글'] : []),
+    ...KEPT.flatMap(([k, name]) => (raw[k] === undefined ? [] : [name])),
+  ]
+}
+
+// ── 사람 말로 (기본 카드와 내 카드를 견줄 때) ──
+export function filterWord(table: string, f: HomeFilter, keyword?: HomeKeyword): string {
+  if (f.is === 'label') return `"${f.value}" 레이블이 붙은 것`
+  if (f.is === 'keyword') return `"${keyword && 'term' in keyword ? keyword.term : f.value}" 키워드에 붙은 것`
+  return `${fieldName(table, f.field)}${{ today: '가 오늘인 것', week: '가 이번 주인 것', empty: ' 칸이 빈 것', yes: ' 칸이 참인 것' }[f.is]}`
+}
+export function describeCard(c: Pick<HomeCard, 'title' | 'source' | 'keyword'>): { what: string; text: string }[] {
+  const { table = '', filter = [], order = [], row, show, kind, to } = c.source
+  if (kind !== 'table') return [{ what: '이름', text: c.title }, { what: '무엇을', text: kind === 'shortcut' ? `바로가기 ${to ?? ''}` : kind === 'heading' ? '구분 제목' : kind === 'document' ? `문서 ${c.source.doc ?? ''}${c.source.from === 'end' ? ' · 끝에서부터' : ''}` : turnsRepoOf(c.source) ? `답이나 확인을 기다리는 이슈 · ${turnsRepoOf(c.source) === 'company' ? '회사' : '제품'}` : isLocalServices(c.source) ? '내 로컬 서비스의 켜짐 · 꺼짐' : '안내 카드' }]
+  return [
+    { what: '이름', text: c.title },
+    { what: '무엇을', text: tableName(table) },
+    { what: '어떤 것만', text: filter.map((f) => filterWord(table, f, c.keyword)).join(' · ') || '모두' },
+    { what: '차례', text: order.map((o) => orderChoices(table, o).find((x) => x.key === o)!.name).join(' · ') || '정해진 차례' },
+    { what: '보이는 꼴', text: show === 'count' ? '세기' : `줄 — ${[row?.label, row?.text, ...(row?.meta ?? [])].flatMap((k) => (k ? [fieldName(table, k)] : [])).concat((row?.counts ?? []).map((x) => x.label)).join(' · ')}` },
+  ]
+}
+
+// ── 날것 → 그릴 카드 ── 안 적어도 되는 칸을 서버와 같은 뜻으로 채운다 (home-file.ts fill). 저장할 때는 날것을 보낸다
+export function cardOf(raw: RawCard, o: { pages: readonly PageSchema[]; goTo: (to: string | undefined) => HomeGo; keywordTo?: (id: number) => HomeKeyword }): HomeCard {
+  const { kind, table } = raw.source
+  const keyword = kind === 'table' ? keywordIdOf({ filter: filtersOf(raw.source) }) : null
+  const activity = kind === 'table' && raw.activity === undefined ? (homeReadOf(table ?? '')?.pages[0] ?? o.pages.find((p) => p.source.table === table)?.route) : raw.activity
+  return {
+    weight: 'normal',
+    empty: kind === 'shortcut' ? '갈 곳이 없다' : kind === 'heading' ? '자료가 없는 글 한 줄' : kind === 'document' ? '문서를 쓰면 여기에 보인다' : '맞는 줄이 생기면 여기에 온다',
+    ...raw,
+    ...(activity === undefined ? {} : { activity }),
+    source: { ref: kind === 'shortcut' ? '내 카드 — 바로가기' : kind === 'heading' ? '내 카드 — 구분 제목' : kind === 'document' ? '내 카드 — 문서' : `내 카드 — ${table}`, ...raw.source },
+    mine: true,
+    ...(kind === 'shortcut' ? { go: o.goTo(raw.source.to) } : {}),
+    ...(keyword !== null && o.keywordTo ? { keyword: o.keywordTo(keyword) } : {}),
+  } as HomeCard
+}
+export const goToOf = (linkGo: (id: number) => HomeGo) => (to: string | undefined): HomeGo => {
+  const id = linkIdOf(to)
+  return id === null ? { kind: 'screen', to: to ?? '' } : linkGo(id)
+}
+
+// 놓기 전에 화면에서 아는 까닭 — 서버가 끝내기 때 다시 본다
+// before = 고치기 전의 글. 처음부터 가리키던 키워드가 휴지통에 있는 것은 막지 않는다 — 이름은 바꿀 수 있게 (까닭은 2단계에 보인다)
+export function draftProblems(card: HomeCard, before?: RawCard): string[] {
+  const { mine: _m, go, keyword, min: _n, ...section } = card
+  if (!card.title.trim()) return ['이름이 비었다 — 이름을 적으면 놓을 수 있다']
+  const text = (what: string, v: string, max: number) => {
+    const why = textProblem(v, max)
+    return why ? [`${what}: ${why}`] : []
+  }
+  return [
+    ...text('이름', card.title, CARD_TEXT_MAX.title),
+    ...(card.icon && 'text' in card.icon ? text('그림 글자', card.icon.text, CARD_TEXT_MAX.icon) : []),
+    ...checkHomeSection(section),
+    ...(go?.kind === 'none' ? [go.why] : []),
+    ...(keyword && 'why' in keyword && !(before && keywordIdOf({ filter: filtersOf(before.source) }) === keyword.id) ? [keyword.why] : []),
+  ]
+}

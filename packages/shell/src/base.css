@@ -1,0 +1,47 @@
+/* 전역 기본 · 페이지 조각 (@madeleine/shell, docs/plan/plan-shell-package.md 3-9 #58 · 정할 것 7).
+   요소 규칙(* · body · button, *는 가짜 요소까지)과 화면이 함께 쓰는 조각(.page · .card · .muted · .data-table …). 셸 칸 규칙은 shell.css에.
+   2단계(남의 페이지에 붙기)에서 전역 규칙이 새지 않게 셸 칸과 파일을 가른다. 읽는 차례: tokens.css → shell.css → 이 파일 → 앱 CSS — 이 파일이 셸 뒤다: 조각(.muted · .error …)이 셸 칸 클래스와 한 요소에 붙으면 조각이 이기던 옛 styles.css 차례 그대로 (예: 옆 패널의 .side-panel__title.error).
+   apps/core/src/app/styles.css에서 옮김 (값 · 차례 그대로). 모양 값은 tokens.css의 이름으로만 */
+*, ::before, ::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-size: var(--font-base); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* 본문 조각 */
+.page { display: flex; flex-direction: column; gap: var(--space-5); }
+.page__head { display: flex; align-items: center; justify-content: space-between; }
+.page__head h2 { margin: 0; }
+.page__actions { display: flex; gap: var(--space-3); align-items: center; }
+/* 공통 화면(키워드 | 링크)의 머리 고리: 지금 것은 색에 더해 굵기 · 밑줄로도 */
+.page__title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-5); min-width: 0; }
+.page__switch { display: flex; font-size: var(--font-sm); }
+.page__switch a { padding: var(--space-1) var(--space-3); color: var(--muted); text-decoration: none; }
+.page__switch a + a { border-left: 1px solid var(--line); }
+.page__switch a:hover { color: var(--text); }
+.page__switch a[aria-current] { color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.page__switch a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+button { font: inherit; padding: var(--space-2) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--panel); color: var(--text); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.link { border: none; background: none; color: var(--accent); padding: 0; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-4); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-box); padding: var(--space-5); }
+.card--warn { background: var(--warn-bg); border-color: var(--warn-line); }
+.card__title { margin: 0 0 var(--space-2); font-size: var(--font-sm); color: var(--muted); font-weight: 500; }
+.card__body p { margin: 2px 0; }
+.big { font-size: var(--font-xl); font-weight: 600; }
+.muted { color: var(--muted); font-size: var(--font-sm); }
+.page > p.muted code { overflow-wrap: anywhere; } /* 긴 경로가 좁은 본문을 넘지 않게 */
+.error { color: var(--error); }
+.thin { color: var(--thin); }
+.checkbox { font-size: var(--font-sm); color: var(--muted); }
+.section-title { font-size: var(--font-base); margin: var(--space-3) 0; }
+
+.table-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-box); }
+.data-table { border-collapse: collapse; width: 100%; font-size: var(--font-sm); }
+.data-table caption { text-align: left; padding: var(--space-3) var(--space-3) 0; color: var(--muted); font-size: var(--font-xs); }
+.data-table th, .data-table td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--line); white-space: nowrap; text-align: left; }
+.data-table th { color: var(--muted); font-weight: 500; }
+.data-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.data-table tbody tr:last-child td { border-bottom: none; }
+.data-table td .sentence { white-space: normal; }

@@ -1,0 +1,25 @@
+# 비밀 정보 (접속 정보와 열쇠는 .env.local)
+.env
+.env.*
+
+node_modules/
+dist/
+*.tsbuildinfo
+!.env.local.example
+out/
+
+# 파이썬 (apps/relay — uv 프로젝트)
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Swift 패키지 (apps/voice-overlay-mac) 빌드 산출물
+.build/
+.swiftpm/
+
+# 문서 사이트 (VitePress) 만든 것
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+
+# 에이전트에게 읽히려고 넣어 두는 개인 자료 (북마크 내보내기 등) — git에 올리지 않는다
+scratches/

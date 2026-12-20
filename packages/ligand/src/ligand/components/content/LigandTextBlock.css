@@ -1,0 +1,5 @@
+.ligand-text-block { margin: 0; }
+.ligand-text-block--heading    { font-size: var(--ligand-font-size-lg); font-weight: var(--ligand-font-weight-bold); }
+.ligand-text-block--subheading { font-size: var(--ligand-font-size-md); font-weight: var(--ligand-font-weight-bold); }
+.ligand-text-block--body       { font-size: var(--ligand-font-size-md); color: var(--ligand-color-text); }
+.lig-text-block--caption    { font-size: var(--ligand-font-size-sm); color: var(--ligand-color-text-muted); }

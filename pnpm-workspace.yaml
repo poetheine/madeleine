@@ -1,0 +1,15 @@
+packages:
+  - apps/*
+  - packages/*
+
+# 설치 스크립트를 실행해도 되는 꾸러미 (pnpm은 기본으로 막는다)
+allowBuilds:
+  esbuild: true
+  '@vaadin/vaadin-usage-statistics': false # 사용 통계를 보내는 꾸러미의 설치 스크립트. 돌리지 않는다
+  node-pty: false # 이 판에는 부르는 곳이 없다 (웹 터미널이 빠져 있다)
+
+# 명령을 칠 때마다 pnpm이 스스로 설치하지 않고, 깔린 것이 잠금 파일과 다르면 알리기만 하게 한다
+verifyDepsBeforeRun: warn
+
+# 나온 지 2주(20,160분)가 안 된 판은 설치하지 않는다
+minimumReleaseAge: 20160

@@ -1,0 +1,36 @@
+{
+  "name": "@madeleine/shell",
+  "private": true,
+  "license": "MIT",
+  "description": "Madeleine 셸(머리 · 활동 막대 · 옆 패널 · 상태바 · 위젯 막대)을 React 앱끼리 함께 쓰는 패키지 (docs/plan/plan-shell-package.md, 이슈 #100). 빌드 없이 소스를 앱이 바로 묶는다. 1단계: CSS + 틀 · 머리 · 상태바 · 활동 막대 · 옆 패널 · 위젯 막대와 Drawer 틀 · 페르소나 없는 모양 · 도움말 칸",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./src/tokens.css",
+    "./base.css": "./src/base.css",
+    "./shell.css": "./src/shell.css",
+    "./ligand.css": "./src/ligand.css"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@madeleine/icons": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-router": "8.5.3"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-router": "8.5.3",
+    "typescript": "7.0.2"
+  }
+}

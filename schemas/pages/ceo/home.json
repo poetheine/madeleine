@@ -1,0 +1,59 @@
+{
+  "$schema": "../../page.schema.json",
+  "id": "ceo.home",
+  "persona": "ceo",
+  "route": "",
+  "title": "오늘",
+  "view": "home",
+  "sections": [
+    {
+      "id": "links",
+      "title": "최근 저장한 링크",
+      "weight": "lead",
+      "source": {
+        "kind": "table",
+        "ref": "portal.links — 넣은 때 최근 것부터",
+        "table": "portal.links",
+        "order": ["-createdAt"],
+        "row": { "text": "label", "meta": ["url", "createdAt"] }
+      },
+      "empty": "저장한 링크가 최근 것부터 여기에 온다",
+      "activity": "links"
+    },
+    {
+      "id": "keywords",
+      "title": "최근 고친 키워드",
+      "weight": "normal",
+      "source": {
+        "kind": "table",
+        "ref": "portal.keywords — 고친 때 최근 것부터",
+        "table": "portal.keywords",
+        "order": ["-updatedAt"],
+        "row": {
+          "text": "term",
+          "meta": ["updatedAt"],
+          "counts": [
+            {
+              "label": "링크",
+              "table": "portal.keyword_links",
+              "by": "keywordId",
+              "except": { "field": "role", "values": ["nav"] },
+              "alive": { "field": "linkId", "table": "portal.links" }
+            }
+          ]
+        }
+      },
+      "empty": "키워드 화면에서 고친 것이 최근 것부터 여기에 온다 — 키워드 · 링크 수 · 고친 때",
+      "activity": "keywords"
+    },
+    {
+      "id": "my-context",
+      "title": "나의 맥락",
+      "weight": "normal",
+      "source": { "kind": "document", "ref": "자료 폴더의 문서 — my-context", "doc": "my-context", "from": "end" },
+      "empty": "문서를 쓰면 여기에 보인다"
+    }
+  ],
+  "layout": { "memo": [0, 0, 6, 6], "links": [6, 0, 6, 6], "keywords": [0, 6, 12, 3], "my-context": [0, 9, 6, 4] },
+  "note": "홈이 열릴 때 바깥에는 가지 않는다"
+}

@@ -1,0 +1,7 @@
+.ligand-markdown__content {
+  font-family: inherit;
+  font-size: var(--ligand-font-size-md);
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+}

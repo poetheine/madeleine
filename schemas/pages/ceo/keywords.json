@@ -1,0 +1,31 @@
+{
+  "$schema": "../../page.schema.json",
+  "id": "ceo.keywords",
+  "persona": "ceo",
+  "route": "keywords",
+  "title": "키워드",
+  "view": "list",
+  "source": { "table": "portal.keywords", "order": ["-updatedAt"] },
+  "summary": ["term", "expansion", "aliases", "lens"],
+  "expand": ["related", "links", "nav", "docs", "memo", "search"],
+  "cells": [
+    { "key": "term", "label": "키워드", "type": "text", "required": true, "placeholder": "낱말 하나 또는 문장 하나 (200자까지)" },
+    { "key": "expansion", "label": "풀어 쓴 말", "type": "text", "placeholder": "예: DMN → Default Mode Network" },
+    { "key": "searchWith", "label": "검색에 덧붙일 말", "type": "text", "placeholder": "비면 풀어 쓴 말을 쓴다" },
+    {
+      "key": "lens",
+      "label": "보이는 페르소나 (비면 모두)",
+      "type": "checkbox-group",
+      "options": [
+        { "value": "ceo", "label": "CEO" },
+        { "value": "writer", "label": "작가" },
+        { "value": "trader", "label": "트레이더" },
+        { "value": "parent", "label": "부모" }
+      ]
+    },
+    { "key": "labelIds", "label": "레이블", "type": "checkbox-group", "options": { "from": "portal.labels", "value": "id", "label": "name", "order": ["position"] } },
+    { "key": "aliases", "label": "변형 (줄마다 하나)", "type": "textarea", "rows": 3, "placeholder": "예: 디엠엔 — 대소문자 · 빈칸 · 전각 차이는 넣지 않아도 같게 본다" },
+    { "key": "note", "label": "메모", "type": "textarea", "rows": 2 }
+  ],
+  "note": "같은 키워드는 두 번 넣지 않는다 (대소문자 · 빈칸 · 전각 차이는 같게 본다). 이 PC의 DB에 — 바깥 사이트에는 가지 않는다"
+}

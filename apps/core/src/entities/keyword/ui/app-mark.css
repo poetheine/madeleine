@@ -1,0 +1,7 @@
+/* "앱으로 열림" 딱지 · 막힌 링크 (#75). 모양 값은 tokens.css의 이름만 */
+.app-mark { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; }
+.app-mark__tag { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-1); border: 1px solid var(--msg-info-line); border-radius: var(--radius-small); background: var(--msg-info-bg); color: var(--msg-info-fg); font-size: var(--font-2xs); white-space: nowrap; }
+.app-mark__tag svg { width: 0.9em; height: 0.9em; flex: none; }
+.app-mark__place { min-width: 0; color: var(--muted); font-size: var(--font-2xs); overflow-wrap: anywhere; }
+.link-out--blocked { color: var(--muted); }
+.link-out__why { color: var(--error); font-size: var(--font-2xs); }

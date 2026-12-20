@@ -1,0 +1,569 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "home-cards.schema.json",
+  "title": "내 홈 카드 파일 (자료 폴더의 home/<페르소나>.json)",
+  "description": "저장소의 기본 홈 위에 겹치는 내 카드. 쓰는 법과 예는 schemas/README.md, 맞는지는 pnpm schema:check. 편집기와 에이전트가 읽는 설명이고, 실제 검사는 코드가 한다(schemas/home-cards.ts · packages/db/src/home-bind.ts)",
+  "type": "object",
+  "required": [
+    "persona"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "이 파일의 자리 (편집기가 설명을 띄우게)"
+    },
+    "persona": {
+      "enum": [
+        "ceo",
+        "parent",
+        "writer"
+      ],
+      "description": "누구의 홈인가. 파일 이름과 같아야 한다"
+    },
+    "cards": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "$ref": "#/$defs/card"
+      },
+      "description": "내 카드. 기본 카드와 id가 같으면 그 자리에 내 것이 통째로 선다(칸마다 섞지 않는다). 새 id면 새 카드"
+    },
+    "hidden": {
+      "type": "array",
+      "maxItems": 60,
+      "items": {
+        "type": "string"
+      },
+      "description": "감출 카드의 id (기본 카드 · 내 카드)"
+    },
+    "grid": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "홈의 격자. 없으면 12칸. layout을 적기 전에 cols를 본다",
+      "properties": {
+        "cols": {
+          "enum": [
+            12,
+            24
+          ],
+          "description": "layout의 수가 어느 격자의 것인지. 없으면 12. 24이면 layout의 네 수가 모두 12칸일 때의 두 배다"
+        },
+        "square": {
+          "type": "boolean",
+          "description": "정사각 칸. 이 판은 아직 쓰지 않고 그대로 둔다"
+        },
+        "row": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 44,
+              "maximum": 96
+            },
+            {
+              "const": "fit"
+            }
+          ],
+          "description": "12칸 격자의 한 줄 높이(px) 또는 창에 맞춤(fit). 이 판은 아직 쓰지 않고 그대로 둔다"
+        }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "maxProperties": 60,
+      "description": "카드 id → 격자의 자리 (grid.cols의 수, 없으면 12칸). \"memo\"는 메모의 크기(자리는 늘 0, 0). 적지 않은 카드는 빈 자리에 선다",
+      "additionalProperties": {
+        "$ref": "#/$defs/box"
+      }
+    },
+    "note": {
+      "type": "string", "maxLength": 500,
+      "description": "나에게 남기는 메모 (화면에 안 보임)"
+    }
+  },
+  "$defs": {
+    "card": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,59}$",
+          "description": "카드의 이름표. 종류와 무작위 여섯 글자를 권한다(links-k3f9tq). 한번 정하면 바꾸지 않는다. 영문 소문자로 시작하고 소문자 · 숫자 · -"
+        },
+        "title": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 100,
+          "description": "카드 머리에 보이는 이름. 보이지 않는 글자와, 하트처럼 꼴 고름 글자가 든 일부 이모지는 안 된다"
+        },
+        "weight": {
+          "enum": [
+            "lead",
+            "normal",
+            "aside"
+          ],
+          "description": "배치(layout)에 적지 않은 카드가 설 자리. lead = 오른쪽 맨 위(하나까지) · normal = 그 아래 · aside = 왼쪽 메모 아래. 안 적으면 normal"
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "icon": {
+          "type": "object",
+          "description": "바로가기만: 그림. { \"pic\": 이름 }이나 { \"text\": 글자나 이모지 한둘 } 가운데 하나. 안 적으면 이름의 첫 글자. 주소 · 파일 경로 · SVG는 적을 수 없다",
+          "additionalProperties": false,
+          "properties": {
+            "pic": {
+              "description": "앱에 있는 그림의 이름",
+              "oneOf": [
+                {"const": "note", "description": "글쪽지"},
+                {"const": "book", "description": "책"},
+                {"const": "calendar", "description": "달력"},
+                {"const": "image", "description": "그림"},
+                {"const": "chart", "description": "차트"},
+                {"const": "folder", "description": "폴더"},
+                {"const": "list", "description": "할 일"},
+                {"const": "pencil", "description": "연필"},
+                {"const": "chat", "description": "말풍선"},
+                {"const": "cart", "description": "장바구니"},
+                {"const": "wallet", "description": "지갑"},
+                {"const": "home", "description": "집"},
+                {"const": "star", "description": "별"},
+                {"const": "heart", "description": "하트"}
+              ]
+            },
+            "text": {
+              "type": "string",
+              "pattern": "\\S",
+              "maxLength": 8,
+              "description": "글자나 이모지 둘까지"
+            }
+          },
+          "oneOf": [
+            { "required": ["pic"] },
+            { "required": ["text"] }
+          ]
+        },
+        "color": {
+          "enum": ["gray", "brown", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"],
+          "description": "바로가기만: 그림의 색. 레이블 색과 같은 이름. 안 적으면 gray"
+        },
+        "empty": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 200,
+          "description": "줄이 없을 때의 한 줄. 자료 카드(kind table)는 안 적어도 된다. 안내 카드는 이 글이 카드의 몸이라 꼭 적는다"
+        },
+        "activity": {
+          "type": "string",
+          "description": "누르면 가는 화면. 자료 카드는 안 적으면 그 자료를 그리는 화면"
+        },
+        "area": {
+          "type": "string",
+          "description": "부모만: 맡는 영역. 그 영역을 맡지 않으면 카드가 서지 않는다"
+        },
+        "note": {
+          "type": "string", "maxLength": 500,
+          "description": "나에게 남기는 메모 (화면에 안 보임)"
+        }
+      },
+      "if": { "required": ["source"], "properties": { "source": { "required": ["kind"], "properties": { "kind": { "enum": ["heading", "document"] } } } } },
+      "then": { "properties": { "activity": false } }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "description": "무엇을 읽어 어떻게 보일지",
+      "properties": {
+        "kind": {
+          "enum": [
+            "table",
+            "file",
+            "spec",
+            "external",
+            "shortcut",
+            "heading",
+            "document"
+          ],
+          "description": "table = 자료를 이은 카드. document = 문서 카드: 자료 폴더의 마크다운 문서 하나(doc)를 읽기만 한다. shortcut = 바로가기: 누르면 to의 한 곳을 연다. heading = 구분 제목: 자료 없이 title만 보이는 글 한 줄, 누르는 자리가 아니다. 나머지는 줄이 없는 안내 카드: file = 이 PC의 파일(table에 \"issue-turns\"(제품) · \"issue-turns-company\"(회사)를 적으면 안내가 아니라 그 저장소에서 답 · 확인을 기다리는 이슈의 막대와 목록, \"local-services\"를 적으면 내 로컬 서비스의 켜짐 · 꺼짐) · spec = 아직 표가 없음 · external = 바깥 서비스"
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "사람이 읽는 출처 글. table이면 안 적어도 된다"
+        },
+        "table": {
+          "type": "string",
+          "description": "이을 자료의 이름. 그 페르소나에 자료를 그리는 화면이 있는 것만. kind file에는 \"issue-turns\" · \"issue-turns-company\" · \"local-services\"만(ceo만)"
+        },
+        "order": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "string"
+          },
+          "description": "차례. 칸 이름의 목록이고, 앞에 -를 붙이면 최근 · 큰 것부터 (\"-createdAt\")"
+        },
+        "filter": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/filter"
+          },
+          "description": "어떤 것만. 둘까지, 모두 맞는 줄만 (\"또는\"은 없다)"
+        },
+        "row": {
+          "$ref": "#/$defs/row"
+        },
+        "to": {
+          "type": "string",
+          "description": "바로가기의 갈 곳: 저장된 링크의 번호(\"link:40\")나 그 페르소나의 화면 이름(\"keywords\"). 주소는 적지 않는다 — 링크 화면에서 먼저 저장한다. 배치의 폭이 1이면 아이콘만, 2부터 이름과 갈 곳이 보인다"
+        },
+        "doc": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+          "description": "문서 카드: 보일 문서의 이름(\"my-context\"). 경로나 .md는 적지 않는다. 파일이 없어도 되고, 카드의 `쓰기`로 처음 만든다"
+        },
+        "from": {
+          "const": "end",
+          "description": "문서 카드: 글의 끝에서부터 보인다. 바닥에 이어 적는 문서에. 안 적으면 처음부터"
+        },
+        "show": {
+          "const": "count",
+          "description": "세기 카드: 줄 대신 거름을 지난 줄의 수 하나. row 대신 적는다 (order도 쓰지 않는다)"
+        }
+      },
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "table"
+          }
+        }
+      },
+      "then": {
+        "required": ["table"],
+        "oneOf": [
+          { "required": ["row"], "properties": { "show": false } },
+          { "required": ["show"], "properties": { "row": false, "order": false } }
+        ]
+      },
+      "else": {
+        "properties": { "row": false, "show": false }
+      },
+      "dependentSchemas": {
+        "to": { "properties": { "kind": { "const": "shortcut" } } },
+        "doc": { "properties": { "kind": { "const": "document" } } },
+        "from": { "properties": { "kind": { "const": "document" } } }
+      },
+      "allOf": [
+        {"if": {"properties": {"kind": {"enum": ["file", "spec", "external"]}}}, "then": {"required": ["ref"]}},
+        {"if": {"properties": {"kind": {"const": "file"}}}, "then": {"properties": {"table": {"enum": ["issue-turns", "issue-turns-company", "local-services"]}}}},
+        {"if": {"properties": {"kind": {"const": "shortcut"}}}, "then": {"required": ["to"], "properties": {"table": false, "order": false, "filter": false}}},
+        {"if": {"properties": {"kind": {"const": "heading"}}}, "then": {"properties": {"table": false, "order": false, "filter": false}}},
+        {"if": {"properties": {"kind": {"const": "document"}}}, "then": {"required": ["doc"], "properties": {"table": false, "order": false, "filter": false}}},
+        {"if": {"properties": {"table": {"const": "portal.keywords"}}, "required": ["table"]}, "then": {"properties": {"row": {"properties": {"label": {"$ref": "#/$defs/fields/portal.keywords"}, "text": {"$ref": "#/$defs/fields/portal.keywords"}, "meta": {"items": {"$ref": "#/$defs/fields/portal.keywords"}}}}, "filter": {"items": {"properties": {"field": {"$ref": "#/$defs/fields/portal.keywords"}}}}}}},
+        {"if": {"properties": {"table": {"const": "portal.links"}}, "required": ["table"]}, "then": {"properties": {"row": {"properties": {"label": {"$ref": "#/$defs/fields/portal.links"}, "text": {"$ref": "#/$defs/fields/portal.links"}, "meta": {"items": {"$ref": "#/$defs/fields/portal.links"}}}}, "filter": {"items": {"properties": {"field": {"$ref": "#/$defs/fields/portal.links"}}}}}}},
+        {"if": {"properties": {"table": {"const": "portal.members"}}, "required": ["table"]}, "then": {"properties": {"row": {"properties": {"label": {"$ref": "#/$defs/fields/portal.members"}, "text": {"$ref": "#/$defs/fields/portal.members"}, "meta": {"items": {"$ref": "#/$defs/fields/portal.members"}}}}, "filter": {"items": {"properties": {"field": {"$ref": "#/$defs/fields/portal.members"}}}}}}},
+        {"if": {"properties": {"table": {"const": "portal.foods"}}, "required": ["table"]}, "then": {"properties": {"row": {"properties": {"label": {"$ref": "#/$defs/fields/portal.foods"}, "text": {"$ref": "#/$defs/fields/portal.foods"}, "meta": {"items": {"$ref": "#/$defs/fields/portal.foods"}}}}, "filter": {"items": {"properties": {"field": {"$ref": "#/$defs/fields/portal.foods"}}}}}}},
+        {"if": {"properties": {"table": {"const": "parent.recipe_ingredients"}}, "required": ["table"]}, "then": {"properties": {"row": {"properties": {"label": {"$ref": "#/$defs/fields/parent.recipe_ingredients"}, "text": {"$ref": "#/$defs/fields/parent.recipe_ingredients"}, "meta": {"items": {"$ref": "#/$defs/fields/parent.recipe_ingredients"}}}}, "filter": {"items": {"properties": {"field": {"$ref": "#/$defs/fields/parent.recipe_ingredients"}}}}}}},
+        {"if": {"properties": {"table": {"const": "parent.recipes"}}, "required": ["table"]}, "then": {"properties": {"row": {"properties": {"label": {"$ref": "#/$defs/fields/parent.recipes"}, "text": {"$ref": "#/$defs/fields/parent.recipes"}, "meta": {"items": {"$ref": "#/$defs/fields/parent.recipes"}}}}, "filter": {"items": {"properties": {"field": {"$ref": "#/$defs/fields/parent.recipes"}}}}}}},
+        {"if": {"properties": {"table": {"const": "parent.shopping"}}, "required": ["table"]}, "then": {"properties": {"row": {"properties": {"label": {"$ref": "#/$defs/fields/parent.shopping"}, "text": {"$ref": "#/$defs/fields/parent.shopping"}, "meta": {"items": {"$ref": "#/$defs/fields/parent.shopping"}}}}, "filter": {"items": {"properties": {"field": {"$ref": "#/$defs/fields/parent.shopping"}}}}}}},
+        {"if": {"properties": {"table": {"const": "parent.meals"}}, "required": ["table"]}, "then": {"properties": {"row": {"properties": {"label": {"$ref": "#/$defs/fields/parent.meals"}, "text": {"$ref": "#/$defs/fields/parent.meals"}, "meta": {"items": {"$ref": "#/$defs/fields/parent.meals"}}}}, "filter": {"items": {"properties": {"field": {"$ref": "#/$defs/fields/parent.meals"}}}}}}},
+        {"if": {"properties": {"table": {"const": "parent.settings"}}, "required": ["table"]}, "then": {"properties": {"row": {"properties": {"label": {"$ref": "#/$defs/fields/parent.settings"}, "text": {"$ref": "#/$defs/fields/parent.settings"}, "meta": {"items": {"$ref": "#/$defs/fields/parent.settings"}}}}, "filter": {"items": {"properties": {"field": {"$ref": "#/$defs/fields/parent.settings"}}}}}}},
+        {"if": {"properties": {"table": {"const": "writer.books"}}, "required": ["table"]}, "then": {"properties": {"row": {"properties": {"label": {"$ref": "#/$defs/fields/writer.books"}, "text": {"$ref": "#/$defs/fields/writer.books"}, "meta": {"items": {"$ref": "#/$defs/fields/writer.books"}}}}, "filter": {"items": {"properties": {"field": {"$ref": "#/$defs/fields/writer.books"}}}}}}},
+        {"if": {"properties": {"table": {"const": "writer.edits"}}, "required": ["table"]}, "then": {"properties": {"row": {"properties": {"label": {"$ref": "#/$defs/fields/writer.edits"}, "text": {"$ref": "#/$defs/fields/writer.edits"}, "meta": {"items": {"$ref": "#/$defs/fields/writer.edits"}}}}, "filter": {"items": {"properties": {"field": {"$ref": "#/$defs/fields/writer.edits"}}}}}}},
+        {"if": {"properties": {"table": {"const": "writer.posts"}}, "required": ["table"]}, "then": {"properties": {"row": {"properties": {"label": {"$ref": "#/$defs/fields/writer.posts"}, "text": {"$ref": "#/$defs/fields/writer.posts"}, "meta": {"items": {"$ref": "#/$defs/fields/writer.posts"}}}}, "filter": {"items": {"properties": {"field": {"$ref": "#/$defs/fields/writer.posts"}}}}}}}
+      ]
+    },
+    "filter": {
+      "type": "object",
+      "required": [
+        "field",
+        "is"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "칸 이름"
+        },
+        "is": {
+          "enum": [
+            "today",
+            "week",
+            "empty",
+            "yes",
+            "label",
+            "keyword"
+          ],
+          "description": "today = 오늘 · week = 이번 주(월 ~ 일). 둘은 날짜 · 때 칸에서(createdAt · updatedAt · date …) · empty = 빈 것(빈 목록도. labelIds는 살아 있는 레이블이 하나도 없는 것) · yes = 참인 것 · label = value에 적은 레이블이 붙은 것(labelIds 칸에서만) · keyword = value에 적은 키워드에 붙은 링크(portal.links의 id 칸에서만, 카드 하나에 하나)"
+        },
+        "value": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 50,
+          "description": "is가 label이면 레이블 이름: 대소문자 · 앞뒤 빈칸은 달라도 된다. is가 keyword면 키워드의 번호: \"keyword:12\" (portal.keywords의 id, 이름은 적지 않는다). 없거나 휴지통에 있으면 화면의 카드에 까닭이 보인다"
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "is": { "const": "label" } } }, "then": { "required": ["value"], "properties": { "field": { "const": "labelIds" } } } },
+        { "if": { "properties": { "is": { "const": "keyword" } } }, "then": { "required": ["value"], "properties": { "field": { "const": "id" }, "value": { "pattern": "^keyword:[1-9][0-9]{0,9}$" } } } },
+        { "if": { "properties": { "is": { "enum": ["today", "week", "empty", "yes"] } } }, "then": { "properties": { "value": false } } }
+      ]
+    },
+    "row": {
+      "type": "object",
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false,
+      "description": "줄에 무엇을 보일지. 몇 줄이 보이는지는 카드의 높이가 정한다",
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "앞글 (칸 이름)"
+        },
+        "text": {
+          "type": "string",
+          "description": "줄의 글 (칸 이름)"
+        },
+        "meta": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "string"
+          },
+          "description": "곁글 (칸 이름의 목록)"
+        },
+        "counts": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/count"
+          },
+          "description": "딸린 줄의 수. 예는 저장소의 schemas/pages/ceo/home.json keywords 카드"
+        }
+      }
+    },
+    "count": {
+      "type": "object",
+      "required": [
+        "label",
+        "table",
+        "by"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "수 앞에 보일 이름"
+        },
+        "table": {
+          "type": "string",
+          "description": "셀 자료"
+        },
+        "by": {
+          "type": "string",
+          "description": "이 카드 줄의 id를 담은 칸"
+        },
+        "except": {
+          "type": "object",
+          "required": [
+            "field",
+            "values"
+          ],
+          "additionalProperties": false,
+          "description": "세지 않을 줄",
+          "properties": {
+            "field": {
+              "type": "string"
+            },
+            "values": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "alive": {
+          "type": "object",
+          "required": [
+            "field",
+            "table"
+          ],
+          "additionalProperties": false,
+          "description": "field가 가리키는 table의 줄이 휴지통에 없는 것만",
+          "properties": {
+            "field": {
+              "type": "string"
+            },
+            "table": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "box": {
+      "type": "array",
+      "description": "[x, y, 폭, 높이] — 정수. x · y는 0부터, x + 폭은 12까지, 높이는 8까지. grid.cols가 24이면 모두 두 배(24 · 16까지). 카드 꼴마다 최소 칸은 schemas/home-cards.ts의 CARD_SHAPES",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "fields": {
+      "portal.keywords": {
+        "description": "CEO와 작가 · 키워드 — 붙들어 둔 낱말",
+        "oneOf": [
+          {"const": "id", "description": "줄 번호"},
+          {"const": "term", "description": "키워드"},
+          {"const": "expansion", "description": "풀어 쓴 말"},
+          {"const": "searchWith", "description": "검색에 덧붙일 말"},
+          {"const": "aliases", "description": "변형 (목록)"},
+          {"const": "note", "description": "메모"},
+          {"const": "lens", "description": "보이는 페르소나 (비면 모두)"},
+          {"const": "labelIds", "description": "붙은 레이블"},
+          {"const": "createdAt", "description": "넣은 때"},
+          {"const": "updatedAt", "description": "고친 때"}
+        ]
+      },
+      "portal.links": {
+        "description": "CEO와 작가 · 링크 — 저장한 주소. 이름 · 주소 · 메모는 남이 보낸 글일 수 있다",
+        "oneOf": [
+          {"const": "id", "description": "줄 번호"},
+          {"const": "url", "description": "주소"},
+          {"const": "label", "description": "링크 이름 (레이블이 아니다. 비어 있을 수 있다)"},
+          {"const": "labelIds", "description": "붙은 레이블"},
+          {"const": "note", "description": "메모"},
+          {"const": "lens", "description": "보이는 페르소나 (비면 붙은 키워드를 따름)"},
+          {"const": "fetchedAt", "description": "가져온 때"},
+          {"const": "createdAt", "description": "저장한 때"},
+          {"const": "updatedAt", "description": "고친 때"}
+        ]
+      },
+      "portal.members": {
+        "description": "부모 · 구성원 — 가족",
+        "oneOf": [
+          {"const": "id", "description": "줄 번호"},
+          {"const": "name", "description": "이름 · 별칭"},
+          {"const": "relation", "description": "관계"},
+          {"const": "birthYear", "description": "태어난 해"},
+          {"const": "createdAt", "description": "넣은 때"}
+        ]
+      },
+      "portal.foods": {
+        "description": "부모 · 식품 영양 성분",
+        "oneOf": [
+          {"const": "id", "description": "줄 번호"},
+          {"const": "code", "description": "식품 코드 (식약처)"},
+          {"const": "name", "description": "식품 이름"},
+          {"const": "basisGrams", "description": "기준량 (g)"},
+          {"const": "kcal", "description": "열량 (kcal)"},
+          {"const": "carbG", "description": "탄수화물 (g)"},
+          {"const": "proteinG", "description": "단백질 (g)"},
+          {"const": "fatG", "description": "지방 (g)"},
+          {"const": "source", "description": "원천"},
+          {"const": "sourceVersion", "description": "원천 판 · 가져온 날"},
+          {"const": "createdAt", "description": "넣은 때"}
+        ]
+      },
+      "parent.recipe_ingredients": {
+        "description": "부모 · 레시피의 재료",
+        "oneOf": [
+          {"const": "id", "description": "줄 번호"},
+          {"const": "recipeId", "description": "어느 레시피"},
+          {"const": "name", "description": "재료 이름"},
+          {"const": "qty", "description": "양 (보이는 글자)"},
+          {"const": "grams", "description": "그램 (계산용)"},
+          {"const": "foodId", "description": "식품 (영양 성분)"},
+          {"const": "createdAt", "description": "넣은 때"}
+        ]
+      },
+      "parent.recipes": {
+        "description": "부모 · 레시피",
+        "oneOf": [
+          {"const": "id", "description": "줄 번호"},
+          {"const": "name", "description": "레시피 이름"},
+          {"const": "servings", "description": "몇 인분"},
+          {"const": "steps", "description": "만드는 법 (길다)"},
+          {"const": "source", "description": "출처"},
+          {"const": "createdAt", "description": "넣은 때"}
+        ]
+      },
+      "parent.shopping": {
+        "description": "부모 · 장보기 — 산 날이 비면 살 것",
+        "oneOf": [
+          {"const": "id", "description": "줄 번호"},
+          {"const": "item", "description": "품목"},
+          {"const": "qty", "description": "수량"},
+          {"const": "boughtOn", "description": "산 날 (날짜 — 거름 today · week을 쓸 수 있다)"},
+          {"const": "createdAt", "description": "넣은 때"}
+        ]
+      },
+      "parent.meals": {
+        "description": "부모 · 식단 — 한 줄이 하루의 끼니 하나",
+        "oneOf": [
+          {"const": "id", "description": "줄 번호"},
+          {"const": "date", "description": "날짜 (거름 today · week을 쓸 수 있다)"},
+          {"const": "slot", "description": "끼니 (아침 · 점심 · 저녁 · 간식 차례로 선다)"},
+          {"const": "menu", "description": "메뉴"},
+          {"const": "who", "description": "누구 (목록)"},
+          {"const": "note", "description": "메모"},
+          {"const": "recipes", "description": "레시피 (목록)"},
+          {"const": "createdAt", "description": "넣은 때"}
+        ]
+      },
+      "parent.settings": {
+        "description": "부모 · 부모 설정 — 줄 하나뿐",
+        "oneOf": [
+          {"const": "id", "description": "줄 번호"},
+          {"const": "role", "description": "나는 (엄마 · 아빠)"},
+          {"const": "areas", "description": "내가 맡는 영역 (목록)"},
+          {"const": "updatedAt", "description": "고친 때"}
+        ]
+      },
+      "writer.books": {
+        "description": "작가 · 책 — 책 목록의 책과 상태. order · filter · counts는 쓸 수 없다",
+        "oneOf": [
+          {"const": "title", "description": "책 이름"},
+          {"const": "status", "description": "상태"},
+          {"const": "posts", "description": "글 수"},
+          {"const": "imported", "description": "들여온 때"},
+          {"const": "fresh", "description": "파일과 같은지"}
+        ]
+      },
+      "writer.edits": {
+        "description": "작가 · 교정 기다림 — 아직 원고에 안 들어간 고침, 최근 것부터. order · filter · counts는 쓸 수 없다",
+        "oneOf": [
+          {"const": "post", "description": "글"},
+          {"const": "book", "description": "책 이름"},
+          {"const": "field", "description": "무엇을 고쳤나"},
+          {"const": "at", "description": "고친 때"}
+        ]
+      },
+      "writer.posts": {
+        "description": "작가 · 발행한 글 — 최근 셋. order · filter · counts는 쓸 수 없다",
+        "oneOf": [
+          {"const": "no", "description": "글 번호"},
+          {"const": "title", "description": "제목"},
+          {"const": "book", "description": "책 이름"},
+          {"const": "published", "description": "발행일"}
+        ]
+      }
+    }
+  }
+}

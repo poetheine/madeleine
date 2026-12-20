@@ -1,0 +1,28 @@
+/* ligand 잇기 (@madeleine/shell 선택 파일, docs/plan/plan-shell-package.md 3-9 #60 · 정할 것 7): ligand 폼을 쓰는 앱만 읽는다. 셸 코드는 ligand를 부르지 않는다.
+   읽는 차례: @madeleine/ligand/tokens.css … shell.css → base.css → 이 파일 → 앱 CSS. apps/core/src/app/styles.css에서 옮김 (값 · 차례 그대로) */
+/* ── ligand 토큰을 대시보드 토큰에 이어 붙임 (spec-gliam-forms 8절). ligand의 tokens.css 뒤에 읽혀서 이긴다, 다크 모드도 따라감 ── */
+:root {
+  --ligand-color-background: var(--bg);
+  --ligand-color-surface: var(--panel);
+  --ligand-color-border: var(--line);
+  --ligand-color-text: var(--text);
+  --ligand-color-text-muted: var(--muted);
+  --ligand-color-primary: var(--accent);
+  --ligand-color-primary-hover: var(--accent);
+  --ligand-color-on-primary: var(--on-accent); /* 어두운 화면의 강조색은 밝아서 흰 글자가 안 읽힌다 (흰 글자 2.6 : 1) */
+  --ligand-color-error: var(--error);
+  --ligand-field-height: var(--control-h); /* 높이 · 간격도 우리 이름으로 (이슈 #147). 값은 그대로 */
+  --ligand-field-line: var(--control-line);
+  --ligand-field-padding-x: var(--space-4);
+  --ligand-spacing-xs: var(--space-1);
+  --ligand-spacing-sm: var(--space-3);
+  --ligand-spacing-md: var(--space-5);
+  --ligand-spacing-lg: var(--space-6);
+  --ligand-border-radius-sm: var(--radius-small);
+  --ligand-border-radius-md: var(--radius-control);
+  --ligand-border-radius-lg: var(--radius-box);
+  --ligand-font-size-sm: var(--font-sm);
+  --ligand-font-size-md: var(--font-md);
+  --ligand-font-size-lg: var(--font-lg);
+}
+.ligand-layout { display: flex; flex-direction: column; gap: var(--space-4); }

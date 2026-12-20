@@ -1,0 +1,13 @@
+/* 쪽 줄 (Pager.tsx): 상태바 바로 위에 붙는다. 지금 쪽은 색에 더해 굵기 · 밑줄로도 */
+.pager { position: sticky; bottom: var(--app-bottom); z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) 0; background: var(--bg); }
+.pager__pages { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.pager button, .pager select { min-height: 26px; box-sizing: border-box; padding: 2px var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--panel); color: var(--text); font: inherit; font-size: var(--font-xs); }
+.pager__pages button { min-width: 26px; font-variant-numeric: tabular-nums; }
+.pager button[aria-current] { border-color: var(--accent); color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.pager button[aria-disabled] { opacity: 0.5; cursor: not-allowed; }
+.pager :is(button, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pager__where, .pager__size { color: var(--muted); font-size: var(--font-xs); font-variant-numeric: tabular-nums; }
+.pager__size { display: inline-flex; align-items: center; gap: var(--space-1); }
+
+/* 쪽 줄에 가리지 않게: 줄이 보이는 데로 올 때 바닥에 비우는 높이 (좁은 목록에서 두 줄이 된 쪽 줄까지) */
+.kb-row, .lb-row { scroll-margin-block: var(--space-2) calc(var(--app-bottom) + 6rem); }

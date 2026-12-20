@@ -1,0 +1,103 @@
+# Where your data lives
+
+[한국어](./ko/your-data.md) · [Get started](./get-started.md) · [FAQ](./faq.md)
+
+Everything you save is in one hidden folder in your home folder, **`~/.madeleine`** (`%USERPROFILE%\.madeleine` on Windows). Deleting the repository or cloning it again does not change it.
+
+## Inside the folder
+
+| Place | What | May I edit it by hand? |
+|---|---|---|
+| `db/` | memos, keywords, links, labels, meals, family. Notes on a book edited on screen are here too, until you write them to the file | No. These are database files |
+| `writing/books/` | books made in the app. One folder and one `manifest.json` for each | Yes. Then press `파일에서 다시 들이기` (read the files again) on screen |
+| `sets/` | notes on characters, places and scenes, in Markdown | Yes. You can open them in Obsidian |
+| `my-documents/` | documents such as my context, in Markdown | Yes |
+| `home/` | the home cards you changed, in JSON | Yes. See [Home cards](./home-cards.md) |
+| `config.json` | the port and your manuscript folder, optional | Yes. Start the app again afterwards |
+
+[Edit your files with other tools](./other-editors.md) shows how to do it in VS Code or Obsidian.
+
+The app keeps earlier versions in the same folder.
+
+| Place | When | How many |
+|---|---|---|
+| `db-backups/` | just before a new version changes the shape of the database | up to the last three changes |
+| `my-documents-backups/` | just before a document is saved | 10 for each document |
+| `home/.backups/` | just before the home is saved on screen | 20 for each persona |
+| `writing-backups/` | just before `고친 것을 파일에 적기` (write edits to the file) | 10 for each book |
+
+Text you deleted stays in these files for a while. If you do not want that, delete those files yourself.
+
+## What is in the repository
+
+The default homes, the personas and the rules for cards are part of the app, not your data, so they are in `schemas/` in the repository you cloned. A copy of `.madeleine` does not include them, and cloning the repository again brings them back.
+
+If you changed `schemas/` or the code yourself, commit that to your own Git repository to keep it. If you only want your own home, edit the [home card](./home-cards.md) files instead of `schemas/`. They are inside `.madeleine` and are backed up with it.
+
+## What is only in the browser
+
+- Text you are **still writing**, before you press `남기기` (keep) or `저장` (save)
+- Memos kept while the app was off. They move into `db/` when the app is running and you open the memo box in that browser
+- Screen settings, such as `홈을 집중 모드로 시작` (start the home in focus mode)
+
+These do not come along when you copy the folder, and they are gone when you clear the site data of the browser.
+
+## Back up
+
+1. Stop the app with `Ctrl+C` in the terminal. A copy made while it is running may hold a broken database.
+2. Copy the whole `.madeleine` folder.
+
+macOS:
+
+```sh
+cp -R ~/.madeleine ~/Documents/madeleine-backup
+```
+
+Windows (PowerShell):
+
+```powershell
+Copy-Item -Recurse "$HOME\.madeleine" "$HOME\Documents\madeleine-backup"
+```
+
+If a backup with that name is already there, use another name. Backups are not encrypted, so do not keep them where others can see them.
+
+## Go back to a backup
+
+1. Stop the app.
+2. Do not delete the current `.madeleine` folder. Rename it, for example to `.madeleine-old`.
+3. Copy your backup into its place, with the name `.madeleine`.
+4. Run `pnpm start` and check.
+
+To take back only the database after an update, use `pnpm restore`. See the [FAQ](./faq.md#i-want-to-go-back-after-an-update).
+
+## Move to another computer
+
+1. Stop the app on both computers.
+2. [Install](./get-started.md#2-install-and-start) Madeleine on the new one, but do not run `pnpm start` yet.
+3. Copy the `.madeleine` folder into the home folder of the new computer.
+4. If `writing` in `config.json` names your manuscript folder, change it to the place on the new computer.
+5. Run `pnpm start` and check. Do not delete the original folder before that.
+
+We have not checked moving between macOS and Windows. Two computers cannot share one folder.
+
+## Use another place
+
+Give an **absolute path** in the environment variable `MADELEINE_DATA_DIR` when you start the app.
+
+```sh
+MADELEINE_DATA_DIR=/Volumes/work/madeleine pnpm start
+```
+
+```powershell
+$env:MADELEINE_DATA_DIR = "D:\madeleine"; pnpm start
+```
+
+- Give the same value every time. Without it, the app looks at `~/.madeleine`.
+- Give it to `pnpm restore` too.
+- It cannot be in an iCloud Drive, Dropbox, OneDrive or Google Drive folder.
+
+## Who can read it
+
+- The app does not send your data anywhere, and it stops other websites from calling its API.
+- **There is no sign-in. While the app is running, other programs on this computer can read and write your data.** That includes other user accounts on the same computer. Do not leave it running on a computer you share. The data is not encrypted.
+- If you open this folder with a coding agent, the text it reads may go to the company that makes the agent.

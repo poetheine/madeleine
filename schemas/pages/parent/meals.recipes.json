@@ -1,0 +1,18 @@
+{
+  "$schema": "../../page.schema.json",
+  "id": "parent.meals.recipes",
+  "persona": "parent",
+  "route": "meals/recipes",
+  "title": "레시피",
+  "view": "list",
+  "source": { "table": "parent.recipes", "order": ["name"] },
+  "summary": ["name", "servings", "source"],
+  "nutrition": "recipe",
+  "cells": [
+    { "key": "name", "label": "이름", "type": "text", "required": true, "placeholder": "예: 된장국" },
+    { "key": "servings", "label": "몇 인분", "type": "number" },
+    { "key": "source", "label": "출처", "type": "text", "placeholder": "책 · 사이트 · 사람" },
+    { "key": "steps", "label": "만드는 법", "type": "textarea", "rows": 6 }
+  ],
+  "note": "재료는 \"재료\" 화면에서 이 레시피를 골라 적는다. 영양은 재료(그램 · 식품)에서 계산한 1인분 추정"
+}

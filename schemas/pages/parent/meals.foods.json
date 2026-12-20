@@ -1,0 +1,30 @@
+{
+  "$schema": "../../page.schema.json",
+  "id": "parent.meals.foods",
+  "persona": "parent",
+  "route": "meals/foods",
+  "title": "식품 · 영양 성분",
+  "view": "list",
+  "source": { "table": "portal.foods", "order": ["name"] },
+  "summary": ["name", "kcal", "carbG", "proteinG", "fatG", "source"],
+  "cells": [
+    { "key": "name", "label": "식품", "type": "text", "required": true },
+    { "key": "basisGrams", "label": "기준량 (g)", "type": "number", "maxFractionDigits": 1 },
+    { "key": "kcal", "label": "열량 (kcal)", "type": "number", "maxFractionDigits": 1 },
+    { "key": "carbG", "label": "탄수화물 (g)", "type": "number", "maxFractionDigits": 2 },
+    { "key": "proteinG", "label": "단백질 (g)", "type": "number", "maxFractionDigits": 2 },
+    { "key": "fatG", "label": "지방 (g)", "type": "number", "maxFractionDigits": 2 },
+    {
+      "key": "source",
+      "label": "원천",
+      "type": "select",
+      "options": [
+        { "value": "manual", "label": "손으로 적음" },
+        { "value": "mfds", "label": "식약처 식품영양성분 DB" }
+      ]
+    },
+    { "key": "code", "label": "식품 코드 (식약처)", "type": "text" },
+    { "key": "sourceVersion", "label": "원천 판 · 가져온 날", "type": "text" }
+  ],
+  "note": "포털 공통 식품 표. 식약처 DB에서 가져오는 길은 API 키가 온 뒤 (docs/spec/spec-recipes.md 5절). 그때까지는 포장지 · 표를 보고 손으로"
+}
