@@ -66,18 +66,20 @@ export function claimUserDir(dir = userDir(), own = PUBLIC): void {
   if (process.platform !== 'win32') chmodSync(dir, 0o700) // Windows에서는 뜻이 없는 숫자다
 }
 
-// ── 설정 ── 자료 폴더의 config.json { "port": 첫 번호, "writing": 원고 폴더 }. 원고 폴더의 자리를 따지는 것은 book-places.ts. 번호의 값은 주소와 허락 목록에 글로 들어가므로 정수만 (ST4)
+// ── 설정 ── 자료 폴더의 config.json { "port": 첫 번호, "writing": 원고 폴더, "docsLanguage": 문서의 시작 언어 }. 원고 폴더의 자리를 따지는 것은 book-places.ts. 번호의 값은 주소와 허락 목록에 글로 들어가므로 정수만 (ST4)
 const PORT_MIN = 1024
 const PORT_MAX = 65531 // 나머지 넷이 뒤따른다
 export const portOf = (text: string): number | null => (/^[1-9]\d{3,4}$/.test(text) && Number(text) >= PORT_MIN && Number(text) <= PORT_MAX ? Number(text) : null)
 
 // 적지 않았으면 null. 오류 글에 파일의 내용을 싣지 않는다
 export const configPort = (dir: string): number | null => configOf(dir).port
-export function configOf(dir: string): { port: number | null; writing?: string } {
+export type Config = { port: number | null; writing?: string; docsLanguage?: unknown } // docsLanguage는 적힌 값 그대로 — 따지는 것은 docsLanguageOf (틀려도 멈추지 않는다)
+export function configOf(dir: string): Config {
   const file = join(dir, CONFIG)
   const bad = (why: string) => new DbStop(`${file}: ${why} → { "port": 19140, "writing": "/내/원고 폴더" }처럼 적는다. 두 칸 다 없어도 된다`)
   let sources: Record<string, string | undefined> = {}
   let writing: string | undefined
+  let docsLanguage: unknown
   try {
     const there = kindAt(file)
     if (!there) return { port: null }
@@ -88,12 +90,13 @@ export function configOf(dir: string): { port: number | null; writing?: string }
     }
     const v = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''), reviver) as unknown // Windows의 편집기는 앞에 BOM을 붙이기도 한다
     if (typeof v !== 'object' || v === null || Array.isArray(v)) throw bad('꼴이 틀렸다')
-    if (Object.keys(v).some((k) => k !== 'port' && k !== 'writing')) throw bad('모르는 칸이 있다. 아는 칸은 port와 writing이다')
+    if (Object.keys(v).some((k) => k !== 'port' && k !== 'writing' && k !== 'docsLanguage')) throw bad('모르는 칸이 있다. 아는 칸은 port · writing · docsLanguage다')
     if ('writing' in v) {
       if (typeof v.writing !== 'string') throw bad('writing은 따옴표로 감싼 경로여야 한다')
       writing = v.writing
     }
-    if (!('port' in v)) return { port: null, writing }
+    if ('docsLanguage' in v) docsLanguage = v.docsLanguage
+    if (!('port' in v)) return { port: null, writing, ...(docsLanguage !== undefined && { docsLanguage }) }
     if (typeof v.port !== 'number') throw bad('port는 따옴표 없는 정수여야 한다')
   } catch (e) {
     if (e instanceof SyntaxError) throw bad('JSON으로 읽지 못했다 (UTF-8로 저장했는지 본다)')
@@ -101,5 +104,19 @@ export function configOf(dir: string): { port: number | null; writing?: string }
   }
   const port = portOf(sources.port ?? '')
   if (port === null) throw bad(`port는 ${PORT_MIN} ~ ${PORT_MAX}의 정수여야 한다`)
-  return { port, writing }
+  return { port, writing, ...(docsLanguage !== undefined && { docsLanguage }) }
 }
+
+// 문서의 시작 언어 (#204, docs/plan/plan-public-docs-server.md 15-2 3 — 사이트 전체 설정이 생기면 그리로 옮기는 임시 자리).
+// 정하는 것: /docs/로 들어왔을 때의 언어 · 앱의 문서 단추 · 켤 때 터미널의 문서 주소. 언어 바꾸기는 그대로다
+// lang: 적지 않았으면 null(지금처럼 브라우저 언어). bad: 다른 값을 적었다 — 켤 때 한 줄 알리고 쓰지 않는다 (값은 옮기지 않는다)
+// 받은 사람의 판에서만 읽는다 — 이 저장소(own 거짓)는 늘 null. 설정의 다른 칸이 틀렸으면 이미 first-port가 멈췄다
+export const DOCS_LANGUAGES = ['ko', 'en'] as const
+export type DocsLanguage = (typeof DOCS_LANGUAGES)[number]
+export function docsLanguageOf(dir = userDir(), own = PUBLIC): { lang: DocsLanguage | null; bad: boolean } {
+  if (!own || lookUserDir(dir) === 'none') return { lang: null, bad: false }
+  const { docsLanguage: v } = configOf(dir)
+  if (v === undefined) return { lang: null, bad: false }
+  return DOCS_LANGUAGES.includes(v as DocsLanguage) ? { lang: v as DocsLanguage, bad: false } : { lang: null, bad: true }
+}
+export const DOCS_LANGUAGE_BAD = `${CONFIG}의 docsLanguage는 "ko"나 "en"이다. 적은 값은 쓰지 않고 브라우저의 언어를 따른다`

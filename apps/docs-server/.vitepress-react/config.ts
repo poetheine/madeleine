@@ -134,7 +134,8 @@ const topOf = (l: DocsLocale) =>
 function sidebar(l: DocsLocale): DocGroup[] {
   const at = atOf(l)
   return [
-    { text: l.words.first, items: [{ text: l.words.index, link: `/${at}` }, ...topOf(l).map((f) => item(`${at}${f}`))] },
+    // collapsed: false — 접힘 아이콘은 이 값이 있는 묶음에만 그려진다. 값이 없어도 제목을 누르면 접혀서(포크의 VPSidebarItem) 아이콘 없이 접히던 것 (#204 15-2 2)
+    { text: l.words.first, collapsed: false, items: [{ text: l.words.index, link: `/${at}` }, ...topOf(l).map((f) => item(`${at}${f}`))] },
     ...GROUPS.map(({ dir, text, collapsed }) => ({ text, collapsed: collapsed ?? false, items: mdIn(`${at}${dir}`).map((f) => item(`${at}${dir}/${f}`)) })).filter((g) => g.items.length),
   ]
 }
@@ -160,6 +161,9 @@ export default defineConfig({
   ...(LOCALES.length > 1 && {
     locales: Object.fromEntries(LOCALES.map((l) => [keyOf(l), { label: l.label, lang: l.lang, ...(l.dir && { link: `/${l.dir}/` }), title: titleIn(l), description: named(l.words.description), themeConfig: themeIn(l) }])),
   }),
+
+  // 창 아이콘: 앱과 같은 파일(apps/core/public/favicon.svg — 같은 출처의 맨 위). 없으면 브라우저가 /favicon.ico를 찾아 404가 콘솔에 남는다 (#204 15-2 1)
+  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }]],
 
   srcDir: DOCS,
   base: SITES[0].prefix,

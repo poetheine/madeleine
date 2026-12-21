@@ -20,6 +20,7 @@ Look for the text in your terminal. The messages are in Korean.
 | `번호 19130(화면)를 다른 프로그램이 쓰고 있다` | Another program uses the port. Stop that program, or [change the port](#how-do-i-change-the-port) |
 | `다른 프로그램의 폴더가 이미 있다` | There is another folder named `~/.madeleine`. It was not touched. Rename it, or give another empty folder with the environment variable `MADELEINE_DATA_DIR` |
 | `켜져 있는 동안에는 화면을 짓지 않는다` | You ran `pnpm build:screens` while the app is on. Stop it with `Ctrl+C` first, or just run `pnpm start`, which builds too |
+| `새 판이 꾸러미를 바꿨다` | You pulled a new version that changed the packages. Run `pnpm install`, then start again |
 | `내장 DB가 이미 켜져 있다` | The database is in use. If you have just stopped the app, wait a few seconds. Do not delete the `db.lock` file: two programs could then open the data together and damage it |
 
 If yours is not here, open an [issue](https://github.com/poetheine/madeleine/issues) with the text from the terminal and your operating system.
@@ -122,6 +123,16 @@ These backups are made only when the shape of the database changes. If that neve
 A newer version made this data, and you started an older one. The data is unchanged. Get the newer version again and start it.
 
 ## The screens
+
+### Can the docs always open in Korean (or English)?
+
+Add `docsLanguage` to `~/.madeleine/config.json`, and start again:
+
+```json
+{ "docsLanguage": "ko" }
+```
+
+Then `/docs/`, the docs button in the app and the address shown at start use that language. Without it, your browser's language decides. You can still switch language at the top of any page. Use `"en"` for English.
 
 ### I edited a page in `docs/`. How do I see it?
 

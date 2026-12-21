@@ -1,7 +1,7 @@
 // 받은 사람의 판을 임시 폴더에 놓고 실제로 켠다 (docs/spec/spec-public-start.md 받아들이는 조건, docs/security/security-public-start.md ST3 ~ ST8 · ST12).
 // 홈은 지어낸 폴더이고 이름에 표지 낱말(CANARY)이 들어 있다 — 터미널의 글에 한 번도 나오지 않아야 한다. 번호는 43900 ~ 43929의 빈 다섯 (43950부터는 함께 도는 다른 시험의 가짜 서버가 무작위로 고른다)
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -95,6 +95,18 @@ describe('다 켜진 뒤의 글', () => {
     expect(at(false)).toContain(`문서 ${docs}ko/`)
     const wide = (s: string) => [...s].reduce((w, c) => w + (/[\u1100-\uffdc]/.test(c) ? 2 : 1), 0)
     for (const g of [true, false]) expect(at(g).split('\n').filter((l) => wide(l) > 80)).toEqual([])
+  })
+  it('문서의 시작 언어(docsLanguage)를 정했으면 그 언어의 주소를 앞에 — 없거나 ko는 지금 그대로', () => {
+    const docs = 'http://127.0.0.1:65530/docs/'
+    const at = (g: boolean, docsLanguage?: 'ko' | 'en' | null) => greeting({ name: 'Madeleine', address: 'http://127.0.0.1:65530', docs, docsLanguage, data: '~/.madeleine', guide: g, bold: false })
+    for (const g of [true, false]) expect([at(g, 'ko'), at(g, null)]).toEqual([at(g), at(g)])
+    expect(at(false, 'en')).toContain(`문서 ${docs}\n`)
+    const en = at(true, 'en')
+    expect([en.includes(`시작하기              ${docs}get-started`), en.includes(`막혔을 때             ${docs}faq`), en.includes(`한국어: ${docs}ko/get-started`), en.includes('English:')]).toEqual([true, true, true, false])
+    const pages = en.match(/\/docs\/\S+/g)!.map((u) => `docs/${u.slice('/docs/'.length)}.md`)
+    expect([pages.length, pages.filter((d) => !existsSync(join(COPY, d)))]).toEqual([4, []])
+    const wide = (s: string) => [...s].reduce((w, c) => w + (/[\u1100-\uffdc]/.test(c) ? 2 : 1), 0)
+    for (const g of [true, false]) expect(at(g, 'en').split('\n').filter((l) => wide(l) > 80)).toEqual([])
   })
   it('모르는 낱말은 쓰는 법을 말하고 끝난다', async () => {
     const h = home(null)
@@ -230,6 +242,31 @@ describe('켜지 않고 멈추는 때: 한두 줄로 말하고, 만들거나 바
       expect(await stopped(home())).toBe(`번호 ${P + at}(${what})를 다른 프로그램이 쓰고 있다 → 그 프로그램을 끄고 다시 켠다.\n번호를 바꾸려면 ~/.madeleine/config.json에 { "port": ${P + 10} }을 적는다. 바꾸면 브라우저에 저장된 것(쓰던 메모 등)은 따라오지 않는다\n`)
       expect((await ask(P + at, '/')).text).toBe('다른 프로그램')
       await new Promise((r) => s.close(r))
+    }
+  })
+  it('깐 뒤에 새 판을 받음: 꾸러미의 판이 바뀌거나 빠졌으면 pnpm install을 말한다. 베낀 것이 없거나 남는 줄만 있으면 이어 간다', async () => {
+    // 사본의 맨 위 node_modules는 사본만의 것이다 (public-copy.ts는 앱 · 꾸러미의 node_modules만 잇는다) — 작업 공간의 것에 쓰지 않는다
+    const dir = join(COPY, 'node_modules/.pnpm')
+    expect(existsSync(join(COPY, 'node_modules'))).toBe(false)
+    mkdirSync(dir, { recursive: true })
+    const lock = readFileSync(join(COPY, 'pnpm-lock.yaml'), 'utf8')
+    const usage = async (text: string) => {
+      writeFileSync(join(dir, 'lock.yaml'), text)
+      const r = await start(home(), {}, ['apps/core-api/start/start.cjs', 'bogus'])
+      return [await r.done, shown(r).split('\n')[0]]
+    }
+    try {
+      const version = lock.replace(/^(importers:[\s\S]*?\n {8}version: )(\d)/m, (_m, head: string, d: string) => `${head}${(Number(d) + 1) % 10}`) // 꾸러미 하나의 판 한 글자
+      const missing = lock.replace(/\nsnapshots:\n\n {2}[^\n]+\n(?: {4}[^\n]*\n)*\n/, '\nsnapshots:\n\n') // 꾸러미 하나가 빠짐
+      expect([version !== lock, missing !== lock]).toEqual([true, true])
+      for (const text of [version, missing]) {
+        writeFileSync(join(dir, 'lock.yaml'), text)
+        expect(await stopped(home())).toBe('새 판이 꾸러미를 바꿨다\n이 폴더에서 pnpm install을 친 뒤 다시 친다\n')
+      }
+      const extra = lock.replace('\nsnapshots:\n\n', '\nsnapshots:\n\n  left-over@1.0.0: {}\n\n') // 지우지 않은 꾸러미의 줄
+      expect([await usage(lock), await usage(lock.replace(/\n/g, '\r\n')), await usage(extra)]).toEqual(Array(3).fill([1, '쓰는 법: pnpm start [--guide]']))
+    } finally {
+      rmSync(join(COPY, 'node_modules'), { recursive: true, force: true })
     }
   })
   it('번호를 잘못 적음 · 자리를 잘못 줌', async () => {

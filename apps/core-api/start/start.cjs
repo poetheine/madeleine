@@ -24,6 +24,42 @@ for (var i = 0; i < needed.length; i++) {
   if (!fs.existsSync(path.join(ROOT, needed[i]))) stop('필요한 꾸러미가 아직 깔려 있지 않다\n이 폴더에서 pnpm install을 먼저 친 뒤 다시 친다')
 }
 
+// 깐 뒤에 새 판을 받았나: pnpm은 깐 것의 잠금 파일을 node_modules/.pnpm/lock.yaml에 둔다. 베낀 것이 없으면(다른 꾸러미 관리자 · 옛 설치) 보지 않는다.
+// 그 파일에는 지우지 않은 꾸러미의 줄이 남기도 한다(작업실에서 봄) → 꾸러미 목록(packages · snapshots)은 잠금 파일의 이름이 모두 있는지만,
+// 나머지 칸(importers 등 — 꾸러미마다 고른 판)은 글이 같은지 본다. 줄 끝(CRLF)은 같은 것으로 본다. 아무것도 깔거나 고치지 않는다
+function sectionsOf(file) {
+  var text
+  try {
+    text = fs.readFileSync(file, 'utf8')
+  } catch (e) {
+    return null
+  }
+  var out = {}
+  var name = ''
+  var lines = text.replace(/\r\n/g, '\n').split('\n')
+  for (var j = 0; j < lines.length; j++) {
+    var line = lines[j]
+    if (/^[^\s#]/.test(line)) name = line.split(':')[0]
+    if (!out[name]) out[name] = { text: '', keys: {} }
+    out[name].text += line + '\n'
+    if (/^  [^\s#]/.test(line) && /:$/.test(line)) out[name].keys[line] = true
+  }
+  return out
+}
+function lockMoved(wanted, installed) {
+  for (var name in wanted) {
+    var have = installed[name]
+    if (!have) return true
+    if (name === 'packages' || name === 'snapshots') {
+      for (var key in wanted[name].keys) if (!have.keys[key]) return true
+    } else if (wanted[name].text.replace(/\n+$/, '') !== have.text.replace(/\n+$/, '')) return true
+  }
+  return false
+}
+var installed = sectionsOf(path.join(ROOT, 'node_modules', '.pnpm', 'lock.yaml'))
+var wanted = installed === null ? null : sectionsOf(path.join(ROOT, 'pnpm-lock.yaml'))
+if (installed !== null && wanted !== null && lockMoved(wanted, installed)) stop('새 판이 꾸러미를 바꿨다\n이 폴더에서 pnpm install을 친 뒤 다시 친다')
+
 var args = process.argv.slice(2)
 var alone = args.length === 1 && (args[0] === 'build' || args[0] === 'docs') // 켜지 않고 화면이나 문서만 짓는다
 if (args[0] !== 'restore' && !alone && (args.length > 1 || (args.length === 1 && args[0] !== '--guide'))) stop('쓰는 법: pnpm start [--guide]\n--guide: 처음 켰을 때의 안내를 다시 본다\n켜지 않고 짓기만: pnpm build:screens (화면) · pnpm build:docs (문서)')

@@ -31,6 +31,7 @@ export function publicCopy(to: string) {
   if (existsSync(over)) cpSync(over, to, { recursive: true })
   else {
     copyFileSync(join(ROOT, 'package.json'), join(to, 'package.json'))
+    copyFileSync(join(ROOT, 'pnpm-lock.yaml'), join(to, 'pnpm-lock.yaml')) // 켤 때 설치가 낡았는지 견준다
     cpSync(join(ROOT, 'docs'), join(to, 'docs'), { recursive: true }) // 켠 뒤의 글이 가리킨다
   }
 

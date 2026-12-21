@@ -20,7 +20,7 @@ import { homeDirOf } from '../../../packages/db/src/home-file.ts'
 import { dbPlaceOf } from '../../../packages/db/src/open.ts'
 import { guardedDirs, inUserFolder } from '../../../packages/db/src/places.ts'
 import { tilde } from '../../../packages/db/src/tilde.ts'
-import { claimUserDir, configPort, lookUserDir, portOf, USER_MARK, userDir } from '../../../packages/db/src/user-dir.ts'
+import { claimUserDir, configOf, configPort, DOCS_LANGUAGE_BAD, docsLanguageOf, lookUserDir, portOf, USER_MARK, userDir } from '../../../packages/db/src/user-dir.ts'
 import { PUBLIC, USER_FOLDER } from '../../../packages/db/src/user-folder.ts'
 import { bookPlacesOf } from '../../../packages/db/src/book-places.ts'
 
@@ -111,6 +111,27 @@ describe('우리 폴더인가 (ST3)', () => {
     claimUserDir(dir, false)
     claimUserDir(join(dir, 'none'), false)
     expect(readdirSync(dir)).toEqual(['theirs.txt'])
+  })
+})
+
+describe('문서의 시작 언어 (#204 — config.json의 docsLanguage)', () => {
+  const of = (text: string, own = true) => docsLanguageOf(put(fresh(), { 'config.json': text }), own)
+  it('없으면 null(브라우저 언어) · ko · en. 다른 값은 멈추지 않고 bad — 알리는 글에 적은 값이 없다', () => {
+    expect([of('{}'), of('{ "port": 19130 }'), of('{ "docsLanguage": "ko" }'), of('{ "port": 19130, "docsLanguage": "en" }'), docsLanguageOf(join(fresh(), 'none'), true)]).toEqual([
+      { lang: null, bad: false },
+      { lang: null, bad: false },
+      { lang: 'ko', bad: false },
+      { lang: 'en', bad: false },
+      { lang: null, bad: false },
+    ])
+    for (const bad of ['"KO"', '"ko-KR"', '"kr"', '"secret-word"', '""', 'null', '1', '["ko"]', '{"ko":1}', 'true']) expect([bad, of(`{ "docsLanguage": ${bad} }`)]).toEqual([bad, { lang: null, bad: true }])
+    expect(DOCS_LANGUAGE_BAD).not.toMatch(/secret-word/)
+    expect(DOCS_LANGUAGE_BAD.includes('\n')).toBe(false)
+  })
+  it('칸이 있어도 번호 · 원고는 그대로 읽는다. 이 저장소(own 거짓)는 읽지 않는다', () => {
+    const dir = put(fresh(), { 'config.json': '{ "port": 19130, "writing": "~/글", "docsLanguage": "nope" }' })
+    expect([configPort(dir), configOf(dir).writing, docsLanguageOf(dir, false), of('{ "docsLanguage": "ko" }', false)]).toEqual([19130, '~/글', { lang: null, bad: false }, { lang: null, bad: false }])
+    expect(why(() => configPort(put(fresh(), { 'config.json': '{ "docsLanguag": "ko" }' })))).toContain('아는 칸은 port · writing · docsLanguage다')
   })
 })
 

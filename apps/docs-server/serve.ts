@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
+import { DOCS_EDITION, type DocsLocale } from './edition.ts'
 import { policyOf, SITES, type DocsSite } from './sites.ts'
 
 // 쓰는 사이트(43712)가 지은 문서를 내준다 (docs/security/security-docs-on-site.md DS3 ~ DS5 · DS13). 이 폴더 안의 보통 파일만, 답은 늘 여기서 끝난다.
@@ -86,8 +87,20 @@ function send(req: IncomingMessage, res: ServerResponse, status: number, path: s
   file.pipe(res)
 }
 
-// 이 사이트의 주소면 답하고 참. 아니면 손대지 않고 거짓
-export function answer(site: DocsSite, dir: string, req: IncomingMessage, res: ServerResponse): boolean {
+// 문서의 시작 언어 (자료 폴더 config.json의 docsLanguage, #204 — docs/plan/plan-public-docs-server.md 15-2 3).
+// dir: 값('ko' · 'en')으로 시작하는 이 판의 언어 폴더('' = 뿌리). 그런 언어가 없으면(언어가 하나인 작업실 판에 'en') null = 정하지 않은 것과 같다
+export type DocsEntry = { dir: string; lang: string }
+export function entryOf(lang: string | null | undefined, locales: readonly Pick<DocsLocale, 'dir' | 'lang'>[] = DOCS_EDITION.locales): DocsEntry | null {
+  if (!lang) return null
+  const found = locales.find((l) => l.lang.toLowerCase().split('-')[0] === lang)
+  return found ? { dir: found.dir, lang } : null
+}
+// 시작 언어를 정했을 때 들어가는 자리(/docs/ · /docs · /docs/index.html)의 답에 붙는다. 앱의 문서 단추(apps/core/src/app/parts/docs.tsx)가 보고 브라우저 언어를 묻지 않는다
+export const FIXED_HEADER = 'X-Docs-Language'
+
+// 이 사이트의 주소면 답하고 참. 아니면 손대지 않고 거짓.
+// entry: 시작 언어의 폴더(entryOf). 들어가는 자리만 그리로 보낸다 — 그 밖의 쪽(영어의 다른 쪽 · 언어 바꾸기)은 그대로
+export function answer(site: DocsSite, dir: string, req: IncomingMessage, res: ServerResponse, entry: DocsEntry | null = null): boolean {
   const [path, query] = (req.url ?? '/').split('#')[0].split(/\?(.*)/s, 2)
   const bare = site.prefix.slice(0, -1)
   if (path !== bare && !path.startsWith(site.prefix)) return false
@@ -103,8 +116,21 @@ export function answer(site: DocsSite, dir: string, req: IncomingMessage, res: S
     res.setHeader('Allow', 'GET, HEAD')
     return say(405, '읽기만 된다')
   }
+  const tail = query ? `?${query}` : ''
+  // 들어가는 자리: 시작 언어가 뿌리 밖이고 그 언어를 지었으면 그 언어의 첫 쪽으로. 뿌리면 머리 하나만 붙이고 그대로
+  if (entry !== null && (path === bare || path === site.prefix || path === `${site.prefix}index.html`)) {
+    if (entry.dir === '') res.setHeader(FIXED_HEADER, entry.lang)
+    else {
+      const found = openInside(dir, `${entry.dir}/index.html`)
+      if (found) {
+        closeSync(found.fd)
+        res.writeHead(302, { Location: `${site.prefix}${entry.dir}/${tail}`, 'Cache-Control': 'no-cache', [FIXED_HEADER]: entry.lang }).end()
+        return true
+      }
+    }
+  }
   if (path === bare) {
-    res.writeHead(302, { Location: site.prefix + (query ? `?${query}` : ''), 'Cache-Control': 'no-cache' }).end()
+    res.writeHead(302, { Location: site.prefix + tail, 'Cache-Control': 'no-cache' }).end()
     return true
   }
   for (const at of candidates(path.slice(site.prefix.length))) {
@@ -120,14 +146,16 @@ export function answer(site: DocsSite, dir: string, req: IncomingMessage, res: S
   return true
 }
 
-export function docsSiteServe(dist = DIST): Plugin {
+// lang: 문서의 시작 언어 (부르는 쪽 apps/core/vite.config.ts가 자료 폴더에서 읽어 준다). 없으면 지금처럼
+export function docsSiteServe(dist = DIST, lang: string | null = null): Plugin {
+  const entry = entryOf(lang)
   return {
     name: 'docs-server:serve',
     apply: 'serve',
     configurePreviewServer: ({ middlewares, config }) => {
       for (const site of SITES) if (!existsSync(join(dist, site.id, 'index.html'))) config.logger.info(`[docs] ${site.prefix} 아직 짓지 않았다 → pnpm site:docs`)
       middlewares.use((req, res, next) => {
-        if (!SITES.some((site) => answer(site, join(dist, site.id), req, res))) next()
+        if (!SITES.some((site) => answer(site, join(dist, site.id), req, res, site === SITES[0] ? entry : null))) next()
       })
     },
   }

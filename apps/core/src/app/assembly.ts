@@ -287,9 +287,11 @@ const nameOf = (s: Screen) => {
   const path = pathsOf(s)[0]
   return path.slice(path.startsWith(SLOT) ? SLOT.length + 1 : 1).split('/')[0] // 뒤의 것은 다른 앱의 주소 (/docs/*)
 }
+// 펼쳐 담되 읽는 함수(get)는 함수 그대로 — 펼치기(...)는 그때의 값으로 굳힌다. 문서 고리의 href는 언어를 물은 뒤 바뀐다 (parts/docs.tsx, #204)
+const withLive = <A extends object, B extends object>(head: A, item: B): Omit<A, keyof B> & B => Object.defineProperties({ ...head }, Object.getOwnPropertyDescriptors(item)) as unknown as Omit<A, keyof B> & B
 // 활동 막대 · 톱니 메뉴에서 가는 공통 화면: <앞머리>/<path>
 export const NAV = {
-  bar: ASSEMBLY.screens.flatMap((s) => (s.bar ? [{ path: nameOf(s), label: s.name, ...s.bar }] : [])),
+  bar: ASSEMBLY.screens.flatMap((s) => (s.bar ? [withLive({ path: nameOf(s), label: s.name }, s.bar)] : [])),
   gear: ASSEMBLY.screens.flatMap((s) => (s.gear ? [{ path: nameOf(s), label: s.name, ...s.gear }] : [])).sort((a, b) => a.order - b.order),
   checks: ASSEMBLY.pieces.gearChecks,
 }

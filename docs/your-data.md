@@ -13,7 +13,7 @@ Everything you save is in one hidden folder in your home folder, **`~/.madeleine
 | `sets/` | notes on characters, places and scenes, in Markdown | Yes. You can open them in Obsidian |
 | `my-documents/` | documents such as my context, in Markdown | Yes |
 | `home/` | the home cards you changed, in JSON | Yes. See [Home cards](./home-cards.md) |
-| `config.json` | the port and your manuscript folder, optional | Yes. Start the app again afterwards |
+| `config.json` | the port, your manuscript folder and the docs language, optional | Yes. Start the app again afterwards |
 
 [Edit your files with other tools](./other-editors.md) shows how to do it in VS Code or Obsidian.
 

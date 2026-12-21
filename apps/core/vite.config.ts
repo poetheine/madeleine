@@ -2,6 +2,7 @@ import '../core-api/src/gate/first-port.ts' // 맨 먼저 — site.ts의 번호�
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { readEnv } from '@madeleine/db/env'
+import { docsLanguageOf } from '@madeleine/db/user-dir'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { siteOf } from '../core-api/src/site.ts'
@@ -49,7 +50,8 @@ export default defineConfig(async ({ command, mode, isPreview }) => {
   const docs = command === 'serve' && !isPreview && existsSync(mount) ? [((await import(mount.href)) as { docsServerMount: () => Plugin }).docsServerMount()] : []
   // 지은 화면을 내줄 때: 지은 문서를 같은 앞머리로 (docs/security/security-docs-on-site.md). 여기서는 파일만 내준다 — 문서 프로그램을 부르지 않는다. 폴더가 없는 판은 건너뛴다
   const built = new URL('../docs-server/serve.ts', import.meta.url)
-  if (isPreview && existsSync(built)) docs.push(((await import(built.href)) as { docsSiteServe: () => Plugin }).docsSiteServe())
+  // 문서의 시작 언어(자료 폴더 config.json의 docsLanguage, #204)를 건넨다. 이 저장소에서는 읽지 않는다(늘 null). 틀린 값은 pnpm start가 한 줄 알린다 — 여기서는 조용히 버린다
+  if (isPreview && existsSync(built)) docs.push(((await import(built.href)) as { docsSiteServe: (dist?: string, lang?: string | null) => Plugin }).docsSiteServe(undefined, docsLanguageOf().lang))
   const site = siteOf(readEnv(process.env, 'SITE'))
   if (site.id === 'author' && command === 'serve' && !isPreview) throw new Error('쓰는 사이트는 개발 서버로 띄우지 않는다 → pnpm site:build · pnpm site:start')
   const serve = {

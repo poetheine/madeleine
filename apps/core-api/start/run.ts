@@ -9,7 +9,7 @@ import { bookPlaces, FROM_TEXT } from '@madeleine/db/book-places'
 import { DbStop } from '@madeleine/db/db-stop'
 import { setEnv } from '@madeleine/db/env'
 import { tilde } from '@madeleine/db/tilde'
-import { CONFIG, lookUserDir, userDir } from '@madeleine/db/user-dir'
+import { CONFIG, DOCS_LANGUAGE_BAD, docsLanguageOf, lookUserDir, userDir } from '@madeleine/db/user-dir'
 import { PUBLIC } from '@madeleine/db/user-folder'
 import { PRODUCT_NAME } from '../../../schemas/product.ts'
 import { SITES } from '../src/site.ts'
@@ -96,6 +96,8 @@ async function main() {
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(s, () => void leave(0))
 
   console.log(`${PRODUCT_NAME} 켜기`)
+  const docsLanguage = docsLanguageOf(dir) // 문서의 시작 언어 (#204). 틀린 값은 한 줄 알리고 쓰지 않는다
+  if (docsLanguage.bad) console.log(`  ${DOCS_LANGUAGE_BAD}`)
   const say = (line: string) => console.log(line)
   await screenStep({ port: web, say, onChild: (c) => void (child = c), stopping: () => stopping !== null })
   if (stopping) return stopping
@@ -107,7 +109,7 @@ async function main() {
   if (stopping) return stopping
   const bold = process.stdout.isTTY === true && !process.env.NO_COLOR
   const docs = await docsAddress(ADDRESS)
-  console.log(greeting({ name: PRODUCT_NAME, address: ADDRESS, docs, data: tilde(dir), writing: given && from ? `${tilde(given)} (${FROM_TEXT[from]})` : undefined, guide: fresh || process.argv.includes('--guide'), bold }))
+  console.log(greeting({ name: PRODUCT_NAME, address: ADDRESS, docs, docsLanguage: docsLanguage.lang, data: tilde(dir), writing: given && from ? `${tilde(given)} (${FROM_TEXT[from]})` : undefined, guide: fresh || process.argv.includes('--guide'), bold }))
 }
 
 main().catch((e: Error) => {
