@@ -16,6 +16,7 @@ export type ButtonProps = Data & {
   submit?: boolean // 폼을 제출한다 (칸에서 Enter를 쳐도)
   describedBy?: string // 막힌 까닭을 적은 글의 id
   id?: string
+  title?: string // 마우스를 올리면 뜨는 이름표 (아이콘 단추 — 고정 낱말만, docs/security/security-vaadin-grid.md VG6 · VG11)
   children?: ReactNode // 보이는 것이 이름과 다를 때
   onClick?: (e: MouseEvent<HTMLElement>) => void
   ref?: Ref<HTMLElement>
@@ -26,6 +27,7 @@ export type ButtonProps = Data & {
 export type ButtonDraw = Data & {
   className: string
   id?: string
+  title?: string
   submit: boolean
   disabled?: boolean
   onClick?: (e: MouseEvent<HTMLElement>) => void
@@ -48,13 +50,14 @@ function once(e: KeyboardEvent) {
   e.stopPropagation()
 }
 
-export function Button({ label, kind = 'plain', size = 'md', icon, iconOnly, pressed, disabled, submit = false, describedBy, id, children, onClick, ref, ...data }: ButtonProps) {
+export function Button({ label, kind = 'plain', size = 'md', icon, iconOnly, pressed, disabled, submit = false, describedBy, id, title, children, onClick, ref, ...data }: ButtonProps) {
   const Draw = useContext(Adapter) ?? BrowserButton
   return (
     <Draw
       {...data}
       ref={ref}
       id={id}
+      title={title}
       className="btn"
       data-kind={kind}
       data-size={size}

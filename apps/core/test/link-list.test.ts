@@ -1,5 +1,5 @@
 // 링크 화면의 셈 (docs/plan/plan-keyword-link-ui.md 7절). 돌리는 길은 related.test.ts 머리 글과 같다. 주소 · 이름은 목업이다
-import { byHost, hostGroups, linkRows, looseKey, nameOf, shortPath } from '../src/entities/keyword/model/link-list'
+import { byHost, findLinkRows, hostGroups, linkRows, looseKey, nameOf, shortPath } from '../src/entities/keyword/model/link-list'
 import type { Link } from '../src/entities/keyword/model/types'
 import { pageOf } from '../src/widgets/schema-views/paging'
 
@@ -88,4 +88,34 @@ describe('byHost · hostGroups — 묶음과 쪽', () => {
     expect(show(3)).toEqual([['b.example', 4, [5], true, false]])
     expect(hostGroups([], pageOf([], 1, 2))).toEqual([])
   })
+})
+
+describe('findLinkRows — 링크 화면의 찾기 칸 (#64)', () => {
+  const rows = linkRows(
+    [
+      link(1, 'https://docs.example.com/guide/start', '시작 안내'),
+      link(2, 'https://www.git.example.org/team/notes', ''),
+      link(3, 'https://blog.example.net/post/1', '팀 글'),
+      link(4, 'https://a.example/x', '아무 줄'),
+    ],
+    [],
+    [],
+  )
+  const notes: Record<number, string> = { 4: '팀 회의에서 본 것', 1: '' }
+  const find = (q: string) => findLinkRows(q, rows, (r) => notes[r.link.id] ?? '').map((m) => [m.row.link.id, m.via, m.rank])
+  it('이름 → 주소 → 메모 차례, 한 줄은 먼저 맞은 하나로', () => expect(find('팀')).toEqual([[3, 'label', 1], [4, 'note', 1]]))
+  it('주소는 앞의 www. 를 빼고 호스트 + 경로로', () => {
+    expect(find('team')).toEqual([[2, 'url', 2]])
+    expect(find('git.example')).toEqual([[2, 'url', 1]])
+    expect(find('guide/start')).toEqual([[1, 'url', 2]])
+  })
+  it('대소문자 · 전각 · 빈칸은 같게, 빈 말은 없음', () => {
+    expect(find('DOCS')).toEqual([[1, 'url', 1]])
+    expect(find('   ')).toEqual([])
+  })
+  it('한 글자는 같음 · 앞이 같음만 (들어 있음은 두 글자부터)', () => {
+    expect(find('x')).toEqual([])
+    expect(find('시')).toEqual([[1, 'label', 1]])
+  })
+  it('메모를 주지 않으면 이름 · 주소만', () => expect(findLinkRows('회의', rows).length).toBe(0))
 })

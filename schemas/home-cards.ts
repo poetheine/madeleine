@@ -7,7 +7,7 @@ import { hint, quote, tooMany, unknownKeys } from './unknown-keys.ts'
 // ── 카드 꼴의 칸 — 여기 한 곳에만 (새 9-1 · 잰 근거는 새 9-2). 파일 검사 · 화면 격자 · 안내문이 이 표를 읽는다 ──
 // min = 이보다 작아지지 않는다 · start = 처음 놓을 때의 크기. 최대는 모든 꼴이 폭 GRID_COLS · 높이 MAX_H
 export const GRID_COLS = 12
-export const MAX_H = 8
+export const MAX_H = 10
 export const CARD_SHAPES = {
   shortcut: { name: '바로가기', min: { w: 1, h: 1 }, start: { w: 2, h: 1 } }, // source.kind: "shortcut". 폭이 모양을 정한다 — 1이면 아이콘만, 2부터 이름과 갈 곳 (새 9-10)
   count: { name: '세기', min: { w: 2, h: 2 }, start: { w: 3, h: 2 } }, // source.show: "count"

@@ -7,7 +7,10 @@ import { UI_BASE } from './ui-base'
 // UI 라이브러리를 고르는 자리 — 앱에서 라이브러리를 부르는 유일한 파일 (docs/plan/plan-ui-library-side-by-side.md 4-4절 · 5-1절, 이슈 #141).
 // 실제 화면의 폼이 쓰는 것은 ui-base.ts의 한 낱말이 고른다(지금 Vaadin). 나머지는 개발 서버의 시험 화면과 시안만 쓴다.
 // 늦게만 부른다 — 첫 묶음에 들어가지 않게 (빌드할 때 scripts/site-vaadin.mjs가 센다). 바로 부르는 것은 아래의 버튼 하나다 (docs/security/security-ui-vaadin.md VA19)
-export const BUTTON: ButtonAdapter = ButtonVaadin // 공통 버튼을 그리는 것 (docs/spec/spec-button.md, 이슈 #172). 홈과 메모 화면이 받는다 — 나머지 화면은 아직 브라우저 버튼이다
+export const BUTTON: ButtonAdapter = ButtonVaadin // 공통 버튼을 그리는 것 (docs/spec/spec-button.md, 이슈 #172). 홈 · 메모 · 받은 것 화면이 받는다 — 나머지 화면은 아직 브라우저 버튼이다
+// 늦게 부르는 화면 부품 (docs/security/security-vaadin-grid.md VG1 · 7절, 이슈 #200 · #201) — 첫 묶음에 들지 않게 import()로만. 화면은 받은 함수를 쓴다
+export const GRID = () => import('@madeleine/ui-vaadin/grid') // 받은 것 목록
+export const TABS = () => import('@madeleine/ui-vaadin/tabs') // 키워드 화면의 머리
 const DEV_ONLY = (): Promise<never> => Promise.reject(new Error('개발 서버에서만'))
 
 // PrimeUI는 이름이 아니라 파일 자리로 찾는다 (docs/plan/plan-primeui-out.md 5-2절): 폴더가 없으면 빈 목록이라 타입 검사도 빌드도 걸리지 않고, 아래 primeui가 null이 된다.

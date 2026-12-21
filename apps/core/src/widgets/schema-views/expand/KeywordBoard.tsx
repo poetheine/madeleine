@@ -6,13 +6,14 @@ import { filterSummary, LabelChips, labelsOfRow, type LabelFilter } from '@/enti
 import { createRow, getRows, type Row } from '@/entities/page-data'
 import { formatKst } from '@madeleine/foundry/lib'
 import { usePersona } from '@madeleine/foundry/persona'
-import { useLeaveGuard } from '@madeleine/foundry/ui'
+import { ScrollArea, useLeaveGuard } from '@madeleine/foundry/ui'
 import { announceChange, display, mockRow, type ResolvedCell } from '../lib'
 import { Pager, usePageSize } from '../Pager'
 import { bandText, holdOnClick, keepOrder, move, pageAfterResize, pageHolding, pageOf, pickText, rotate, topOf, type Page } from '../paging'
 import { CONVEYOR_KEYS, useConveyorBox } from './conveyor'
 import { Detail, heldBelow } from './DetailBar'
 import { countsOf, DocPreview, Expansion, SearchList, useHasDocs, type LinkData } from './Expansion'
+import { FindBox } from './FindBox'
 import { useLabelFilter } from './labelFilter'
 import { LabelFilterRow } from './LabelFilterRow'
 import { toKeyword } from './toKeyword'
@@ -399,49 +400,33 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
 
   return (
     <div className="kb-board">
-      <div className="kb-find">
-        <label htmlFor={`${base}-q`} className="kb-find__label">
-          {page.title} — 찾거나 더하기
-        </label>
-        <input
-          ref={inputRef}
-          id={`${base}-q`}
-          className="kb-find__input"
-          type="text"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="낱말이나 문장 (예: dmn)"
-          value={q}
-          maxLength={200}
-          onChange={(e) => {
-            setQ(e.target.value)
-            setPageNo(1)
-            setActiveKey(null)
-            setNotice('')
-          }}
-          onKeyDown={(e) => onKey(e, true)}
-          role="combobox"
-          aria-expanded={items.length > 0}
-          aria-controls={`${base}-list`}
-          aria-activedescendant={active ? `${base}-row-${active}` : undefined}
-        />
-        {wantsLabels && <LabelFilterRow labels={shownLabels} filter={filter} onChange={setFilter} manageTo={`${personaBase}/settings#labels`} />}
-        <p className="kb-find__sum" aria-live="polite">
-          {filtering
+      <FindBox
+        id={`${base}-q`}
+        label={`${page.title} — 찾거나 더하기`}
+        placeholder="낱말이나 문장 (예: dmn)"
+        value={q}
+        inputRef={inputRef}
+        onChange={(v) => {
+          setQ(v)
+          setPageNo(1)
+          setActiveKey(null)
+          setNotice('')
+        }}
+        onKeyDown={(e) => onKey(e, true)}
+        listId={`${base}-list`}
+        expanded={items.length > 0}
+        activeId={active ? `${base}-row-${active}` : undefined}
+        filter={wantsLabels && <LabelFilterRow labels={shownLabels} filter={filter} onChange={setFilter} manageTo={`${personaBase}/settings#labels`} />}
+        summary={
+          filtering
             ? `${matches ? `「${q.trim()}」 맞는 줄 가운데 ` : ''}${filterSummary(filter, shownLabels, visible.length, found.length)}${showNew ? (mocked ? ' · 목업 표시 중에는 더하지 않는다' : ' · Enter로 새로 더할 수 있음') : ''}`
             : matches
               ? `「${q.trim()}」 — 맞는 줄 ${matches.length}${showNew ? (mocked ? ' · 목업 표시 중에는 더하지 않는다' : ' · Enter로 새로 더할 수 있음') : ''}`
-              : `${keywords.length}개 · 고친 때 최근 것부터 · ↓ ↑ 고르기 · Enter 펼치기 · Esc 접기${view.pages > 1 ? ' · PageDown PageUp 쪽' : ''}`}
-        </p>
-        {notice && (
-          <p className="kb-notice" role="status">
-            {notice}
-          </p>
-        )}
-        <p className="sr-only" role="status">
-          {pick}
-        </p>
-      </div>
+              : `${keywords.length}개 · 고친 때 최근 것부터 · ↓ ↑ 고르기 · Enter 펼치기 · Esc 접기${view.pages > 1 ? ' · PageDown PageUp 쪽' : ''}`
+        }
+        notice={notice}
+        pick={pick}
+      />
 
       <div className="kb-body" {...bodyProps}>
         <div className="kb-main">
@@ -451,7 +436,7 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
               <p>위 칸에 낱말이나 문장을 치고 Enter — 줄이 생기면 옆 칸에서 대표 홈페이지 · GitHub 저장소 · 저장한 링크를 붙인다. 검색 주소는 저절로 붙는다.</p>
             </div>
           ) : (
-            <div ref={boxRef} className="kb-box">
+            <ScrollArea ref={boxRef} className="kb-box">
             <ul
               id={`${base}-list`}
               className="kb-rows kb-rows--conveyor"
@@ -549,7 +534,7 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
               )}
               {visible.length === 0 && !showNew && <li className="kb-sec__note kb-rows__none">{filtering ? '맞는 줄이 없다 — 거르기를 풀거나 레이블을 바꾼다' : '맞는 줄이 없다'}</li>}
             </ul>
-            </div>
+            </ScrollArea>
           )}
           {keywords.length > 0 && (
             <Pager
@@ -566,6 +551,7 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
         </div>
 
         <Detail
+          floating
           asideRef={detailRef}
           rowKey={openId}
           label={page.title}

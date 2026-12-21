@@ -1,4 +1,4 @@
-// 손잡이의 길이와 자리 — 순수 함수 (px). null = 넘치지 않아 손잡이가 없다
+// 떠 있는 스크롤바(ui/ScrollArea.tsx) 손잡이의 길이와 자리 — 순수 함수 (px). null = 넘치지 않아 손잡이가 없다
 export const THUMB_MIN = 24
 export type Sizes = { view: number; content: number; top: number } // clientHeight · scrollHeight · scrollTop
 export type Thumb = { length: number; at: number; perPx: number } // perPx = 손잡이 1px에 내용이 움직이는 px

@@ -5,6 +5,7 @@
 // Drawer의 몸(Madeleine 공통 메모의 글 칸 · 저장)과 열림 · 핀을 기억할 열쇠는 쓰는 앱이 준다 (정할 것 3 · 11절).
 // 지킴 (6-3 · 6-4): 이 패키지는 서버에 묻지 않고(요청 · 알림 연결 없음), 빌드 환경 값 · 열쇠를 읽지 않는다. 라우터는 router.ts 한 파일에서만 (정할 것 2).
 // 메뉴 · 옆 패널 · 페이지 서랍(PageDrawer) · 탭 줄(OpenTabs)도 UI 라이브러리 없이 직접 그린다 (이슈 #142, docs/plan/plan-primeui-out.md 3 · 4절)
+// 옆 패널 폭 손잡이(SideResize) · 떠 있는 스크롤바(ScrollArea — foundry에서 옮김)는 #198 (docs/spec/spec-side-panel-width.md)
 export { DRAWER_CLOSED, drawerPlace, pageDrawerStep, usePageDrawer, useWidgetBar, WidgetBarProvider, type DrawerMemory, type DrawerTab, type WidgetBarProviderProps } from './model/useWidgetBar'
 export { ActivityBar, type ActivityBarProps, type ShellActivity, type ShellHome, type ShellIdentity, type ShellLinkActivity, type ShellMark, type ShellNav, type ShellOwnActivity } from './ui/ActivityBar'
 export { HELP_IDS, HelpBody, helpDrawer, HelpToggle, pickHelp, type ShellHelpEntry, type ShellHelpLoader } from './ui/Help'
@@ -14,6 +15,10 @@ export { PageWidgets, type PageWidget } from './ui/PageWidgets'
 export { PersonaMenu, type ShellPersona, type ShellPersonas } from './ui/PersonaMenu'
 export { SettingsMenu, type ShellMenuEntry, type ShellSettings } from './ui/SettingsMenu'
 export { SideGroup, SideLink, SidePanel, type ShellScope, type ShellScopeItem, type SideLinkProps } from './ui/SidePanel'
+export { SideResize, type SideMemory } from './ui/SideResize'
+export { ScrollArea } from './ui/ScrollArea'
+export { THUMB_MIN, thumbOf, type Sizes, type Thumb } from './model/thumb'
+export { clampSide, readSide, SIDE_DEFAULT, SIDE_MAIN_MIN, SIDE_MAX, SIDE_MIN, SIDE_STEP, sideKey, sideMax } from './model/sideWidth'
 export { ShellFrame, type ShellFocus, type ShellFocusAttrs, type ShellFrameProps, type ShellSide, type ShellWidgets } from './ui/ShellFrame'
 export { StatusBar, type StatusBarProps } from './ui/StatusBar'
 export { TopHeader, type TopHeaderProps } from './ui/TopHeader'

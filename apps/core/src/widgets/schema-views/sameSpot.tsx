@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 're
 import { patchRow, trashRow, type Row } from '@/entities/page-data'
 import { ActionGap, Button, NO_CELLS, useLoadCells } from '@madeleine/foundry/ui'
 import { changedFields, toForm, type ResolvedCell } from './lib'
+import { detailScroller } from './expand/DetailBar'
 
 // 같은 자리에서 보기 ↔ 고치기 (docs/plan/plan-keyword-link-ui.md 8절): 줄 하나의 폼 값 · 모드 · 저장. 그리는 것은 부르는 쪽의 LigandLayout 하나
 // 고치는 칸은 [고치기]를 누를 때 받고(adapter), 다 받은 뒤에 고치기로 바꾼다. 못 받으면 보기에 머문다 (shared/ui/cells.tsx)
@@ -92,7 +93,7 @@ export function EditBar({ edit, root, onTrash, onStart, onCancel }: { edit: RowE
   const { editing } = edit
   const was = useRef(editing)
   // 모드가 바뀌며 칸 · 링크 줄을 갈아 끼우는 사이 안이 잠깐 짧아져 옆 칸의 스크롤이 처음으로 튄다 (1920에서 잼) — 그리기 직전 자리로 되돌린다
-  const box = root.current?.closest('.kb-detail')
+  const box = detailScroller(root.current) // 떠 있는 스크롤바를 입힌 옆 칸이면 그 안쪽 상자 (#64)
   const top = box?.scrollTop ?? 0
   useLayoutEffect(() => {
     if (was.current !== editing && box) box.scrollTop = top

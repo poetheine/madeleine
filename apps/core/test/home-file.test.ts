@@ -431,7 +431,7 @@ describe('layout — 모양만 본다', () => {
     expect(why({ 'kiln-links': [GRID_COLS - w + 1, 0, w, h] })[0]).toContain('12칸을 넘는다')
     expect(why({ 'kiln-links': [0, 0, w - 1, h] })[0]).toContain(`"줄" 카드에 작다 — 최소 폭 ${w} · 높이 ${h}`)
     expect(why({ 'kiln-links': [0, 0, w, MAX_H] })).toEqual([])
-    expect(why({ 'kiln-links': [0, 0, w, MAX_H + 1] })[0]).toContain('8까지')
+    expect(why({ 'kiln-links': [0, 0, w, MAX_H + 1] })[0]).toContain(`${MAX_H}까지`)
     expect(why({ nope: [0, 0, 6, 4] })).toEqual([]) // 이 판에 없는 카드일 수 있다 (home-editions.test.ts)
     expect(why({ 'kiln-link': [0, 0, 6, 4] })[0]).toContain('없는 카드')
     for (const shape of Object.keys(CARD_SHAPES) as (keyof typeof CARD_SHAPES)[]) expect(checkBox([0, 0, CARD_SHAPES[shape].min.w, CARD_SHAPES[shape].min.h], shape)).toEqual([])

@@ -417,7 +417,7 @@
     },
     "box": {
       "type": "array",
-      "description": "[x, y, 폭, 높이] — 정수. x · y는 0부터, x + 폭은 12까지, 높이는 8까지. grid.cols가 24이면 모두 두 배(24 · 16까지). 카드 꼴마다 최소 칸은 schemas/home-cards.ts의 CARD_SHAPES",
+      "description": "[x, y, 폭, 높이] — 정수. x · y는 0부터, x + 폭은 12까지, 높이는 10까지. grid.cols가 24이면 모두 두 배(24 · 20까지). 카드 꼴마다 최소 칸은 schemas/home-cards.ts의 CARD_SHAPES",
       "minItems": 4,
       "maxItems": 4,
       "items": {

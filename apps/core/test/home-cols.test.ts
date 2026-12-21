@@ -10,7 +10,7 @@ import { mountPages } from '../../core-api/src/pages.ts'
 import { loadPages } from '../../../packages/db/src/data.ts'
 import { applyOps, checkEdited, fileText, parseOps } from '../../../packages/db/src/home-edit.ts'
 import { layer, parseHome, type HomeFile } from '../../../packages/db/src/home-file.ts'
-import { CARD_SHAPES, GRID_COLS, gridOf, MEMO_ID, regridBox, shapeOf, type HomeBox, type HomeCard, type HomeView } from '../../../schemas/home-cards.ts'
+import { CARD_SHAPES, GRID_COLS, gridOf, MAX_H, MEMO_ID, regridBox, shapeOf, type HomeBox, type HomeCard, type HomeView } from '../../../schemas/home-cards.ts'
 import type { HomePageSchema } from '../../../schemas/page-schema.ts'
 import { cardOf, goToOf, type RawCard } from '../src/widgets/persona-home/model/decl'
 import { begin, clashes, opsOf, rebase, untouched, type HomeRead, type Start } from '../src/widgets/persona-home/model/edit'
@@ -82,10 +82,10 @@ describe('파일을 겹치기', () => {
   })
   it('최소와 한도도 두 배: 12칸의 수를 24칸 파일에 적으면 작다고 말한다', () => {
     const why = (box: number[], cols = 24) => seen({ cards: CARDS, layout: { a: box }, grid: { cols } }).problems
-    expect(why([18, 0, 6, 16])).toEqual([])
+    expect(why([18, 0, 6, 2 * MAX_H])).toEqual([])
     expect(why([0, 0, 6, 3])[0]).toContain('최소 폭 6 · 높이 4 (24칸 격자의 수)')
     expect(why([19, 0, 6, 4])[0]).toContain('24칸을 넘는다')
-    expect(why([0, 0, 6, 17])[0]).toContain('16까지')
+    expect(why([0, 0, 6, 2 * MAX_H + 1])[0]).toContain(`${2 * MAX_H}까지`)
   })
   it('36칸은 비율로 옮겨 그린다. 18칸은 까닭을 말하고 기본 배치 — 어느 쪽이든 카드는 모두 남는다', () => {
     const all = Object.keys(drawn(seen({ cards: CARDS }).home)).sort()
@@ -204,7 +204,7 @@ describe('무작위로 — 읽고 · 옮기고 · 저장하기를 되풀이', ()
     ...Object.entries(g).flatMap(([id, [x, y, w, h]]) => {
       const c = v.sections.find((s) => s.id === id)
       const [mw, mh] = c ? least(c, cols) : [(5 * cols) / GRID_COLS, (6 * cols) / GRID_COLS]
-      return x < 0 || y < 0 || x + w > cols || w < mw || h < mh || h > (8 * cols) / GRID_COLS || ![x, y, w, h].every(Number.isInteger) ? [`${id} ${g[id]}`] : []
+      return x < 0 || y < 0 || x + w > cols || w < mw || h < mh || h > (MAX_H * cols) / GRID_COLS || ![x, y, w, h].every(Number.isInteger) ? [`${id} ${g[id]}`] : []
     }),
   ]
   it('600번: 겹침 0 · 최소보다 작은 카드 0 · 격자와 감춘 줄 · 모르는 줄은 늘 그대로', () => {
@@ -213,7 +213,7 @@ describe('무작위로 — 읽고 · 옮기고 · 저장하기를 되풀이', ()
     for (const cols of [12, 24]) {
       const k = cols / GRID_COLS
       for (let round = 0; round < 12; round++) {
-        const layout = { ...KEPT, ...Object.fromEntries(CARDS.filter(() => n(3)).map((c) => [c.id, [n(cols), n(20 * k), 1 + n(cols), 1 + n(8 * k)]])) } as Record<string, HomeBox>
+        const layout = { ...KEPT, ...Object.fromEntries(CARDS.filter(() => n(3)).map((c) => [c.id, [n(cols), n(20 * k), 1 + n(cols), 1 + n(MAX_H * k)]])) } as Record<string, HomeBox>
         for (const [id, [x, y, w, h]] of Object.entries(layout)) if (x + w > cols) layout[id] = [cols - w, y, w, h]
         let file = fileOf({ cards: CARDS, grid: { ...GRID, cols }, hidden: ['costs'], layout })
         for (let step = 0; step < 25; step++) {

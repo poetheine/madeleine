@@ -97,8 +97,12 @@ html { scroll-padding-top: var(--app-top); } /* 앵커 · 초점 · scrollIntoVi
 
 /* 껍데기: 활동 막대 | 옆 패널 | 본문 | 오른쪽 끝(빈 칸). 본문 왼쪽 시작(--sidebar-w)은 Drawer가 같이 씀 → 옆 패널이 열리면 :root에서 바꿈 (Drawer는 body에 그려져서) */
 .shell { display: grid; grid-template-columns: var(--activity-w) 1fr var(--rightside-w); min-height: calc(100vh - var(--app-top) - var(--app-bottom)); }
-.shell--side { grid-template-columns: var(--activity-w) var(--side-panel-w) 1fr var(--rightside-w); }
-:root:has(.shell--side) { --sidebar-w: calc(var(--activity-w) + var(--side-panel-w)); }
+/* 옆 패널 폭(#198): 손잡이가 바꾸는 --side-panel-w를 창에 맞춰 줄인 값(--side-panel-now)을 칸과 --sidebar-w가 함께 읽는다 — 본문이 --side-panel-main-min-w보다 좁아지지 않게 */
+.shell--side { grid-template-columns: var(--activity-w) var(--side-panel-now) 1fr var(--rightside-w); }
+:root:has(.shell--side) {
+  --side-panel-now: clamp(var(--side-panel-min-w), min(var(--side-panel-w), var(--side-panel-max-w)), 100vw - var(--activity-w) - var(--rightside-w) - var(--side-panel-main-min-w));
+  --sidebar-w: calc(var(--activity-w) + var(--side-panel-now));
+}
 
 /* 활동 막대 */
 .nav { position: sticky; top: var(--app-top); height: calc(100vh - var(--app-top) - var(--app-bottom)); box-shadow: inset -1px 0 0 var(--line); padding: var(--space-3) 0; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden auto; scrollbar-width: none; } /* 낮은 창: 막대 안에서 스크롤 (쪽의 스크롤을 늘리지 않게). 오른쪽 선이 그림자인 까닭: 테두리면 아이콘 칸(--activity-w)이 1px 넘쳐 옆으로도 스크롤된다 */
@@ -112,9 +116,16 @@ html { scroll-padding-top: var(--app-top); } /* 앵커 · 초점 · scrollIntoVi
 
 /* 옆 패널 (ui/SidePanel.tsx): 머리(깊이 2 고르기)는 서 있고 몸만 스크롤된다. 한 줄의 높이는 줄 높이 + 위아래 여백 (--row = 32px) */
 .side-panel, .shell-menu { --row: calc(var(--control-line) + 2 * var(--space-2)); font-size: var(--font-sm); line-height: var(--control-line); }
-.side-panel { position: sticky; top: var(--app-top); height: calc(100vh - var(--app-top) - var(--app-bottom)); border-right: 1px solid var(--line); padding: 0; display: flex; flex-direction: column; overflow: auto; background: var(--panel); }
+/* 가로는 넘침을 보인다: 폭 손잡이가 경계 밖으로 반쯤 나온다 (#198). 세로는 몸(떠 있는 스크롤바)이 민다 */
+.side-panel { position: sticky; top: var(--app-top); height: calc(100vh - var(--app-top) - var(--app-bottom)); border-right: 1px solid var(--line); padding: 0; display: flex; flex-direction: column; overflow: visible clip; background: var(--panel); }
 .side-panel__head { flex: none; padding: var(--space-3); }
-.side-panel__body { flex: 1; min-width: 0; min-height: 0; overflow: auto; scrollbar-width: none; }
+.side-panel__body { flex: 1; min-width: 0; min-height: 0; } /* 떠 있는 스크롤바(.scroll-area) — 넘칠 때만 손잡이 */
+/* 폭 손잡이 (ui/SideResize.tsx): 경계선 위 8px의 누르는 자리, 올리거나 끌거나 초점이 오면 강조색 선 */
+.side-panel__resize { position: absolute; z-index: 2; top: 0; bottom: 0; right: calc(-1 * var(--space-1) - 1px); width: var(--space-3); cursor: col-resize; touch-action: none; }
+.side-panel__resize::after { content: ''; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: var(--accent); opacity: 0; transition: opacity var(--motion-quick) var(--motion-ease); }
+.side-panel__resize:is(:hover, :focus-visible, [data-drag])::after { opacity: 1; }
+.side-panel__resize:focus-visible { outline: none; } /* 초점은 위의 선으로 보인다 */
+@media (forced-colors: active) { .side-panel__resize::after { background: Highlight; } }
 .side-group { padding: var(--space-3); }
 .side-group__label { padding: var(--space-2) var(--space-3); font-size: var(--font-2xs); font-weight: 500; color: var(--muted); }
 .side-group ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 0; list-style: none; }
@@ -171,6 +182,7 @@ html { scroll-padding-top: var(--app-top); } /* 앵커 · 초점 · scrollIntoVi
   .nav__list { flex-direction: row; flex-wrap: wrap; }
   .side-panel { flex-direction: column; flex-wrap: nowrap; }
   .side-panel__title { display: none; }
+  .side-panel__resize { display: none; } /* 옆 패널이 위로 접히면 폭 손잡이가 없다 (#198 정한 것 6) */
   .main { padding: var(--space-5); }
   /* 막대가 본문 위로 올라가 함께 밀린다 — 본문은 창 하나의 높이를 그대로 갖는다 */
   .shell:has(> .main > [data-fill]) { height: auto; grid-template-rows: none; }
@@ -232,3 +244,20 @@ html { scroll-padding-top: var(--app-top); } /* 앵커 · 초점 · scrollIntoVi
 .nav__settings:hover, .nav__settings[aria-expanded='true'], .nav__settings.active { color: var(--text); }
 .nav__settings.active { box-shadow: inset 2px 0 0 var(--accent); }
 .nav__settings:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* 떠 있는 스크롤바 (ui/ScrollArea.tsx — #148, #198에서 foundry에서 옮김). 높이는 쓰는 쪽이 정한다. 손잡이는 같은 칸의 오른쪽 끝에 겹친다 — 글을 가리지 않으려면 쓰는 쪽이 --scroll-gutter만큼 오른쪽을 비운다 */
+.scroll-area { --scroll-gutter: 12px; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; }
+.scroll-area > * { grid-area: 1 / 1; }
+.scroll-area__view { min-width: 0; min-height: 0; overflow: hidden auto; }
+/* 누르는 자리는 12px, 보이는 것은 그 안의 6px */
+.scroll-area__thumb { justify-self: end; align-self: start; box-sizing: border-box; width: var(--scroll-gutter); padding: 2px 3px; touch-action: none; opacity: 0; transition: opacity 150ms; }
+.scroll-area__thumb::before { content: ''; display: block; height: 100%; border-radius: var(--radius-pill); background: var(--line-strong); }
+.scroll-area__thumb:is(:hover, [data-drag])::before { background: var(--muted); }
+.scroll-area:is(:hover, [data-scrolling]) > .scroll-area__thumb, .scroll-area:has(> .scroll-area__view :focus-visible) > .scroll-area__thumb, .scroll-area__thumb[data-drag] { opacity: 1; }
+.scroll-area__thumb[hidden] { display: none; }
+@media (forced-colors: none) {
+  .scroll-area__view { scrollbar-width: none; }
+  .scroll-area__view::-webkit-scrollbar { display: none; } /* scrollbar-width를 모르는 Safari */
+}
+@media (forced-colors: active) { .scroll-area__thumb { display: none; } } /* 사람이 고른 색의 기본 막대를 쓴다 */
+@media (prefers-reduced-motion: reduce) { .scroll-area__thumb { transition: none; } }

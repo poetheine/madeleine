@@ -39,6 +39,7 @@ export function PersonaHome({ page, rest, subtitle, offAreas = [], sample, ...bo
         covered={on}
         ready={!!page}
         sample={!!sample}
+        pageNote={page?.note}
       >
         {sample}
         {page?.problems && (
@@ -70,11 +71,6 @@ export function PersonaHome({ page, rest, subtitle, offAreas = [], sample, ...bo
       {page && offAreas.length > 0 && (
         <p className="home__off" data-off-areas data-focus-rest inert={focus}>
           맡지 않는 영역: {offAreas.map((a) => a.label).join(' · ')} — 설정에서 바꿀 수 있다
-        </p>
-      )}
-      {page?.note && (
-        <p className="muted" data-focus-rest inert={focus}>
-          {page.note}
         </p>
       )}
     </div>

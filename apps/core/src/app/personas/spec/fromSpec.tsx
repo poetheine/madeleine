@@ -31,14 +31,16 @@ export function fromSpec(spec: PersonaSpec): PersonaDef {
     return isCommonPath(tail) ? tail : pathname.slice(scopeOf(pathname).to.length + 1) // 공통 화면의 아직 없는 꼬리 (/ceo/keywords/recent)
   }
   const [first, ...rest] = spec.activities
+  const sideGroups = [spec.side, ...(spec.sideMore ?? [])] // 옆 패널의 묶음 모두 (첫 묶음 = side)
 
   // 지금 주소 → 활동 이름 (+ 옆 패널 항목 이름)
   const titleOf = (pathname: string) => {
     const tail = routeOf(pathname).split('/')
     const activity = spec.activities.find((a) => a.path === (tail[0] ?? ''))
-    const side = spec.side.items.find((i) => i.path === tail.join('/'))
+    const group = sideGroups.find((g) => g.items.some((i) => i.path === tail.join('/')))
+    const side = group?.items.find((i) => i.path === tail.join('/'))
     // 옆 패널 항목이 활동 아래가 아니면 (예: 과목) 옆 패널 이름을 머리로
-    return [activity?.label ?? (side ? spec.side.label : first.label), side?.label].filter(Boolean).join(' · ')
+    return [activity?.label ?? (group ? group.label : first.label), side?.label].filter(Boolean).join(' · ')
   }
 
   // ── 설정 (줄 하나) ──
@@ -94,16 +96,20 @@ export function fromSpec(spec: PersonaSpec): PersonaDef {
 
   function SideBody({ pathname, scope }: { pathname: string; scope: ScopeItem }) {
     return (
-      <SideGroup label={spec.side.label}>
-        {spec.side.items.map((i) => {
-          const to = resolveActivity(i.path, scope.to, base)
-          return (
-            <SideLink key={i.path} to={to} active={pathname === to}>
-              {i.label}
-            </SideLink>
-          )
-        })}
-      </SideGroup>
+      <>
+        {sideGroups.map((g) => (
+          <SideGroup key={g.label} label={g.label}>
+            {g.items.map((i) => {
+              const to = resolveActivity(i.path, scope.to, base)
+              return (
+                <SideLink key={i.path} to={to} active={pathname === to}>
+                  {i.label}
+                </SideLink>
+              )
+            })}
+          </SideGroup>
+        ))}
+      </>
     )
   }
 

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
-import { Ask, Button, type Asked } from '@madeleine/foundry/ui'
+import { Ask, Button, ScrollArea, type Asked } from '@madeleine/foundry/ui'
 import './expand.css' // kb-detail · kb-top · kb-bar — 이 틀을 쓰는 다른 화면(내 로컬 서비스 설정 탭)도 같은 꼴로
 
 // 옆 칸(고른 줄)의 틀: 앞뒤 단추 · 접기 · 고치던 것 묻기. 줄이 바뀌어도 그대로 있어 단추의 초점이 남는다 (plan-keyword-link-ui.md 4절)
@@ -8,6 +8,11 @@ import './expand.css' // kb-detail · kb-top · kb-bar — 이 틀을 쓰는 다
 export function heldBelow(aside: HTMLElement | null): boolean {
   const list = aside?.parentElement?.firstElementChild
   return !!list && aside.contains(document.activeElement) && aside.getBoundingClientRect().top >= list.getBoundingClientRect().bottom
+}
+
+// 옆 칸에서 스크롤되는 상자: 떠 있는 스크롤바를 입힌 옆 칸(floating)이면 그 안쪽 상자, 아니면 옆 칸 제 몸 (#64)
+export function detailScroller(inside: Element | null | undefined): HTMLElement | null {
+  return inside?.closest<HTMLElement>('.kb-detail > .kb-detail__scroll > .scroll-area__view, .kb-detail') ?? null
 }
 
 type Props = {
@@ -23,15 +28,18 @@ type Props = {
   onStep: (by: 1 | -1) => void
   onClose: () => void
   onEscape: () => void
+  floating?: boolean // 길면 떠 있는 스크롤바(ScrollArea)로 민다 — 키워드 · 링크 (#64). 없으면 옆 칸이 제 기본 막대로 (내 로컬 서비스 설정 탭)
   children: ReactNode
 }
 
-export function Detail({ asideRef, rowKey, label, at, total, open, stepping, said, asked, onStep, onClose, onEscape, children }: Props) {
+export function Detail({ asideRef, rowKey, label, at, total, open, stepping, said, asked, onStep, onClose, onEscape, floating, children }: Props) {
   // 초점이 마지막으로 있던 칸: [계속 고치기]는 그리로 돌아간다
   const last = useRef<HTMLElement | null>(null)
+  const view = useRef<HTMLDivElement>(null) // floating일 때 스크롤되는 상자
   useLayoutEffect(() => {
-    if (asideRef.current) asideRef.current.scrollTop = 0 // 다른 줄은 처음부터
-  }, [rowKey, asideRef])
+    const box = floating ? view.current : asideRef.current
+    if (box) box.scrollTop = 0 // 다른 줄은 처음부터
+  }, [rowKey, asideRef, floating])
   const prev = at > 0
   const next = at >= 0 ? at < total - 1 : total > 0
   const step = (by: 1 | -1, can: boolean) => (
@@ -39,23 +47,7 @@ export function Detail({ asideRef, rowKey, label, at, total, open, stepping, sai
       <span aria-hidden="true">{by < 0 ? '‹' : '›'}</span>
     </button>
   )
-  return (
-    <aside
-      ref={asideRef}
-      className="kb-detail"
-      aria-label={`고른 ${label}`}
-      onFocus={(e) => {
-        if (e.target.matches('input, textarea, select, vaadin-select-value-button')) last.current = e.target as HTMLElement
-      }}
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape' || e.nativeEvent.isComposing || (e.target as Element).closest('[opened]')) return // 열린 펼침 판은 제가 닫는다
-        e.preventDefault()
-        e.stopPropagation()
-        if (asked) asked.stay()
-        onEscape()
-      }}
-    >
-      {open && (
+  const top = open && (
         <div className="kb-top">
         <div className="kb-bar">
           {stepping && (
@@ -81,8 +73,35 @@ export function Detail({ asideRef, rowKey, label, at, total, open, stepping, sai
           />
         )}
         </div>
+  )
+  return (
+    <aside
+      ref={asideRef}
+      className="kb-detail"
+      data-floating={floating ? '' : undefined}
+      aria-label={`고른 ${label}`}
+      onFocus={(e) => {
+        if (e.target.matches('input, textarea, select, vaadin-select-value-button')) last.current = e.target as HTMLElement
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || e.nativeEvent.isComposing || (e.target as Element).closest('[opened]')) return // 열린 펼침 판은 제가 닫는다
+        e.preventDefault()
+        e.stopPropagation()
+        if (asked) asked.stay()
+        onEscape()
+      }}
+    >
+      {floating ? (
+        <ScrollArea className="kb-detail__scroll" ref={view}>
+          {top}
+          {children}
+        </ScrollArea>
+      ) : (
+        <>
+          {top}
+          {children}
+        </>
       )}
-      {children}
     </aside>
   )
 }

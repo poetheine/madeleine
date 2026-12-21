@@ -17,6 +17,8 @@ export type PersonaSpec = {
   activities: { path: string; label: string; icon: ActivityIcon; area?: string }[]
   // 옆 패널 몸: 이름과 항목 (path는 깊이 2 아래 주소)
   side: { label: string; items: { path: string; label: string }[] }
+  // 옆 패널의 다음 묶음들 — side 아래에 차례대로 (CEO의 "링크", #201 · docs/spec/spec-received-grid-keyword-tabs.md 2절 3)
+  sideMore?: { label: string; items: { path: string; label: string }[] }[]
   tabs: string[] // 위 탭 줄 (지금은 모두 막힘)
   note: string // 활동 막대 ⓘ: 이 페르소나가 지키는 선
   privacy?: string // 민감한 원천이 따로 있으면 그 이름 (상태바 오른쪽 끝)

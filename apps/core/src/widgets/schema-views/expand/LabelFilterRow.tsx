@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
+import { ScrollArea } from '@madeleine/foundry/ui'
 import { findLabels, LabelChip, LabelChips, pickerNeeded, toggleLabel, toggleNone, type Label, type LabelFilter } from '@/entities/label'
 
 // 레이블 거르기 줄 (docs/plan/plan-labels.md 8-3절): 키워드는 찾기 칸 아래, 링크는 머리 줄 아래 (두 화면이 같은 부품).
@@ -150,16 +151,18 @@ function LabelPicker({ labels, filter, onChange }: { labels: Label[]; filter: La
             onChange={(e) => setQ(e.target.value)}
           />
           {found.length ? (
-            <ul className="lp__list">
-              {found.map((l) => (
-                <li key={l.id}>
-                  <label className="lp__item" title={l.description || undefined}>
-                    <input type="checkbox" checked={filter.ids.includes(l.id)} onChange={() => onChange(toggleLabel(filter, l.id))} />
-                    <LabelChip label={l} title="" />
-                  </label>
-                </li>
-              ))}
-            </ul>
+            <ScrollArea className="lp__scroll">
+              <ul className="lp__list">
+                {found.map((l) => (
+                  <li key={l.id}>
+                    <label className="lp__item" title={l.description || undefined}>
+                      <input type="checkbox" checked={filter.ids.includes(l.id)} onChange={() => onChange(toggleLabel(filter, l.id))} />
+                      <LabelChip label={l} title="" />
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </ScrollArea>
           ) : (
             <p className="lp__none">맞는 레이블이 없다</p>
           )}

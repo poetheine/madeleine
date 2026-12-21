@@ -95,7 +95,11 @@
   --control-icon: 16px; /* 보통 단추 안의 아이콘 */
   --control-icon-sm: 14px; /* 작은 단추 안의 아이콘 */
   --activity-w: 48px; /* 활동 막대(아이콘 세로 줄) 폭 (spec-dashboard-shell) */
-  --side-panel-w: 240px; /* 옆 패널 폭 하나: 실거래 포켓 · 팀 보기 에이전트 트리가 같은 값을 쓴다 */
+  --side-panel-w: var(--side-panel-default-w); /* 옆 패널 폭 하나: 실거래 포켓 · 팀 보기 에이전트 트리가 같은 값을 쓴다. 손잡이로 바꾸면 셸(ui/SideResize.tsx)이 html에 이 이름으로 적는다 (#198) */
+  --side-panel-default-w: 240px; /* 처음 폭 · 손잡이를 두 번 누르면 돌아오는 폭. 옆 패널을 따라 넓어지면 안 되는 자리(문서의 목차 칸)도 이것 */
+  --side-panel-min-w: 180px; /* 손잡이로 줄일 수 있는 끝 */
+  --side-panel-max-w: 480px; /* 손잡이로 넓힐 수 있는 끝 */
+  --side-panel-main-min-w: 400px; /* 본문이 이보다 좁아지면 옆 패널이 더 넓어지지 않는다 (좁은 창 · 오른쪽 서랍이 선 때) */
   --row-h: 58px; /* 종목 목록 줄 높이 (정수) */
   --group-h: 28px; /* 묶음 머리 줄 높이 */
   --lead-w: 18px; /* 종목 목록 줄 맨 앞 상태 칸 = 색 띠 16px + 틈 2px */

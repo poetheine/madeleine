@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { ActivityBar, type ShellNav } from './ActivityBar'
 import { SidePanel, type ShellScope } from './SidePanel'
+import { SideResize, type SideMemory } from './SideResize'
 import { TopHeader, type TopHeaderProps } from './TopHeader'
 import { WidgetBar } from './WidgetBar'
 import { WidgetDrawer, type ShellDrawer } from './WidgetDrawer'
@@ -26,8 +27,8 @@ export type ShellFocus = {
 }
 const NO_FOCUS: ShellFocus = { focus: false, opened: true }
 
-// 옆 패널: aside의 접근성 이름 · 깊이 2 고르기(없으면 머리 없음) · 몸
-export type ShellSide = { label: string; scope?: ShellScope; body: ReactNode }
+// 옆 패널: aside의 접근성 이름 · 깊이 2 고르기(없으면 머리 없음) · 몸 · 폭을 기억할 곳(#198 — 주면 오른쪽 경계에 폭 손잡이, 안 주면 늘 처음 폭. 저장소 · 열쇠는 앱이 정한다)
+export type ShellSide = { label: string; scope?: ShellScope; body: ReactNode; width?: SideMemory }
 
 // 오른쪽 끝 (3-6 #33 · #36): 위젯 막대 아래 묶음의 항목 + 그 단추가 여는 Drawer(틀은 패키지, 몸 · 제목은 앱). 없음은 false · null · undefined 모두 같다
 export type ShellWidgets = { items?: ReactNode; drawer?: ShellDrawer | null | false }
@@ -71,6 +72,7 @@ export function ShellFrame({ header, nav, side, topBar, status, widgets, before,
         {opened && side && (
           <aside className="side-panel" aria-label={side.label} inert={navInert}>
             <SidePanel scope={side.scope}>{side.body}</SidePanel>
+            {side.width && <SideResize memory={side.width} />}
           </aside>
         )}
         <main className="main">

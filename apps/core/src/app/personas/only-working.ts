@@ -17,7 +17,8 @@ export function specsFor(specs: readonly PersonaSpec[], screens: readonly string
     const activities = [first, ...rest.filter((a) => works(a.path))]
     // 활동이 빠졌으면 깊이 2의 곁글은 이 판에 없는 것까지 말하는 글이라 뺀다 (회사 "저장소 · 이슈 · 팀")
     const scope = activities.length < spec.activities.length ? { ...spec.scope, items: spec.scope.items.map(({ note: _note, ...i }) => i) } : spec.scope
-    const next = { ...spec, scope, activities, side: { ...spec.side, items: spec.side.items.filter((i) => works(i.path)) } }
+    const sideMore = spec.sideMore?.map((g) => ({ ...g, items: g.items.filter((i) => works(i.path)) })).filter((g) => g.items.length > 0)
+    const next = { ...spec, scope, activities, side: { ...spec.side, items: spec.side.items.filter((i) => works(i.path)) }, ...(sideMore && { sideMore }) }
     // 맡는 영역을 나누는 일은 영역이 둘은 있어야 뜻이 있다
     if (!spec.settings?.areas || activities.filter((a) => a.area).length > 1) return next
     const { areas: _areas, ...settings } = spec.settings

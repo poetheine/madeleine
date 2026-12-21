@@ -14,13 +14,26 @@
 .kb-find { max-width: calc((100% - var(--space-4)) / 2); /* 목록 열과 같은 폭 */ margin-bottom: var(--space-3); }
 .kb-find__label { display: block; margin-bottom: var(--space-1); font-size: var(--font-xs); font-weight: 600; }
 .kb-find__input { width: 100%; box-sizing: border-box; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--panel); color: var(--text); font: inherit; font-size: var(--font-md); }
+.kb-find__field { position: relative; }
+.kb-find__field > .kb-find__input { padding-right: calc(var(--space-3) + 28px); } /* 지우기 단추 자리 */
+.kb-find__clear { position: absolute; top: 50%; right: var(--space-1); transform: translateY(-50%); width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-small); background: none; color: var(--muted); font-size: var(--font-sm); cursor: pointer; }
+.kb-find__clear:hover { color: var(--text); background: var(--fill-hover-clear, var(--line)); }
+.kb-find__clear:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .kb-find__sum { margin: var(--space-1) 0 0; color: var(--muted); font-size: var(--font-xs); }
+.kb-find__foot { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-2); } /* 링크 화면: 요약 줄 오른쪽에 [+ 새로] (FindBox end) */
+.kb-find__foot > .btn { flex: none; margin-bottom: calc(-1 * var(--space-1)); } /* 단추가 요약 줄보다 높아도 덩어리 높이는 키워드 화면과 같게 — 아래 여백으로 넘친다 */
 .kb-notice { margin: var(--space-2) 0 0; padding: var(--space-2); border: 1px solid var(--warn-line); background: var(--warn-bg); border-radius: var(--radius-small); font-size: var(--font-xs); }
 
 /* 몸: 목록 | 옆 칸 */
 .kb-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); /* 두 열 같은 폭 */ gap: var(--space-4); align-items: start; }
 .kb-main { min-width: 0; }
 .kb-detail { position: sticky; top: calc(var(--app-top) + var(--space-3)); min-width: 0; min-height: 120px; max-height: calc(100vh - var(--app-top) - var(--app-bottom) - var(--space-5)); box-sizing: border-box; overflow: auto; /* 길면 제 안에서 스크롤 — 고치기로 길어져도 붙은 자리가 밀리지 않는다 */ padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-box); background: var(--panel); }
+/* 떠 있는 스크롤바를 입힌 옆 칸 (키워드 · 링크, #64 — 셸 ScrollArea): 틀(붙음 · 테두리 · 높이)은 옆 칸이, 스크롤과 안 여백은 안쪽 상자가 진다.
+   오른쪽 여백은 손잡이 폭(--scroll-gutter)만큼 — 글이 손잡이 밑으로 들지 않고, 넘치든 아니든 글 폭이 같다 */
+.kb-detail[data-floating] { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.kb-detail__scroll { flex: 1 1 auto; min-height: 0; }
+.kb-detail__scroll > .scroll-area__view { padding: var(--space-3) var(--scroll-gutter) var(--space-3) var(--space-3); }
+.kb-detail__scroll .kb-top { margin-right: calc(-1 * var(--scroll-gutter)); padding-right: var(--scroll-gutter); }
 
 /* 줄 */
 .kb-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
@@ -51,7 +64,8 @@
 }
 .kb-body[data-boxed] > .kb-main { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .kb-body[data-boxed] > .kb-detail { max-height: 100%; } /* 옆 칸 머리 = 목록 칸 위, 길면 제 안에서 */
-.kb-body[data-boxed] .kb-box { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; overflow-anchor: none; /* 줄 차례가 돌 때 브라우저가 스크롤을 옮기지 않게 */ }
+.kb-body[data-boxed] .kb-box { flex: 1 1 auto; min-height: 0; } /* 떠 있는 스크롤바 (셸 ScrollArea, #64) — 스크롤은 안쪽 상자가 */
+.kb-body[data-boxed] .kb-box > .scroll-area__view { padding-right: var(--scroll-gutter); /* 손잡이 자리 — 넘치든 아니든 글 폭이 같다 */ overscroll-behavior: contain; overflow-anchor: none; /* 줄 차례가 돌 때 브라우저가 스크롤을 옮기지 않게 */ }
 .kb-rows--conveyor:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; } /* 칸 안이라 바깥 선은 잘린다 */
 .kb-rows--conveyor .kb-row__n { flex: none; width: var(--kb-n-w); color: var(--muted); font-size: var(--font-2xs); font-variant-numeric: tabular-nums; text-align: right; }
 .kb-rows--conveyor .kb-row__meta { padding-left: calc(var(--kb-n-w) + 1em + 2 * var(--space-2)); }
@@ -167,15 +181,12 @@ a.kb-item__main:hover { text-decoration: underline; }
 .kb-btn--quiet { border-color: transparent; color: var(--muted); }
 
 /* 링크 화면 (LinkBoard.tsx): 이름 앞세운 줄 · 줄인 경로 · 붙은 키워드 */
-.lb-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); max-width: calc((100% - var(--space-4)) / 2); /* 몸 위, 목록 열과 같은 폭 (키워드 찾기 칸과 같음) */ margin-bottom: var(--space-2); font-size: var(--font-xs); }
 .lb-row { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(40%); gap: 0 var(--space-3); }
 .lb-row__name { min-width: 0; overflow-wrap: anywhere; }
 .lb-row__name .kb-tag { margin-left: var(--space-2); }
 .lb-row__kw { grid-area: 1 / 2; min-width: 0; color: var(--muted); font-size: var(--font-xs); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb-row__path { grid-column: 1 / -1; min-width: 0; color: var(--muted); font-size: var(--font-2xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lb-head > .btn { flex: none; }
-/* 레이블 (plan-labels.md 8절, 걸음 4): 거르기 줄은 머리 줄 아래 · 목록 열과 같은 폭. 칩은 호스트 + 경로 줄 맨 앞 (둘까지 + "+N") */
-.lb-filter { max-width: calc((100% - var(--space-4)) / 2); margin: calc(-1 * var(--space-1)) 0 var(--space-2); }
+/* 레이블 (plan-labels.md 8절, 걸음 4): 거르기 줄은 찾기 칸 아래 (FindBox — 키워드 화면과 같음). 칩은 호스트 + 경로 줄 맨 앞 (둘까지 + "+N") */
 .lb-row__path .lc-row { margin-right: var(--space-2); }
 .kb-labels--link .kb-labels__k { width: 4.5em; } /* 링크 옆 칸의 칸 이름 폭 (LinkBoard nodesOf labelWidth와 같음) */
 /* 링크의 컨베이어 (걸음 2, 정한 것 10): 묶음 머리 없이 줄마다 호스트. 번호 칸 | 이름 | 붙은 키워드 / 호스트 + 경로는 이름 아래 */
@@ -198,7 +209,9 @@ a.kb-item__main:hover { text-decoration: underline; }
 .lk-chip__role { color: var(--muted); font-size: var(--font-2xs); }
 .lk-add { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-1); }
 .lk-add__input { width: 100%; box-sizing: border-box; padding: var(--space-1) var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--panel); color: var(--text); font: inherit; font-size: var(--font-sm); }
-.lk-list { list-style: none; margin: 0; padding: 0; max-height: 15rem; overflow: hidden auto; border: 1px solid var(--line); border-radius: var(--radius-control); scroll-margin-bottom: calc(var(--app-bottom) + var(--space-3)); }
+.lk-scroll { border: 1px solid var(--line); border-radius: var(--radius-control); scroll-margin-bottom: calc(var(--app-bottom) + var(--space-3)); } /* 목록의 틀 — 안은 떠 있는 스크롤바 (셸 ScrollArea, #64) */
+.lk-scroll .scroll-area__view { max-height: 15rem; padding-right: var(--scroll-gutter); }
+.lk-list { list-style: none; margin: 0; padding: 0; }
 .lk-opt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-2); padding: var(--space-1) var(--space-2); cursor: pointer; }
 .lk-opt[aria-selected='true'] { box-shadow: inset 3px 0 0 var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .lk-opt[aria-disabled] { color: var(--muted); cursor: default; }
@@ -218,12 +231,17 @@ a.kb-item__main:hover { text-decoration: underline; }
 /* 게시판이 36rem 아래: 목록 위 · 옆 칸 아래로 쌓는다 (붙어 따라오기는 끈다) */
 @container kb-board (max-width: 36rem) {
   .kb-body { grid-template-columns: minmax(0, 1fr); }
-  .kb-find, .lb-head, .lb-filter { max-width: none; }
+  .kb-find { max-width: none; }
   .kb-detail { position: static; max-height: none; overflow: visible; }
   .kb-body[data-boxed] { height: auto; } /* 쌓이면 목록 칸을 가두지 않는다 — 옆 칸이 아래에 있어 문서가 스크롤 */
   .kb-body[data-boxed] > .kb-main { height: auto; }
   .kb-body[data-boxed] > .kb-detail { max-height: none; }
-  .kb-body[data-boxed] .kb-box { overflow: visible; }
+  .kb-body[data-boxed] .kb-box > .scroll-area__view { overflow: visible; padding-right: 0; } /* 문서가 민다 — 손잡이 없음 */
+  .kb-body[data-boxed] .kb-box > .scroll-area__thumb { display: none; }
+  .kb-detail[data-floating] { overflow: visible; }
+  .kb-detail__scroll > .scroll-area__view { overflow: visible; padding-right: var(--space-3); }
+  .kb-detail__scroll > .scroll-area__thumb { display: none; }
+  .kb-detail__scroll .kb-top { margin-right: calc(-1 * var(--space-3)); padding-right: var(--space-3); }
   .kb-top { top: var(--app-top); border-radius: var(--radius-box) var(--radius-box) 0 0; }
 }
 /* 옆 칸이 30rem 아래: 고치기 폼은 라벨을 칸 위에, 머리 단추는 줄을 넘기고, 검색 주소는 미리 보기처럼 주소를 아랫줄 온 폭으로 */

@@ -1,6 +1,6 @@
 import { classifyLink, DEFAULT_APP_LINKS, type LinkVerdict } from '@madeleine/db/links'
-import { hostOf, pathOf } from './match'
-import type { Keyword, KeywordLink, Link } from './types'
+import { hostOf, normalize, pathOf, rankOf } from './match'
+import type { Keyword, KeywordLink, Link, Match } from './types'
 
 // 허용한 앱 링크면 그 판정 (#75 — 묶음은 앱 이름, 줄 글은 갈 곳). 그릴 때마다 다시 본다
 const appOf = (url: string) => {
@@ -136,4 +136,25 @@ export function hostGroups(all: LinkRow[], page: { items: LinkRow[]; from: numbe
   if (first) first.before = all[page.from - 2]?.host === first.host
   if (last) last.after = all[page.to]?.host === last.host
   return out
+}
+
+// 링크 화면의 찾기 칸 (#64, 2026-12-21): 이름 → 주소(호스트 + 경로, 앞의 http:// · www. 는 빼고) → 메모. 한 줄은 먼저 맞은 하나로.
+// 이름 · 주소의 차례와 세기는 전역 검색의 findLinks(find.ts)와 같고, 메모가 그 뒤에 붙는다. 붙은 키워드로는 찾지 않는다 (게시판은 줄마다 키워드를 보인다).
+// 글자 문턱은 키워드 게시판과 같이 두지 않는다 — 한 글자는 같음 · 앞이 같음만 (rankOf). 칸 이름 차례 → 세기 → 들어온 차례(호스트 차례)
+export type LinkFindVia = 'label' | 'url' | 'note'
+export type LinkRowMatch = { row: LinkRow; via: LinkFindVia; rank: Match['rank'] }
+const FIND_ORDER: readonly LinkFindVia[] = ['label', 'url', 'note']
+export function findLinkRows(query: string, rows: readonly LinkRow[], noteOf: (r: LinkRow) => string = () => ''): LinkRowMatch[] {
+  const q = normalize(query)
+  if (!q) return []
+  const out: LinkRowMatch[] = []
+  for (const row of rows) {
+    const label = row.link.label.trim() ? rankOf(q, row.link.label) : null
+    const url = rankOf(q, hostOf(row.link.url) + pathOf(row.link.url))
+    const note = noteOf(row).trim() ? rankOf(q, noteOf(row)) : null
+    if (label !== null) out.push({ row, via: 'label', rank: label })
+    else if (url !== null) out.push({ row, via: 'url', rank: url })
+    else if (note !== null) out.push({ row, via: 'note', rank: note })
+  }
+  return out.sort((a, b) => FIND_ORDER.indexOf(a.via) - FIND_ORDER.indexOf(b.via) || a.rank - b.rank)
 }

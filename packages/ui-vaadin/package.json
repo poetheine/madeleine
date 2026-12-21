@@ -7,8 +7,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./button": "./src/button.tsx",
+    "./grid": "./src/grid.tsx",
     "./statistics-alias": "./src/statistics-alias.ts",
-    "./statistics-off": "./src/statistics-off.ts"
+    "./statistics-off": "./src/statistics-off.ts",
+    "./tabs": "./src/tabs.tsx"
   },
   "sideEffects": [
     "**/*.css",

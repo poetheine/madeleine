@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type FocusEvent, type Keyboar
 import { Link as RouterLink } from 'react-router'
 import { attachChoices, attachLink, attachProblem, detachLink, LINK_ROLE_LABEL, settled, type AttachChoice, type AttachedKeyword, type Keyword, type KeywordLink, type Link } from '@/entities/keyword'
 import { ApiError } from '@madeleine/foundry/api'
+import { ScrollArea } from '@madeleine/foundry/ui'
 import { InputModule, type LineShape } from '@/widgets/input-module'
 
 // 링크 옆 칸의 "붙은 키워드" (docs/plan/plan-keyword-link-ui.md 맨 끝 절, #64): 고치기를 누르지 않아도 바로 붙이고 뗀다.
@@ -141,10 +142,10 @@ function Picker({ id, attached, keywords, busy, boardTo, onSay, onPick }: Picker
   const listed = open && choices.length > 0
   const at = Math.max(0, choices.findIndex((c) => c.keyword.id === picked))
 
-  // 고른 줄이 보이게: 목록이 옆 칸 바닥 아래로 열렸으면 목록부터
+  // 고른 줄이 보이게: 목록이 옆 칸 바닥 아래로 열렸으면 목록부터 (목록의 틀 = 떠 있는 스크롤바의 바깥, #64)
   useLayoutEffect(() => {
     if (!listed) return
-    list.current?.scrollIntoView({ block: 'nearest' })
+    list.current?.closest('.lk-scroll')?.scrollIntoView({ block: 'nearest' })
     list.current?.children[at]?.scrollIntoView({ block: 'nearest' })
   }, [listed, at, choices.length])
 
@@ -212,27 +213,31 @@ function Picker({ id, attached, keywords, busy, boardTo, onSay, onPick }: Picker
         }}
       />
       {listed && (
-        // 눌러도 초점은 칸에 남는다
-        <ul ref={list} id={`${base}-list`} className="lk-list" role="listbox" aria-label="붙일 키워드" onMouseDown={(e) => e.preventDefault()}>
-          {choices.map((c, i) => (
-            <li
-              key={c.keyword.id}
-              id={`${base}-${c.keyword.id}`}
-              role="option"
-              aria-selected={i === at}
-              aria-disabled={c.on ? true : undefined}
-              className="lk-opt"
-              onClick={() => {
-                input.current?.focus()
-                choose(c)
-              }}
-            >
-              <span className="lk-opt__term">{c.keyword.term || '(비어 있음)'}</span>
-              <span className="lk-opt__why">{whyText(c)}</span>
-              {c.on && <span className="kb-tag">붙어 있음</span>}
-            </li>
-          ))}
-        </ul>
+        // 눌러도 초점은 칸에 남는다 (손잡이를 눌러도 — 그래서 틀에서 막는다)
+        <div className="lk-scroll" onMouseDown={(e) => e.preventDefault()}>
+          <ScrollArea>
+            <ul ref={list} id={`${base}-list`} className="lk-list" role="listbox" aria-label="붙일 키워드">
+              {choices.map((c, i) => (
+                <li
+                  key={c.keyword.id}
+                  id={`${base}-${c.keyword.id}`}
+                  role="option"
+                  aria-selected={i === at}
+                  aria-disabled={c.on ? true : undefined}
+                  className="lk-opt"
+                  onClick={() => {
+                    input.current?.focus()
+                    choose(c)
+                  }}
+                >
+                  <span className="lk-opt__term">{c.keyword.term || '(비어 있음)'}</span>
+                  <span className="lk-opt__why">{whyText(c)}</span>
+                  {c.on && <span className="kb-tag">붙어 있음</span>}
+                </li>
+              ))}
+            </ul>
+          </ScrollArea>
+        </div>
       )}
       {/* 찾은 수는 읽어 주기만, 없음은 보이기도 */}
       <p className={q && !choices.length ? 'kb-sec__note' : 'sr-only'} aria-live="polite">

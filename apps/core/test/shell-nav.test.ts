@@ -92,10 +92,10 @@ describe('ActivityBar — 톱니 (3-2 #15)', () => {
 
 describe('ShellFrame — 활동 막대 · 옆 패널을 패키지 틀로 (inert)', () => {
   const frame = (props: Record<string, unknown>) => at('/x', h(ShellFrame, { nav: { home: { to: '/', title: '홈' } }, side: { label: '작업 공간', body: h('p', null, '몸') }, ...props }, h('p', null, '본문')))
-  it('보통: 막대 · 옆 패널 모두 inert 없음, 옆 패널 몸은 스크롤되는 칸(side-panel__body) 안', () => {
+  it('보통: 막대 · 옆 패널 모두 inert 없음, 옆 패널 몸은 스크롤되는 칸(side-panel__body — 떠 있는 스크롤바, #198) 안', () => {
     const html = frame({})
     expect(html).toContain('<nav class="nav" aria-label="활동"><ul')
-    expect(html).toContain('<aside class="side-panel" aria-label="작업 공간"><div class="side-panel__body">')
+    expect(html).toContain('<aside class="side-panel" aria-label="작업 공간"><div class="scroll-area side-panel__body"><div class="scroll-area__view"><div>')
     expect(html).toContain('<p>몸</p>')
   })
   it('inertNav: 막대 · 옆 패널 inert', () => {

@@ -24,7 +24,7 @@ import { Alone, aloneAt } from './alone'
 import { isCaptureReady } from './capture-ready'
 import { pageMap } from './map-slot'
 import { PERSONAS } from './personas'
-import { hasSidePanel } from './side-panel'
+import { hasSidePanel, sideWidthOf } from './side-panel'
 import { BUTTON, FORMS } from './ui-libraries'
 import { PRODUCT_NAME } from '@/shared/config'
 
@@ -96,8 +96,8 @@ function PersonaFrame({ children, Provider: data, inertNav }: { children?: React
           personaKey={persona.id}
           inertNav={inertNav}
           nav={nav}
-          // 옆 패널: 머리 = 깊이 2 고르기 (이름은 정의가 줌: 작업 공간 · 거래소), 몸 = 정의의 SideBody (docs/design/design-persona-switch.md)
-          side={side ? { label: persona.scope.label, scope: { label: persona.scope.label, items: persona.scope.items, current: scope, addLabel: persona.scope.addLabel }, body: <Body pathname={pathname} scope={scope} /> } : null}
+          // 옆 패널: 머리 = 깊이 2 고르기 (이름은 정의가 줌: 작업 공간 · 거래소), 몸 = 정의의 SideBody (docs/design/design-persona-switch.md). 폭 손잡이는 시안용 더미 껍데기에는 없다 (#198)
+          side={side ? { label: persona.scope.label, scope: { label: persona.scope.label, items: persona.scope.items, current: scope, addLabel: persona.scope.addLabel }, body: <Body pathname={pathname} scope={scope} />, width: inertNav ? undefined : sideWidthOf(persona.id) } : null}
           // 위 줄: 메시지 줄(왼쪽, 페르소나 문구) + 탭 줄(오른쪽)을 한 영역으로. 페이지 제목과의 자리는 나중에 한 번 맞춘다
           topBar={
             <>

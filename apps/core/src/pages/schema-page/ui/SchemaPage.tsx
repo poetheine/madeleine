@@ -10,7 +10,7 @@ import { HomeScreen } from './HomeScreen'
 
 // 페이지 스키마로 그리는 화면 (spec-parent-data.md 4절). 주소의 꼬리(route)로 페이지 스키마를 찾고, 없으면 fallback (빈 화면, app 층이 줌)
 // 페이지 스키마는 API가 파일에서 요청마다 읽는다 — JSON을 고치고 "새로 보기"를 누르면 화면이 따라온다
-// nav = 화면 머리의 고리 (공통 화면 — CommonPage)
+// nav = 화면 머리의 고리 (공통 화면 — CommonPage). 고리가 있으면 머리는 고리만 — 제목은 화면 읽기에만, .page__sub 없음 (#201, docs/spec/spec-received-grid-keyword-tabs.md 2절 1)
 export function SchemaPage({ persona, route, fallback, nav }: { persona: string; route: string; fallback: ReactNode; nav?: ReactNode }) {
   // 집중 모드로 시작한 홈은 처음 펼칠 때 읽는다 (shared/persona/focus.ts) — 메모 칸은 읽기를 기다리지 않는다
   const { atHome, focus, opened } = useFocusMode()
@@ -73,10 +73,10 @@ export function SchemaPage({ persona, route, fallback, nav }: { persona: string;
           <div className="page">
             <header className="page__head">
               {nav ? (
-                <div className="page__title">
-                  {title}
+                <>
+                  <h2 className="sr-only">{page.title}</h2>
                   {nav}
-                </div>
+                </>
               ) : (
                 title
               )}

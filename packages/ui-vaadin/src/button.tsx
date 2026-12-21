@@ -10,6 +10,7 @@ type Props = {
   className?: string
   theme?: string // 시안의 상태표(trial/design.tsx)만
   id?: string
+  title?: string // 아이콘 단추의 이름표 — 글만, 고정 낱말 (security-vaadin-grid.md VG11 · VG6). 남은 속성으로 넓히지 않는다 (VA24)
   submit?: boolean
   disabled?: boolean
   onClick?: (e: MouseEvent<HTMLElement>) => void
@@ -19,7 +20,7 @@ type Props = {
   [attr: `data-${string}` | `aria-${string}`]: string | number | boolean | undefined
 }
 
-export function ButtonVaadin({ className, theme, id, submit, disabled = false, onClick, onKeyDownCapture, ref, children, ...rest }: Props) {
+export function ButtonVaadin({ className, theme, id, title, submit, disabled = false, onClick, onKeyDownCapture, ref, children, ...rest }: Props) {
   // 남은 것은 data-* · aria-*만 — innerHTML은 넘기기만 해도 HTML로 읽힌다 (VA24). 참 · 거짓은 글자로: React는 새 요소의 true를 빈 글로 적는다
   const attrs = Object.fromEntries(Object.entries(rest).flatMap(([k, v]) => (/^(?:data|aria)-/.test(k) && v != null ? [[k, String(v)]] : [])))
   return (
@@ -30,6 +31,7 @@ export function ButtonVaadin({ className, theme, id, submit, disabled = false, o
         className={className}
         theme={theme}
         id={id}
+        title={typeof title === 'string' ? title : undefined}
         disabled={disabled} // aria-disabled는 Vaadin이 적는다. 초점이 남는 것은 statistics-off.ts의 깃발 (VA23)
         onKeyDownCapture={(e) => {
           if (disabled && e.key === ' ') e.preventDefault() // 막힌 동안 Vaadin은 글쇠를 삼키기만 해서 화면이 굴러간다

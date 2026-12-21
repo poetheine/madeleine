@@ -16,7 +16,7 @@ import { CLOSED, PAGES, type Part, type Screen } from './part'
 import { specsFor } from './personas/only-working'
 import { fromSpec } from './personas/spec/fromSpec'
 import { SPECS } from './personas/spec/specs'
-import { BUTTON, UI_LIBRARIES } from './ui-libraries'
+import { BUTTON, TABS, UI_LIBRARIES } from './ui-libraries'
 
 // 늘 싣는 것: 빠지지 않는 화면 · 데이터로 만드는 페르소나 · 개발용 화면. 선언의 꼴은 묶음과 같고, 차례는 parts.ts에서 정한다
 
@@ -50,7 +50,7 @@ export const ALWAYS = {
   shells: {
     personas: specsFor(SPECS, SHELL_SCREENS.flatMap((x) => x.path), EDITION).map((spec) => {
       const def = fromSpec(spec)
-      return { def, sideLinks: (scope) => spec.side.items.map((i) => ({ label: i.label, to: resolveActivity(i.path, scope, def.base) })) }
+      return { def, sideLinks: (scope) => [spec.side, ...(spec.sideMore ?? [])].flatMap((g) => g.items).map((i) => ({ label: i.label, to: resolveActivity(i.path, scope, def.base) })) }
     }),
     screens: SHELL_SCREENS,
   },
@@ -72,8 +72,8 @@ export const ALWAYS = {
   // 키워드 · 링크: 어느 페르소나에서도 같은 화면 (docs/design/design-reserved-routes.md 8절 3(가), 이슈 #64). 링크는 키워드 화면의 머리에서 간다
   keywords: {
     screens: [
-      { id: 'keywords', path: '<앱>/<Lens>/keywords', name: '키워드', element: <CommonPage path="keywords" />, bar: { at: 'end', icon: 'hashtag', title: '키워드 · 링크', also: ['links'] }, source: 'schemas/pages/ceo/keywords.json' },
-      { id: 'links', path: '<앱>/<Lens>/links', name: '링크', element: <CommonPage path="links" />, via: ['키워드 화면의 머리'], source: 'schemas/pages/ceo/links.json' },
+      { id: 'keywords', path: '<앱>/<Lens>/keywords', name: '키워드', element: <CommonPage path="keywords" tabs={TABS} />, bar: { at: 'end', icon: 'hashtag', title: '키워드 · 링크', also: ['links'] }, source: 'schemas/pages/ceo/keywords.json' },
+      { id: 'links', path: '<앱>/<Lens>/links', name: '링크', element: <CommonPage path="links" tabs={TABS} />, via: ['키워드 화면의 머리'], source: 'schemas/pages/ceo/links.json' },
     ],
   },
   // 앱마다 — 그 앱의 표와 공통 표의 지운 줄 (plan-route-rule.md 5-6절). 페르소나 정의가 아니라 껍데기가 늘 둔다 (spec-parent-data.md 14절)

@@ -2,9 +2,10 @@ import { Icon } from '@madeleine/icons'
 import { useId, type MouseEventHandler, type ReactNode } from 'react'
 import { Link, useNavigate } from '../router'
 import { Menu } from './Menu'
+import { ScrollArea } from './ScrollArea'
 
 // 옆 패널 틀 (plan-shell-package.md 3-4 #23 ~ #25): 머리 = 깊이 2 고르기 메뉴 (이름 · 항목은 앱이 줌: Madeleine의 작업 공간 · 거래소),
-// 몸 = 앱이 준 것 (Madeleine: 페르소나 정의의 SideBody — SideGroup과 SideLink로 짠다). 머리는 서 있고 몸만 스크롤된다
+// 몸 = 앱이 준 것 (Madeleine: 페르소나 정의의 SideBody — SideGroup과 SideLink로 짠다). 머리는 서 있고 몸만 스크롤된다 — 넘칠 때만 떠 있는 스크롤바 (#198, 홈 카드와 같은 ScrollArea)
 
 // 몸의 묶음 하나: 이름과 고리 목록
 export function SideGroup({ label, children }: { label: string; children: ReactNode }) {
@@ -113,7 +114,7 @@ export function SidePanel({ scope, children }: { scope?: ShellScope; children?: 
           <ScopeMenu {...scope} />
         </div>
       )}
-      <div className="side-panel__body">{children}</div>
+      <ScrollArea className="side-panel__body">{children}</ScrollArea>
     </>
   )
 }

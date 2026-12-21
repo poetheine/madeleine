@@ -21,12 +21,10 @@
   "side": {
     "label": "키워드",
     "items": [
-      { "path": "keywords", "label": "모든 키워드" },
-      { "path": "keywords/recent", "label": "최근 고친 것" },
-      { "path": "keywords/no-links", "label": "링크 없는 것" },
-      { "path": "keywords/search-templates", "label": "검색 주소 틀" }
+      { "path": "keywords", "label": "모든 키워드" }
     ]
   },
+  "sideMore": [{ "label": "링크", "items": [{ "path": "links", "label": "모든 링크" }] }],
   "tabs": ["답을 기다리는 정할 것", "확인을 기다리는 이슈", "이번 달 비용"],
   "messages": [
     { "text": "어제 멈춘 자리가 오늘 시작할 자리다", "icon": "flag" },

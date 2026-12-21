@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, type PointerEvent, type ReactNode, type RefObject } from 'react'
-import { thumbOf } from './thumb'
-import './scroll-area.css'
+import { thumbOf } from '../model/thumb'
 
 // 세로로 넘치는 상자에 떠 있는 스크롤바 (이슈 #148, 바탕은 docs/spec/spec-datatable-scrollbar.md 5절 (나)).
+// 셸의 옆 패널도 쓰므로 #198에서 foundry(shared/ui/scroll-area)에서 셸로 옮겼다 — 구현은 이 한 벌. 모양은 shell.css "떠 있는 스크롤바"
 // 스크롤은 브라우저의 것 그대로다 — 휠 · 글쇠 · 손가락. 기본 막대만 숨기고 손잡이를 같은 칸에 겹쳐 그린다 → 내용의 폭이 흔들리지 않는다.
 // 손잡이는 마우스의 거들기라 화면 읽기와 Tab에서는 빠진다. 올리거나 스크롤하거나 글쇠 초점이 안에 있을 때 보인다 (CSS). 강제 색 모드는 기본 막대
 const IDLE_MS = 900 // 마지막 움직임 뒤 손잡이가 사라지기까지

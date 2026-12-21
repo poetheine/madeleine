@@ -3,7 +3,7 @@ import { keywordOf, type KeywordRow } from '@madeleine/db/home'
 import { CARD_TEXT_MAX, type HomeSection, type PageSchema } from '@schemas/page-schema'
 import { homeLensOf, homeReadOf } from '@schemas/home-reads'
 import { visible } from '@schemas/unknown-keys'
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Answer } from '../api/home'
 import { cardOf, goToOf, isRaw, tableChoices, type RawCard } from '../model/decl'
@@ -43,6 +43,7 @@ export type BoardProps = {
   focus: boolean
   covered: boolean // 갈무리 보기
   sample?: boolean // 예시를 보이는 중: 줄을 누르거나 홈을 고치지 못한다
+  pageNote?: string // 홈 선언의 note — 알릴 글이 없을 때 머리의 알리는 자리(.home-bar)에 (전에는 홈 맨 아래)
   hrefOf: (activity: string) => string
   renderRows: (section: HomeSection, fit: number, show: (state: HomeRowsState) => ReactNode) => ReactNode // 표에서 줄을 읽는다 — 읽기는 밖(페이지 층)이 한다
   getLinks: () => Promise<LinkRowView[]>
@@ -63,7 +64,7 @@ const TIP_GAP = 120 // ms. 말풍선으로 건너갈 틈
 const maxRows = (c: HomeCard) => homeReadOf(c.source.table ?? '')?.max
 const MEMO_TITLE = '메모'
 
-export function HomeBoard({ header, framed, children, footer, persona, personaName, view, sections, sectionsOf, pages, screens, memo, focus, covered, sample = false, hrefOf, renderRows, getLinks, getKeywords, reload, onDirty, discards, asked, ready }: BoardProps) {
+export function HomeBoard({ header, framed, children, footer, persona, personaName, view, sections, sectionsOf, pages, screens, memo, focus, covered, sample = false, pageNote, hrefOf, renderRows, getLinks, getKeywords, reload, onDirty, discards, asked, ready }: BoardProps) {
   const [links, setLinks] = useState<LinkRowView[] | null>(null)
   const { cards: ownCards, hide } = useHomePieces()
   const goTo = useMemo(() => goToOf((id) => links?.find((l) => l.id === id)?.go ?? { kind: 'none', why: links ? '가리키던 링크가 없다' : '링크를 읽지 못했다' }), [links])
@@ -663,6 +664,10 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
     onPointerUp: drop,
     onPointerCancel: abort,
     onKeyDown: (e: KeyboardEvent) => key(e, id),
+    // 고치는 동안 카드를 두 번 누르면 곧장 카드 고치기. 메모는 메뉴처럼 열지 않는다
+    onDoubleClick: (e: MouseEvent<HTMLElement>) => {
+      if (id !== MEMO_ID) openFix(id, e.currentTarget)
+    },
     onFocus: () => {
       if (!quiet.current) setPicked(id)
     },
@@ -741,7 +746,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
   const narrowNote = '좁은 창에서는 한 줄로 보인다 — 배치는 넓은 창에서 고친다'
   const coveredNote = `갈무리 보기에서는 고치지 않는다${session ? ' — 고치던 것은 그대로 있고, 끄면 이어진다' : ''}`
   const hint = narrow ? narrowNote : '카드를 누르면 도구가 곁에 뜬다 · 끝내기를 눌러야 저장된다'
-  const note = covered ? coveredNote : open ? hint : narrow ? narrowNote : ''
+  const note = covered ? coveredNote : open ? hint : narrow ? narrowNote : (pageNote ?? '')
   const told = covered ? '' : say
   // 볼 때와 고칠 때가 같은 요소다 — 낭독기가 읽는 자리(role="status")가 끝내기 · 그만두기를 지나도 남아, 그때 생긴 글이 읽힌다
   const status = (

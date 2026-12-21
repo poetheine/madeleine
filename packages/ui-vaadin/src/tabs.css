@@ -1,0 +1,4 @@
+/* Tabs 입구의 모양 (이슈 #201). 탭 안의 고리가 탭 전체를 채워 어디를 눌러도 주소가 바뀐다 — 글 모양은 셸의 것 */
+vaadin-tab:has(> a) { padding: 0; }
+vaadin-tab > a { display: flex; align-items: center; align-self: stretch; padding: var(--space-2) var(--space-4); color: inherit; text-decoration: none; }
+vaadin-tab > a:focus-visible { outline: none; }
