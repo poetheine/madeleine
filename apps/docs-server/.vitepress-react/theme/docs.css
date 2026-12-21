@@ -1,0 +1,88 @@
+/* 문서 쪽 주인의 CSS (이슈 #114): 셸 CSS · 기본 테마 변수(vp-bridge.css) 뒤에 읽는다. 마크다운 본문의 읽기 모양 + 기본 테마 부품을 셸 칸 안에 맞추는 것만 — 모양 값은 tokens.css의 이름으로만 */
+
+/* 본문 + 목차 aside (Layout.tsx .docs-page, 명세 11-3 6) */
+.docs-page { display: flex; align-items: flex-start; gap: var(--page-x); }
+.docs-page > article { flex: 1 1 0; min-width: 0; line-height: 1.7; font-size: var(--font-doc, var(--font-base)); }
+.docs-page > article :is(h1, h2, h3) { line-height: 1.35; }
+/* 절로 옮길 때(목차 · 검색 결과 · 주소의 #) 고정 머리 밑에 숨지 않게. 목차의 지금 절 셈(기본 테마 useActiveAnchor)은 제목의 scroll-margin-top만 읽고
+   html의 scroll-padding-top은 모른다 → 머리 높이를 제목 쪽에 넣고, 셸이 html에 거는 scroll-padding-top(shell.css 8, = 머리 높이)은 문서 쪽에서만 0으로.
+   둘을 다 두면 옮긴 제목이 머리 + 52px 아래에 서고, 셈은 52px까지만 "지금 절"로 봐 조금만 밀어도 앞 절로 돌아간다 (2026-12-08 잼) */
+html:has(.docs-page) { scroll-padding-top: 0; }
+.docs-page > article :is(h1, h2, h3, h4, h5, h6)[id] { scroll-margin-top: calc(var(--app-top) + var(--space-5)); }
+.docs-page > article h1 { margin: 0 0 var(--space-5); font-size: var(--font-xl); }
+.docs-page > article h2 { margin: var(--page-x) 0 var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); font-size: var(--font-lg); }
+.docs-page > article a { color: var(--accent); }
+.docs-page > article code { font-size: var(--font-sm); }
+.docs-page > article pre { overflow-x: auto; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-box); background: var(--panel); }
+.docs-page > article table { display: block; overflow-x: auto; border-collapse: collapse; font-size: var(--font-sm); }
+.docs-page > article :is(th, td) { padding: var(--space-2) var(--space-3); border: 1px solid var(--line); vertical-align: top; }
+/* 코드 블록 (이슈 #198, docs/spec/spec-side-panel-width.md 정한 것 9): Vue 판(docs/.vitepress — 기본 테마 vp-doc.css · vp-code.css + custom.css 2 · 3절)과 같은 모양.
+   기본 테마 파일은 전역 규칙이라 통째로 읽지 않고(명세 11-3) 코드 블록에 닿는 것만 본문 안으로 좁혀 옮긴다. 마크업은 VitePress React의 것 그대로 —
+   div.language-<말> > button.copy + span.lang + pre.shiki(--shiki-light · --shiki-dark 변수) > code > span.line > span(글자마다 같은 두 변수).
+   Vue 판과 다른 점: 그쪽은 운영체제가 어두우면 VitePress 기본 어두운 색이고, 여기는 셸 토큰처럼 light-dark()로 --shiki-dark를 고른다 */
+.docs-page > article div[class*='language-'] { position: relative; margin: var(--space-5) 0; border-radius: var(--radius-box); background-color: var(--vp-code-block-bg); box-shadow: inset 0 0 0 1px var(--line); overflow-x: auto; } /* 1px 경계는 Vue 판 custom.css 2절 (바탕 --bg가 본문 바탕과 거의 같아서) */
+.docs-page > article [class*='language-'] :is(pre, code) { font-family: var(--vp-font-family-mono); tab-size: 4; }
+.docs-page > article [class*='language-'] pre { position: relative; z-index: 1; margin: 0; padding: calc(var(--space-5) + var(--space-1)) 0; border: 0; border-radius: 0; background: transparent; overflow-x: auto; direction: ltr; text-align: left; white-space: pre; word-spacing: normal; word-break: normal; overflow-wrap: normal; hyphens: none; }
+.docs-page > article [class*='language-'] code { display: block; width: fit-content; min-width: 100%; padding: 0 var(--space-6); font-size: var(--vp-code-font-size); line-height: var(--vp-code-line-height); color: var(--vp-code-block-color); }
+/* 글자의 색: Shiki가 글자마다 적은 변수. 변수가 없는 글자(꾸밈 없는 글)는 code의 색을 물려받는다 */
+.docs-page > article .shiki span[style*='--shiki-light'] { color: light-dark(var(--shiki-light), var(--shiki-dark)); text-decoration: light-dark(var(--shiki-light-text-decoration, inherit), var(--shiki-dark-text-decoration, inherit)); }
+.docs-page > article .shiki span { unicode-bidi: isolate; }
+/* 언어 표시: 오른쪽 위. 복사 단추에 올리거나 초점이 가면 그 자리를 비켜 준다 */
+.docs-page > article [class*='language-'] > span.lang { position: absolute; top: 2px; right: var(--space-3); z-index: 2; font-size: var(--font-2xs); font-weight: 500; line-height: calc(var(--font-base) * 1.5); color: color-mix(in srgb, var(--muted) 75%, var(--panel)); user-select: none; transition: opacity var(--motion-quick) var(--motion-ease); }
+.docs-page > article [class*='language-']:hover > button.copy + span.lang, .docs-page > article [class*='language-'] > button.copy:focus + span.lang { opacity: 0; }
+/* 복사 단추: 마크업 · 누름은 VitePress React의 것(button.copy · data-copied). 모양만 — 셸 base.css의 요소 button 규칙(안쪽 여백 · 경계 · 바탕)을 덮는다 */
+.docs-page > article [class*='language-'] > button.copy { position: absolute; top: var(--space-4); right: var(--space-4); z-index: 3; width: 2.5rem; height: 2.5rem; padding: 0; border: 1px solid var(--vp-code-copy-code-border-color); border-radius: var(--radius-small); background-color: var(--vp-code-copy-code-bg); background-image: var(--vp-icon-copy); background-position: 50%; background-size: 1.25rem; background-repeat: no-repeat; direction: ltr; opacity: 0; cursor: pointer; transition: border-color var(--motion-quick), background-color var(--motion-quick), opacity var(--motion-quick); }
+.docs-page > article [class*='language-']:hover > button.copy, .docs-page > article [class*='language-'] > button.copy:focus { opacity: 1; }
+.docs-page > article [class*='language-'] > button.copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.docs-page > article [class*='language-'] > button.copy:is(:hover, .copied) { border-color: var(--vp-code-copy-code-hover-border-color); background-color: var(--vp-code-copy-code-hover-bg); }
+.docs-page > article [class*='language-'] > button.copy.copied { border-radius: 0 var(--radius-small) var(--radius-small) 0; background-image: var(--vp-icon-copied); }
+.docs-page > article [class*='language-'] > button.copy.copied::before { position: relative; top: -1px; display: flex; align-items: center; justify-content: center; width: fit-content; height: 2.5rem; padding: 0 var(--space-3); border: 1px solid var(--vp-code-copy-code-hover-border-color); border-right: 0; border-radius: var(--radius-small) 0 0 var(--radius-small); background-color: var(--vp-code-copy-code-hover-bg); color: var(--vp-code-copy-code-active-text); font-size: var(--font-2xs); font-weight: 500; white-space: nowrap; transform: translateX(calc(-100% - 1px)); content: attr(data-copied); }
+@media (prefers-reduced-motion: reduce) { .docs-page > article [class*='language-'] > :is(span.lang, button.copy) { transition: none; } }
+.docs-page > article blockquote { margin: var(--space-4) 0; padding: 0 var(--space-4); border-left: 3px solid var(--line); color: var(--muted); }
+.docs-page > article .header-anchor { display: none; }
+
+/* 목차 aside: 기본 테마 VPDocAsideOutline. 폭은 왼쪽 옆 패널의 처음 폭(--side-panel-default-w) — 왼쪽을 손잡이로 넓혀도 따라 넓어지지 않는다 (#198). 본문 위에 붙어 따라오고, 길면 그 안에서 민다.
+   좁은 창(기본 테마처럼 1280px 미만)에서는 숨는다 — 기본 테마는 그때 위 줄의 "이 문서에서" 내림 목록을 쓰는데, 그것(VPLocalNav)은 들이지 않았다 */
+.docs-aside { flex: none; width: var(--side-panel-default-w); position: sticky; top: calc(var(--app-top) + var(--space-5)); max-height: calc(100vh - var(--app-top) - var(--app-bottom) - var(--space-5) * 2); overflow: hidden auto; scrollbar-width: thin; }
+.docs-aside ul { list-style: none; margin: 0; padding: 0; }
+.docs-aside a { text-decoration: none; }
+.docs-aside .outline-link:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 1279px) { .docs-aside { display: none; } }
+
+/* 옆 패널: 기본 테마 VPSidebarGroup · VPSidebarItem (Layout.tsx DocsSide). 기본 테마 base.css가 하던 되돌리기(목록 · 제목 여백 · 고리 밑줄)와
+   셸 base.css의 요소 button 규칙(경계 · 바탕 · 안쪽 여백)이 접기 단추에 새는 것을 여기서 맞춘다 */
+.docs-sidebar { padding: var(--space-3) var(--space-4) var(--space-5) var(--space-5); font-size: var(--font-sm); }
+.docs-sidebar > .group[class] { width: auto; } /* 기본 테마: 60rem부터 calc(--vp-sidebar-width - 4rem) — 셸 옆 패널 폭(손잡이로 바뀜)을 따른다 */
+.docs-sidebar ul { list-style: none; margin: 0; padding: 0; }
+.docs-sidebar :is(h2, h3, h4, h5, h6, p).text { margin: 0; }
+.docs-sidebar a.link { min-width: 0; color: inherit; text-decoration: none; }
+.docs-sidebar a.link:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-small); }
+/* 긴 제목: 한 줄 말줄임 (글 전체는 고리의 title — DocsSide가 붙인다) */
+.docs-sidebar .VPSidebarItem:not(.level-0) .text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.docs-sidebar .VPSidebarItem .caret { padding: 0; border: 0; border-radius: var(--radius-small); background: none; }
+.docs-sidebar .VPSidebarItem .caret:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* 머리 가운데 칸의 검색 단추: 기본 테마 VPNavBarSearch를 NeuroLens 전역 검색 칸(.gs__input)과 같은 모양으로 — 칸 폭 = 머리 가운데 격자 칸(--finder-w까지) */
+.app-header > .docs-search.VPNavBarSearch { min-width: 0; padding: 0; justify-content: center; }
+.app-header > .docs-search .VPNavBarSearchButton { width: 100%; height: calc(var(--header-h) - var(--space-3)); gap: var(--space-3); padding: 0 var(--space-3) 0 var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--panel); color: var(--muted); font-size: var(--font-xs); line-height: 1; }
+.app-header > .docs-search .VPNavBarSearchButton:hover { color: var(--text); }
+.app-header > .docs-search .VPNavBarSearchButton:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.app-header > .docs-search .VPNavBarSearchButton .text { flex: 1; text-align: left; font-size: var(--font-xs); color: var(--muted); }
+.app-header > .docs-search .VPNavBarSearchButton .keys { padding: 0 var(--space-1); border: 0; font-size: var(--font-2xs); color: var(--muted); }
+/* 좁은 창(기본 테마 768px 미만): 글자 · 단축키를 숨기고 돋보기 단추만 (기본 테마와 같음) */
+@media (max-width: 767px) {
+  .app-header > .docs-search .VPNavBarSearchButton { width: auto; padding: 0 var(--space-3); border-color: transparent; background: none; }
+}
+
+/* 머리 오른쪽 끝의 페르소나 표시 (문서 쪽은 id만 안다) */
+.docs-persona { color: var(--muted); font-size: var(--font-sm); white-space: nowrap; }
+/* 언어 바꾸기 (Layout.tsx LangSwitch, 언어가 둘 이상인 판만): 머리 끝 칸에 한 줄. 지금 언어는 굵게, 다른 언어는 고리 */
+.docs-langs { font-size: var(--font-sm); white-space: nowrap; color: var(--muted); }
+.docs-langs [aria-current] { color: var(--text); font-weight: 600; }
+.docs-langs a { color: inherit; }
+.docs-langs a:hover { color: var(--text); }
+
+/* 직관 신호 표 (Signals.tsx, #199): 표 · 제목은 본문(article)의 모양 그대로. 신호별 수는 한 줄에 나란히, 근거 사이는 띄우고, 거둔 줄은 줄을 긋고 흐리게 */
+.signals__counts { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); }
+.signals__ev + .signals__ev { margin-top: var(--space-3); }
+.signals .is-retracted { text-decoration: line-through; color: var(--muted); }

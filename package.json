@@ -11,6 +11,8 @@
   "scripts": {
     "start": "node apps/core-api/start/start.cjs",
     "restore": "node apps/core-api/start/start.cjs restore",
+    "build:screens": "node apps/core-api/start/start.cjs build",
+    "build:docs": "node apps/core-api/start/start.cjs docs",
     "core:dev": "pnpm --filter core dev",
     "core:build": "pnpm --filter core build",
     "api:dev": "pnpm --filter core-api dev",

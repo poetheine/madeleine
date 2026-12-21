@@ -1,0 +1,4 @@
+.vitepress-react/cache
+.vitepress-react/dist
+# 빌드 도중의 임시 자리 (빌드가 끝나면 지워지지만, 빌드가 깨지면 남는다)
+.vitepress-react/.temp

@@ -16,7 +16,8 @@ import { SITES } from '../src/site.ts'
 import { startChild } from './child.ts'
 import { greeting } from './greet.ts'
 import { isOurScreen, otherPort, portTaken } from './ports-free.ts'
-import { buildScreen, needOf, printOf, SCREEN, whenSwapped } from './screen.ts'
+import { SCREEN, whenSwapped } from './screen.ts'
+import { docsAddress, docsStep, screenStep } from './steps.ts'
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url))
 const WEB = join(ROOT, 'apps/core')
@@ -95,23 +96,18 @@ async function main() {
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(s, () => void leave(0))
 
   console.log(`${PRODUCT_NAME} 켜기`)
-  const print = printOf(ROOT, web)
-  const need = needOf(print)
-  if (need) {
-    console.log(need === 'first' ? '  화면을 짓는다 (처음 한 번)' : '  화면을 다시 짓는다 (소스가 바뀌었다)')
-    await buildScreen(print, (c) => void (child = c)).catch((e: Error) => {
-      if (stopping) return stopping
-      throw new DbStop(`화면을 짓지 못했다${need === 'changed' ? '. 앞의 화면은 그대로 두었다' : ''}\n${e.message}`)
-    })
-    child = null
-  }
+  const say = (line: string) => console.log(line)
+  await screenStep({ port: web, say, onChild: (c) => void (child = c), stopping: () => stopping !== null })
+  if (stopping) return stopping
+  await docsStep({ say, stopping: () => stopping !== null }) // 화면 다음 차례. 못 지어도 앱은 켠다
   if (stopping) return stopping
   await startApi()
   await startWeb()
   const { given, from } = bookPlaces()
   if (stopping) return stopping
   const bold = process.stdout.isTTY === true && !process.env.NO_COLOR
-  console.log(greeting({ name: PRODUCT_NAME, address: ADDRESS, data: tilde(dir), writing: given && from ? `${tilde(given)} (${FROM_TEXT[from]})` : undefined, guide: fresh || process.argv.includes('--guide'), bold }))
+  const docs = await docsAddress(ADDRESS)
+  console.log(greeting({ name: PRODUCT_NAME, address: ADDRESS, docs, data: tilde(dir), writing: given && from ? `${tilde(given)} (${FROM_TEXT[from]})` : undefined, guide: fresh || process.argv.includes('--guide'), bold }))
 }
 
 main().catch((e: Error) => {

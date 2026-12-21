@@ -246,6 +246,7 @@ export function assemble(list: readonly Line[], always: Record<string, Part>, ap
     ids.set(s.id, s.part)
     if (s.shell === false && !s.hop && !s.why) problems.push(`「${s.part}」의 ${pathsOf(s).join(' · ')}: 셸 밖인데 까닭이 없다`)
     if (s.shell !== false && s.why !== undefined) problems.push(`「${s.part}」의 ${pathsOf(s).join(' · ')}: 셸 안인데 셸 밖인 까닭이 있다`)
+    if (s.side && (s.noSide || s.shell === false || s.hop)) problems.push(`「${s.part}」의 ${pathsOf(s).join(' · ')}: 옆 패널이 없는 줄에 옆 패널의 몸(side)이 있다`)
     if (s.alone && (s.shell === false || s.hop)) problems.push(`「${s.part}」의 ${pathsOf(s).join(' · ')}: 셸 밖인 줄에 alone이 있다`)
     if (((s.bar && !('href' in s.bar)) || s.gear) && !pathsOf(s)[0]?.startsWith(`${SLOT}/`)) problems.push(`「${s.part}」의 ${pathsOf(s)[0]}: 막대 · 톱니의 항목은 모든 페르소나의 화면만`)
     for (const path of pathsOf(s)) {

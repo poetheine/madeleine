@@ -1,0 +1,32 @@
+/* 기본 테마 변수(--vp-*)를 NeuroLens 토큰에 잇는 표 (명세 11-3 "함께"). 기본 테마 부품(검색 창 · 옆 패널 묶음 · 목차 aside)이 읽는다.
+   theme/index.ts가 기본 테마의 vars.css · icons.css 다음에 읽는다. 기본 테마의 전역 규칙(base.css · vp-doc.css …)은 들이지 않는다 — 셸 base.css와 부딪힌다.
+
+   옮겨 적은 곳: docs/.vitepress/theme/custom.css 2절 · 4절의 잇는 짝(#20). 그 파일은 Vue 사이트 것이라 고치지 않고, 통째로 읽지도 않는다 —
+   :root font-size(--font-doc) · line-height · color-scheme 같은 html 규칙이 함께 있어 셸 칸의 rem 크기를 바꾼다.
+   다른 점: Vue 사이트는 "운영체제가 밝을 때만" 잇는다(어두우면 VitePress 기본 색). 여기는 VitePress의 어두운 화면(.dark)을 쓰지 않고
+   셸 토큰이 light-dark()로 밝기를 따르므로 늘 잇는다 */
+:root {
+  /* custom.css 2절 — 색 */
+  --vp-c-bg: var(--panel); /* 본문 바탕 (검색 창 바탕 · 결과 바탕) */
+  --vp-c-bg-alt: var(--bg); /* 사이드바 · 옆 바탕 */
+  --vp-c-bg-soft: var(--bg); /* 표 머리 · 검색 상자 */
+  --vp-c-bg-elv: var(--panel); /* 떠 있는 상자 */
+  --vp-c-text-1: var(--text);
+  --vp-c-text-2: var(--muted);
+  --vp-c-divider: var(--line);
+  --vp-c-gutter: var(--line);
+  --vp-c-brand-1: var(--accent); /* 링크 · 고른 것 · 목차 표시 막대 */
+  --vp-c-brand-2: var(--accent);
+  --vp-c-brand-3: var(--accent);
+  --vp-c-brand-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --vp-code-block-bg: var(--bg);
+
+  /* custom.css 4절 — 글꼴 */
+  --vp-font-family-base: var(--font-family);
+
+  /* 여기서 더한 것 (Vue 사이트에는 없음 — 이 테마는 .dark를 쓰지 않아 vars.css의 밝은 값이 어두운 화면에도 남는다) */
+  --vp-c-text-3: var(--muted); /* 셋째 글자색이 없다 (custom.css 2절 "새 토큰 후보") — 접기 단추 · 단축키 글자 · 칸 안내 글 */
+  --vp-c-neutral-inverse: var(--panel); /* 검색 결과의 낱말 표시 글자 (바탕 = --vp-c-brand-1) */
+  --vp-backdrop-bg-color: color-mix(in srgb, var(--text) 40%, transparent); /* 검색 창 뒤 가림막 (기본 rgba(0,0,0,.6)) */
+  --vp-nav-height: var(--header-h); /* 목차 고리의 scroll-margin 셈 · 좁은 창 검색 단추 높이 (기본 4rem = 기본 테마 머리 높이) */
+}

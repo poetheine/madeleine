@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = realpathSync(fileURLToPath(new URL('../../..', import.meta.url)))
 const SKIP = new Set(['node_modules', 'dist', 'out', 'test', 'tests'])
+const KEEP_DOT = new Set(['.vitepress-react']) // 문서 프로그램의 설정 · 테마 폴더: 점 이름이지만 판의 일부다
 
 export function publicCopy(to: string) {
   const list = join(ROOT, 'release/list.json')
@@ -17,7 +18,7 @@ export function publicCopy(to: string) {
   const walk = (at: string) => {
     for (const e of readdirSync(join(ROOT, at), { withFileTypes: true })) {
       const p = `${at}/${e.name}`
-      if (SKIP.has(e.name) || e.name.startsWith('.')) continue
+      if (SKIP.has(e.name) || (e.name.startsWith('.') && !KEEP_DOT.has(e.name))) continue
       if (e.isDirectory()) walk(p)
       else if (goes(p)) {
         mkdirSync(dirname(join(to, p)), { recursive: true })

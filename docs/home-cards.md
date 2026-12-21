@@ -100,7 +100,7 @@ This is also where you see what changed when you let an agent edit your cards.
 
 ## Ask an agent
 
-Cards are files, so you can ask a coding agent to "put a card with this week's links on my home". Let it read [schemas/README.md](../schemas/README.md) (in Korean) first. It has all the rules, fields and limits, with examples.
+Cards are files, so you can ask a coding agent to "put a card with this week's links on my home". Let it read [schemas/README.md](https://github.com/poetheine/madeleine/blob/main/schemas/README.md) (in Korean) first. It has all the rules, fields and limits, with examples.
 
 ## Go back
 

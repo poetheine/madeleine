@@ -19,6 +19,7 @@ Look for the text in your terminal. The messages are in Korean.
 | `이미 켜져 있다` | It is already running in another terminal. Open the address shown with the message |
 | `번호 19130(화면)를 다른 프로그램이 쓰고 있다` | Another program uses the port. Stop that program, or [change the port](#how-do-i-change-the-port) |
 | `다른 프로그램의 폴더가 이미 있다` | There is another folder named `~/.madeleine`. It was not touched. Rename it, or give another empty folder with the environment variable `MADELEINE_DATA_DIR` |
+| `켜져 있는 동안에는 화면을 짓지 않는다` | You ran `pnpm build:screens` while the app is on. Stop it with `Ctrl+C` first, or just run `pnpm start`, which builds too |
 | `내장 DB가 이미 켜져 있다` | The database is in use. If you have just stopped the app, wait a few seconds. Do not delete the `db.lock` file: two programs could then open the data together and damage it |
 
 If yours is not here, open an [issue](https://github.com/poetheine/madeleine/issues) with the text from the terminal and your operating system.
@@ -121,6 +122,14 @@ These backups are made only when the shape of the database changes. If that neve
 A newer version made this data, and you started an older one. The data is unchanged. Get the newer version again and start it.
 
 ## The screens
+
+### I edited a page in `docs/`. How do I see it?
+
+Run `pnpm build:docs`, and reload the page. The app can stay on. `pnpm start` also builds the docs when a page has changed.
+
+### It says `문서를 짓지 못했다`
+
+The app still starts, with the docs from before (or without docs). The lines under the message say why. Usually one page in `docs/` cannot be built: for example a line that starts with `<script>`, or a tag that is not closed. Fix the page, and run `pnpm build:docs`. What you write in `docs/` is shown as text and never runs as code. Links to other folders (symbolic links) and files named like `[x].md` are skipped, and the build says how many.
 
 ### Are there English screens?
 

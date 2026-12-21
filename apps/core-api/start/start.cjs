@@ -1,4 +1,4 @@
-// 받은 사람이 켜는 명령의 첫 파일: pnpm start · pnpm restore (docs/spec/spec-public-start.md).
+// 받은 사람이 켜는 명령의 첫 파일: pnpm start · pnpm restore · pnpm build:screens · pnpm build:docs (docs/spec/spec-public-start.md).
 // 컴퓨터를 보고, 안 맞으면 무엇이 모자라고 어떻게 하면 되는지 말한다. 옛 Node에서도 이 글은 나와야 하므로 옛 문법으로만 쓴다:
 // const · let · 화살표 함수 · 역따옴표 글 · import를 쓰지 않는다 (apps/core/test/start-parts.test.ts가 본다). 나머지는 run.ts에
 'use strict'
@@ -25,7 +25,8 @@ for (var i = 0; i < needed.length; i++) {
 }
 
 var args = process.argv.slice(2)
-if (args[0] !== 'restore' && (args.length > 1 || (args.length === 1 && args[0] !== '--guide'))) stop('쓰는 법: pnpm start [--guide]\n--guide: 처음 켰을 때의 안내를 다시 본다')
+var alone = args.length === 1 && (args[0] === 'build' || args[0] === 'docs') // 켜지 않고 화면이나 문서만 짓는다
+if (args[0] !== 'restore' && !alone && (args.length > 1 || (args.length === 1 && args[0] !== '--guide'))) stop('쓰는 법: pnpm start [--guide]\n--guide: 처음 켰을 때의 안내를 다시 본다\n켜지 않고 짓기만: pnpm build:screens (화면) · pnpm build:docs (문서)')
 
 if (args[0] === 'restore') {
   // 경고를 끄는 것은 자식의 인자로만 한다 (ST8)
@@ -36,6 +37,8 @@ if (args[0] === 'restore') {
   child.on('close', function (code) {
     process.exit(code === null ? 1 : code)
   })
+} else if (alone) {
+  require('./make.ts')
 } else {
   if (process.platform !== 'darwin' && process.platform !== 'win32') console.log('아직 시험하지 않은 운영체제다 (' + process.platform + '). 이어 간다')
   require('./run.ts')

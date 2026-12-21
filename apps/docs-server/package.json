@@ -1,0 +1,25 @@
+{
+  "name": "docs-server",
+  "private": true,
+  "description": "The docs site: VitePress React draws docs/ at /docs/ inside the same shell as the app",
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress-react dev .",
+    "build": "vitepress-react build .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@madeleine/browser-keys": "workspace:*",
+    "@madeleine/icons": "workspace:*",
+    "@madeleine/ligand": "workspace:*",
+    "@madeleine/shell": "workspace:*",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "vitepress-react": "2.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.0.2"
+  }
+}

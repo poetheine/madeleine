@@ -100,7 +100,7 @@ pnpm schema:check
 
 ## 에이전트에게 맡기기
 
-카드가 파일이라 코딩 에이전트에게 "이번 주 링크 카드를 하나 놓아 줘"라고 부탁할 수 있습니다. [schemas/README.md](../../schemas/README.md)를 먼저 읽게 하면 규칙과 예가 모두 있습니다. 쓸 수 있는 칸과 한도를 빠짐없이 보고 싶을 때도 그 글을 봅니다.
+카드가 파일이라 코딩 에이전트에게 "이번 주 링크 카드를 하나 놓아 줘"라고 부탁할 수 있습니다. [schemas/README.md](https://github.com/poetheine/madeleine/blob/main/schemas/README.md)를 먼저 읽게 하면 규칙과 예가 모두 있습니다. 쓸 수 있는 칸과 한도를 빠짐없이 보고 싶을 때도 그 글을 봅니다.
 
 ## 되돌리기
 

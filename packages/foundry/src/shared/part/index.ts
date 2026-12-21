@@ -46,6 +46,9 @@ export type PartScreen<Tools = never, App extends string = string> = {
   bar?: BarItem // 활동 막대의 항목
   gear?: GearItem // 톱니 메뉴의 항목
   noSide?: true | string[] // 옆 패널을 올리지 않는다 — 본문이 그 자리까지 쓴다. 이 화면의 주소 가운데 일부만이면 그 꼴들
+  // 이 화면에 있는 동안 옆 패널의 몸을 페르소나의 것 대신 이 묶음들로 (#201). 머리(깊이 2 고르기) · 폭은 페르소나의 것 그대로.
+  // 항목의 path는 페르소나 정의의 활동과 같은 꼴 — 공통 화면 이름(keywords)은 지금 Lens의 앞머리 뒤, '/…'는 앞머리 뒤, 그 밖은 지금 깊이 2 뒤
+  side?: SideGroupDecl[]
   // 갈무리 준비됨. **적지 않으면 켬일 때 본문 대신 덮개가 선다.** 화면이 비공개 값을 다 가렸고 scripts/capture-view-check.mjs로 잰 뒤에만
   captureReady?: true
   via?: string[] // 화면 안 고리처럼 코드에서 얻지 못하는 들어가는 길
@@ -58,6 +61,8 @@ export type PartScreen<Tools = never, App extends string = string> = {
 }
 
 export type SideLinkTo = { label: string; to: string }
+// 옆 패널의 묶음 하나 (선언의 꼴 — 페르소나 정의 schemas/personas의 side와 같다)
+export type SideGroupDecl = { label: string; items: { path: string; label: string }[] }
 // sideLinks = 옆 패널의 고리 가운데 정의에 적힌 것 (화면 지도가 읽는다). 자료가 그리는 것은 화면의 via에
 export type PartPersona = { def: PersonaDef; sideLinks?: (scope: string) => SideLinkTo[] }
 

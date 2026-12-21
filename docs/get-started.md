@@ -23,11 +23,14 @@ pnpm install
 pnpm start
 ```
 
-The first start takes a few seconds longer, because it also builds the frontend and runs the database migrations. When it is ready, you see this. `열기` is the address to open, `자료` is where your data is, and `끄기` is how to stop:
+The first start takes a few seconds longer, because it builds the screens, then these docs, and runs the database migrations. Each build says when it starts and ends. When it is ready, you see this. `열기` is the address to open, `자료` is where your data is, and `끄기` is how to stop:
 
 ```text
 Madeleine 켜기
   화면을 짓는다 (처음 한 번)
+  화면을 지었다 (12초)
+  문서를 짓는다 (처음 한 번)
+  문서를 지었다 (글 22편 · 3초)
   …
 
   Madeleine
@@ -39,7 +42,7 @@ Madeleine 켜기
   …
 ```
 
-Open **http://127.0.0.1:19130** in your browser, and leave the terminal window open while you use it. If it does not start, see the [FAQ](./faq.md#it-does-not-start).
+Open **http://127.0.0.1:19130** in your browser, and leave the terminal window open while you use it. These pages are at **http://127.0.0.1:19130/docs/**, and the `문서 · 도움말` (docs and help) button at the bottom of the app's left bar opens them. If it does not start, see the [FAQ](./faq.md#it-does-not-start).
 
 ## 3. Save your first link
 
@@ -70,6 +73,8 @@ Press `쓰기` (write) on the card **나의 맥락** (my context). Write what yo
 ## 7. Stop and start again
 
 Press `Ctrl+C` in the terminal to stop. To start again, run `pnpm start`. What you saved is still there. From the second time on, the terminal shows a short message. To see the first one again, run `pnpm start --guide`.
+
+To build without starting: `pnpm build:screens` builds the screens (stop the app first), and `pnpm build:docs` builds these docs (it can run while the app is on). `pnpm start` then skips what is already built.
 
 To have it start when you log in to your computer, see [Start at login](./start-at-login.md).
 

@@ -13,3 +13,7 @@ verifyDepsBeforeRun: warn
 
 # 나온 지 2주(20,160분)가 안 된 판은 설치하지 않는다
 minimumReleaseAge: 20160
+
+# 문서 프로그램(vitepress-react)이 끌어오는 vite를 앱과 같은 판으로 (알려진 취약점이 있는 옛 판을 쓰지 않게)
+overrides:
+  vitepress-react>vite: 8.3.8

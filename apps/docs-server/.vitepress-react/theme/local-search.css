@@ -1,0 +1,350 @@
+/* 검색 창 CSS — 기본 테마의 vp-local-search.scoped.css를 대신한다 (config.ts scopedLocalSearchCss, 명세 11-3 1).
+   원본 규칙과 같은 모양 · 같은 --vp-* 변수인데, 모든 선택자를 창 뿌리(.overlayRoot) 아래로 가뒀다:
+   원본은 이름만 scoped이고 `.shell` · `.title` · `.input` 같은 전역 클래스라 @madeleine/shell의 div.shell을 덮는다.
+   거꾸로 셸 CSS가 창 안으로 새는 것(.shell 격자 · 요소 button 규칙)은 맨 아래 "셸과 부딪힘"에서 되돌린다.
+   원본: vitepress-react 2.1.0 dist/client/theme-default/styles/components/vp-local-search.scoped.css — 판을 올리면 견줘 본다 */
+
+.overlayRoot {
+  position: fixed;
+  z-index: 1500; /* 원본 100 → 셸 머리 · 상태바(1400) 위 */
+  inset: 0;
+  display: flex;
+}
+
+.overlayRoot > .backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--vp-backdrop-bg-color);
+}
+
+.overlayRoot > .shell {
+  position: relative;
+  padding: var(--space-4); /* 원본 0.75rem */
+  margin: 4rem auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4); /* 원본 1rem */
+  background: var(--vp-local-search-bg);
+  width: min(100vw - 3.75rem, 56.25rem);
+  height: min-content;
+  max-height: min(100vh - 8rem, 56.25rem);
+  border: 1px solid var(--vp-c-divider); /* 원본에 없음 — 셸 상자(.card)처럼 1px 경계 */
+  border-radius: var(--radius-box); /* 원본 0.375rem */
+}
+
+@media not all and (min-width: 48rem) {
+  .overlayRoot > .shell {
+    margin: 0;
+    width: 100vw;
+    height: 100vh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+.overlayRoot .searchBar {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: var(--radius-control); /* 원본 0.25rem */
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-4);
+  cursor: text;
+}
+
+@media not all and (min-width: 48rem) {
+  .overlayRoot .searchBar {
+    padding: 0 0.5rem;
+  }
+}
+
+.overlayRoot .searchBar:focus-within {
+  border-color: var(--vp-c-brand-1);
+}
+
+.overlayRoot .searchIcon {
+  display: block;
+  font-size: 1.125rem;
+  margin: 0.5rem;
+  color: var(--vp-c-text-2);
+}
+
+@media not all and (min-width: 48rem) {
+  .overlayRoot .searchIcon {
+    display: none;
+  }
+}
+
+.overlayRoot .input {
+  padding: 0.375rem 0.75rem;
+  font: inherit;
+  font-size: var(--font-sm);
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--vp-c-text-1);
+}
+
+.overlayRoot .input::-webkit-search-cancel-button {
+  display: none;
+}
+
+@media not all and (min-width: 48rem) {
+  .overlayRoot .input {
+    padding: 0.375rem 0.25rem;
+  }
+}
+
+.overlayRoot .input::placeholder {
+  color: var(--vp-c-text-3);
+}
+
+.overlayRoot .actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.overlayRoot .actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--vp-c-text-2);
+  cursor: pointer;
+}
+
+.overlayRoot .actions button:not(:disabled):hover {
+  color: var(--vp-c-brand-1);
+}
+
+.overlayRoot .actions button.clearButton:disabled {
+  opacity: 0.37;
+  cursor: default;
+}
+
+.overlayRoot .spinner {
+  visibility: hidden;
+  margin: 0.5rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  border: 2px solid var(--vp-c-divider);
+  border-top-color: var(--vp-c-brand-1);
+  border-radius: 50%;
+}
+
+.overlayRoot .spinner.active {
+  visibility: visible;
+  animation: vp-local-search-loading 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlayRoot .spinner.active {
+    animation: none;
+  }
+}
+
+@keyframes vp-local-search-loading {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.overlayRoot .results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2); /* 원본 0.375rem */
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.overlayRoot .resultItem {
+  flex: none;
+}
+
+.overlayRoot .result {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: var(--radius-control); /* 원본 0.25rem */
+  line-height: 1;
+  border: 2px solid var(--vp-local-search-result-border);
+  text-decoration: none;
+  color: inherit;
+  background: var(--vp-local-search-result-bg);
+  outline: none;
+}
+
+.overlayRoot .result > .resultBody {
+  margin: var(--space-4); /* 원본 0.75rem */
+  width: 100%;
+  overflow: hidden;
+}
+
+@media not all and (min-width: 48rem) {
+  .overlayRoot .result > .resultBody {
+    margin: 0.5rem;
+  }
+}
+
+.overlayRoot .result.selected {
+  background: var(--vp-local-search-result-selected-bg);
+  border-color: var(--vp-local-search-result-selected-border);
+}
+
+.overlayRoot .result.selected .titles,
+.overlayRoot .result.selected .titleIcon {
+  color: var(--vp-c-brand-1) !important;
+}
+
+.overlayRoot .titles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.125rem 0;
+  color: var(--vp-c-text-2);
+}
+
+.overlayRoot .title {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.overlayRoot .titleText {
+  font-size: var(--font-sm);
+  color: inherit;
+}
+
+.overlayRoot .titleMain .titleText {
+  font-weight: 500;
+  color: var(--vp-c-text-1);
+}
+
+.overlayRoot .result.selected .titleMain .titleText {
+  color: var(--vp-c-brand-1);
+}
+
+.overlayRoot .titleIcon {
+  opacity: 0.5;
+  font-weight: 500;
+  color: var(--vp-c-brand-1);
+  font-size: var(--font-sm);
+}
+
+.overlayRoot .separatorIcon {
+  display: block;
+  opacity: 0.5;
+  font-size: var(--font-sm);
+}
+
+.overlayRoot .titles mark {
+  background-color: var(--vp-local-search-highlight-bg);
+  color: var(--vp-local-search-highlight-text);
+  border-radius: 0.125rem;
+  padding: 0 0.125rem;
+}
+
+.overlayRoot .noResults {
+  font-size: var(--font-sm);
+  text-align: center;
+  padding: var(--space-4);
+  color: var(--vp-c-text-2);
+  list-style: none;
+}
+
+.overlayRoot .noResults strong {
+  color: var(--vp-c-text-1);
+}
+
+.overlayRoot .shortcuts {
+  font-size: var(--font-2xs);
+  opacity: 75%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  line-height: 1.09375;
+  color: var(--vp-c-text-2);
+}
+
+.overlayRoot .shortcuts span {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+@media not all and (min-width: 48rem) {
+  .overlayRoot .shortcuts {
+    display: none;
+  }
+}
+
+.overlayRoot .shortcuts kbd {
+  background: rgba(128, 128, 128, 0.1);
+  border-radius: var(--radius-small);
+  padding: 0.1875rem 0.375rem;
+  min-width: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  vertical-align: middle;
+  border: 1px solid rgba(128, 128, 128, 0.15);
+  box-shadow: 0 2px 2px 0 rgba(0, 0, 0, 0.1);
+  font-family: inherit;
+  font-size: var(--font-2xs);
+}
+
+.overlayRoot .navigateIcon {
+  display: block;
+  font-size: var(--font-sm);
+}
+
+/* 좁은 창의 돌아가기 단추 칸 (원본: 768px 미만에서만) */
+.overlayRoot .actions.search-actions.before {
+  display: none;
+}
+
+@media not all and (min-width: 48rem) {
+  .overlayRoot .actions.search-actions.before {
+    display: flex;
+    align-items: center;
+  }
+}
+
+.overlayRoot .actions .backButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--vp-c-text-2);
+  cursor: pointer;
+}
+
+/* 셸과 부딪힘: 창의 div.shell에 @madeleine/shell shell.css의 `.shell`(격자 · 최소 높이) · 좁은 창 `.shell > *`가 걸린다 → 위의 flex 상자로 되돌린다.
+   (선택자 무게 .overlayRoot > .shell = 클래스 둘이라 셸의 클래스 하나를 이긴다) */
+.overlayRoot > .shell {
+  grid-template-columns: none;
+  min-height: 0;
+}
+/* 요소 button 규칙(base.css: 경계 · 바탕 · 올림 때 accent 경계)이 창 안 단추에 새지 않게 */
+.overlayRoot button:hover {
+  border-color: transparent;
+}
+.overlayRoot :is(.input, button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.overlayRoot .input:focus-visible {
+  outline: none; /* 칸은 searchBar:focus-within 경계로 보인다 */
+}

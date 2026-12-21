@@ -46,7 +46,14 @@ pnpm install
 pnpm start
 ```
 
-Open **http://127.0.0.1:19130** in your browser. Press `Ctrl+C` in the terminal to stop. The first start takes a few seconds longer, because it also builds the frontend and runs the database migrations.
+Open **http://127.0.0.1:19130** in your browser. Press `Ctrl+C` in the terminal to stop. The first start takes a few seconds longer, because it also builds the frontend and the docs, and runs the database migrations. The docs open at **http://127.0.0.1:19130/docs/**, in English or Korean by your browser.
+
+| Command | What it does |
+|---|---|
+| `pnpm start` | builds what changed (the screens, then the docs) and starts |
+| `pnpm build:screens` | builds the screens only, without starting. Stop the app first |
+| `pnpm build:docs` | builds the docs only. It can run while the app is on; reload to see them |
+| `pnpm restore` | goes back to the database from before an update |
 
 The install warns that two `@esbuild-kit` packages are no longer maintained. A development tool uses them internally, and you can ignore the warning.
 

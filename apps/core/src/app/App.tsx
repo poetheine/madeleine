@@ -24,7 +24,8 @@ import { Alone, aloneAt } from './alone'
 import { isCaptureReady } from './capture-ready'
 import { pageMap } from './map-slot'
 import { PERSONAS } from './personas'
-import { hasSidePanel, sideWidthOf } from './side-panel'
+import { SideGroups } from './side-groups'
+import { hasSidePanel, screenSideOf, sideWidthOf } from './side-panel'
 import { BUTTON, FORMS } from './ui-libraries'
 import { PRODUCT_NAME } from '@/shared/config'
 
@@ -64,6 +65,7 @@ function PersonaFrame({ children, Provider: data, inertNav }: { children?: React
   const nav = usePersonaNav(NAV, EDITION.onlyWorking)
   const scope = persona.scopeOf(pathname)
   const Body = persona.SideBody
+  const own = screenSideOf(persona.base, scope.to, pathname) // 화면이 제 몸을 주면 그것이 먼저 (키워드 · 링크, #201)
   return (
     <FocusModeProvider value={mode}>
       {/* 위젯 막대와 공통 메모는 페르소나 key의 밖 — 페르소나를 바꿔도 같은 칸 (docs/spec/spec-top-header.md 6절). 본문은 --rightside-w만큼 자리를 비워 둔다.
@@ -96,8 +98,8 @@ function PersonaFrame({ children, Provider: data, inertNav }: { children?: React
           personaKey={persona.id}
           inertNav={inertNav}
           nav={nav}
-          // 옆 패널: 머리 = 깊이 2 고르기 (이름은 정의가 줌: 작업 공간 · 거래소), 몸 = 정의의 SideBody (docs/design/design-persona-switch.md). 폭 손잡이는 시안용 더미 껍데기에는 없다 (#198)
-          side={side ? { label: persona.scope.label, scope: { label: persona.scope.label, items: persona.scope.items, current: scope, addLabel: persona.scope.addLabel }, body: <Body pathname={pathname} scope={scope} />, width: inertNav ? undefined : sideWidthOf(persona.id) } : null}
+          // 옆 패널: 머리 = 깊이 2 고르기 (이름은 정의가 줌: 작업 공간 · 거래소), 몸 = 화면이 준 묶음(선언의 side), 없으면 정의의 SideBody (docs/design/design-persona-switch.md). 폭 손잡이는 시안용 더미 껍데기에는 없다 (#198)
+          side={side ? { label: persona.scope.label, scope: { label: persona.scope.label, items: persona.scope.items, current: scope, addLabel: persona.scope.addLabel }, body: own ? <SideGroups groups={own} pathname={pathname} /> : <Body pathname={pathname} scope={scope} />, width: inertNav ? undefined : sideWidthOf(persona.id) } : null}
           // 위 줄: 메시지 줄(왼쪽, 페르소나 문구) + 탭 줄(오른쪽)을 한 영역으로. 페이지 제목과의 자리는 나중에 한 번 맞춘다
           topBar={
             <>

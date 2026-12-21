@@ -54,9 +54,13 @@ type Run = Awaited<ReturnType<typeof start>>
 const NOTICE = process.platform === 'darwin' || process.platform === 'win32' ? '' : `아직 시험하지 않은 운영체제다 (${process.platform}). 이어 간다\n`
 const shown = (r: Run) => {
   expect(r.out()).not.toContain(CANARY)
-  return r.out().replace(NOTICE, '')
+  return r.out().replace(NOTICE, '').replace(/(\(|· )\d+초\)/g, '$1N초)')
 }
-const hello = (data: string, guide: boolean) => greeting({ name: 'Madeleine', address: `http://127.0.0.1:${P}`, data, guide, bold: false })
+// 이 판에 문서 프로그램이 있으면 처음 켤 때 문서도 짓고, 안내가 문서 주소를 가리킨다
+const DOCS = () => existsSync(join(COPY, 'apps/docs-server/build.ts')) // 사본을 만든 뒤에 본다
+const hello = (data: string, guide: boolean) => greeting({ name: 'Madeleine', address: `http://127.0.0.1:${P}`, ...(DOCS() && { docs: `http://127.0.0.1:${P}/docs/` }), data, guide, bold: false })
+const docsSame = () => (DOCS() ? '  문서: 바뀐 것이 없어 그대로 둔다\n' : '')
+const docsLines = (n = 22) => (DOCS() ? `  문서를 짓는다 (처음 한 번)\n  문서를 지었다 (글 ${n}편 · N초)\n` : '')
 const both = async () => [await portTaken(P), await portTaken(P + 1)]
 const freed = () => vi.waitFor(async () => expect(await both()).toEqual([null, null]), { timeout: 15_000, interval: 50 })
 
@@ -83,6 +87,15 @@ describe('다 켜진 뒤의 글', () => {
       expect(of(g, true).replace(/\x1b\[\d+m/g, '')).toBe(of(g))
     }
   })
+  it('문서를 지었으면 처음 볼 글을 주소로 보인다 — 그 글이 있고, 80칸을 넘지 않는다', () => {
+    const docs = 'http://127.0.0.1:65530/docs/'
+    const at = (g: boolean) => greeting({ name: 'Madeleine', address: 'http://127.0.0.1:65530', docs, data: '~/.madeleine', guide: g, bold: false })
+    const pages = at(true).match(/\/docs\/\S+/g)!.map((u) => `docs/${u.slice('/docs/'.length)}.md`)
+    expect([pages.length, pages.filter((d) => !existsSync(join(COPY, d))), at(true).includes('.md')]).toEqual([4, [], false])
+    expect(at(false)).toContain(`문서 ${docs}ko/`)
+    const wide = (s: string) => [...s].reduce((w, c) => w + (/[\u1100-\uffdc]/.test(c) ? 2 : 1), 0)
+    for (const g of [true, false]) expect(at(g).split('\n').filter((l) => wide(l) > 80)).toEqual([])
+  })
   it('모르는 낱말은 쓰는 법을 말하고 끝난다', async () => {
     const h = home(null)
     const r = await start(h, {}, ['apps/core-api/start/start.cjs', '--quiet'])
@@ -98,7 +111,7 @@ describe('켜고 · 쓰고 · 끄고 · 다시 켜기', () => {
     writeFileSync(join(moved, 'config.json'), `{ "port": ${P} }`)
     const env = { MADELEINE_DATA_DIR: moved }
     const a = await start(h, env)
-    expect([a.up, shown(a)]).toEqual([true, `Madeleine 켜기\n  화면을 짓는다 (처음 한 번)\n  내장 DB를 처음 만든다 (몇 초 걸린다)\n${hello(moved, true)}\n`])
+    expect([a.up, shown(a)]).toEqual([true, `Madeleine 켜기\n  화면을 짓는다 (처음 한 번)\n  화면을 지었다 (N초)\n${docsLines()}  내장 DB를 처음 만든다 (몇 초 걸린다)\n${hello(moved, true)}\n`])
 
     const page = await ask(P, '/')
     expect([page.status, page.text.includes('<title>Madeleine</title>')]).toEqual([200, true])
@@ -126,7 +139,7 @@ describe('켜고 · 쓰고 · 끄고 · 다시 켜기', () => {
     expect(await a.done).toBe(posix ? 0 : 'SIGINT')
     await freed()
     const b = await start(h, env)
-    expect([b.up, shown(b), await words()]).toEqual([true, `Madeleine 켜기\n${hello(moved, false)}\n`, ['시험 하나', '시험 둘']])
+    expect([b.up, shown(b), await words()]).toEqual([true, `Madeleine 켜기\n  화면: 바뀐 것이 없어 그대로 둔다\n${docsSame()}${hello(moved, false)}\n`, ['시험 하나', '시험 둘']])
     b.signal('SIGTERM')
     await b.done
     await freed()

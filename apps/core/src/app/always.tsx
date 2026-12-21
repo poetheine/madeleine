@@ -30,6 +30,12 @@ const DevDataTableScrollbarPage =
 const [shellBare] = import.meta.env.DEV ? Object.values(import.meta.glob<{ DevShellBarePage: ComponentType }>('../pages/dev-shell-bare/index.ts')) : []
 const DevShellBarePage = shellBare ? lazy(() => shellBare().then((m) => ({ default: m.DevShellBarePage }))) : null
 
+// 키워드 · 링크 화면의 옆 패널 몸 (#201) — 어느 페르소나에서나 같다. 고리는 지금 Lens의 앞머리로 (/gliam/writer/keywords)
+const KEYWORD_SIDE = [
+  { label: '키워드', items: [{ path: 'keywords', label: '모든 키워드' }] },
+  { label: '링크', items: [{ path: 'links', label: '모든 링크' }] },
+]
+
 const shellOnly = (p: PersonaDef) => p.contentReady === false // 껍데기만 있는 페르소나 (트레이더 · 직장인 · 선생님 · 학생 · 엄마 · 아빠)
 
 // 정의 파일(schemas/pages)이 그리는 화면. 앞머리 아래를 통째로 받는 라우트(persona-rest)가 그린다
@@ -69,11 +75,12 @@ export const ALWAYS = {
       { id: 'memo-hop', path: '<앱>/memo', apps: ['cns'], name: '메모 (Lens 없는 주소)', element: <MemoHop />, shell: false, hop: true, note: '이 탭의 페르소나의 메모로, 셸 없이 넘긴다' },
     ],
   },
-  // 키워드 · 링크: 어느 페르소나에서도 같은 화면 (docs/design/design-reserved-routes.md 8절 3(가), 이슈 #64). 링크는 키워드 화면의 머리에서 간다
+  // 키워드 · 링크: 어느 페르소나에서도 같은 화면 (docs/design/design-reserved-routes.md 8절 3(가), 이슈 #64). 링크는 키워드 화면의 머리에서 간다.
+  // 옆 패널의 몸도 화면의 것(side) — 페르소나의 몸 대신 (#201). CEO의 정의(schemas/personas/ceo.json)의 side · sideMore는 CEO의 다른 화면(홈 …)의 몸이라 그대로 둔다
   keywords: {
     screens: [
-      { id: 'keywords', path: '<앱>/<Lens>/keywords', name: '키워드', element: <CommonPage path="keywords" tabs={TABS} />, bar: { at: 'end', icon: 'hashtag', title: '키워드 · 링크', also: ['links'] }, source: 'schemas/pages/ceo/keywords.json' },
-      { id: 'links', path: '<앱>/<Lens>/links', name: '링크', element: <CommonPage path="links" tabs={TABS} />, via: ['키워드 화면의 머리'], source: 'schemas/pages/ceo/links.json' },
+      { id: 'keywords', path: '<앱>/<Lens>/keywords', name: '키워드', element: <CommonPage path="keywords" tabs={TABS} />, bar: { at: 'end', icon: 'hashtag', title: '키워드 · 링크', also: ['links'] }, side: KEYWORD_SIDE, source: 'schemas/pages/ceo/keywords.json' },
+      { id: 'links', path: '<앱>/<Lens>/links', name: '링크', element: <CommonPage path="links" tabs={TABS} />, side: KEYWORD_SIDE, via: ['키워드 화면의 머리', '키워드 · 링크 화면의 옆 패널'], source: 'schemas/pages/ceo/links.json' },
     ],
   },
   // 앱마다 — 그 앱의 표와 공통 표의 지운 줄 (plan-route-rule.md 5-6절). 페르소나 정의가 아니라 껍데기가 늘 둔다 (spec-parent-data.md 14절)

@@ -3,7 +3,7 @@ import { useLocation } from 'react-router'
 import { getSingle, type Row } from '@/entities/page-data'
 import { baseOf, isCommonPath, resolveActivity, type PersonaDef, type ScopeItem } from '@madeleine/foundry/persona'
 import { DATA_CHANGED } from '@/widgets/schema-views'
-import { SideGroup, SideLink } from '@madeleine/shell'
+import { SideGroups } from '../../side-groups'
 import type { PersonaSpec } from './types'
 import { PRODUCT_NAME } from '@/shared/config'
 
@@ -95,22 +95,8 @@ export function fromSpec(spec: PersonaSpec): PersonaDef {
   }
 
   function SideBody({ pathname, scope }: { pathname: string; scope: ScopeItem }) {
-    return (
-      <>
-        {sideGroups.map((g) => (
-          <SideGroup key={g.label} label={g.label}>
-            {g.items.map((i) => {
-              const to = resolveActivity(i.path, scope.to, base)
-              return (
-                <SideLink key={i.path} to={to} active={pathname === to}>
-                  {i.label}
-                </SideLink>
-              )
-            })}
-          </SideGroup>
-        ))}
-      </>
-    )
+    const groups = sideGroups.map((g) => ({ label: g.label, items: g.items.map((i) => ({ label: i.label, to: resolveActivity(i.path, scope.to, base) })) }))
+    return <SideGroups groups={groups} pathname={pathname} />
   }
 
   function StatusItems() {
