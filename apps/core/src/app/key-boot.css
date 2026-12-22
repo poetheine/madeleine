@@ -1,0 +1,21 @@
+/* 열쇠가 없을 때의 판 (key-boot.ts). 앱 위를 덮고, 글 한 줄과 까닭 한 줄만 */
+.key-needed {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--page-y) var(--page-x);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-family);
+  text-align: center;
+}
+.key-needed p {
+  margin: 0;
+  max-width: 40rem;
+  color: var(--muted);
+}

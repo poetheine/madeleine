@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AGAIN, greeting } from '../../core-api/start/greet.ts'
 import { portTaken } from '../../core-api/start/ports-free.ts'
 import { USER_MARK } from '../../../packages/db/src/user-dir.ts'
+import { plantSeat } from './key-seat'
 import { publicCopy } from './public-copy'
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 }) // 다른 시험과 함께 돌면 몇 배로 걸린다
@@ -38,9 +39,17 @@ afterAll(() => {
   rmSync(TMP, { recursive: true, force: true })
 })
 
+// 열쇠 (docs/security/security-local-key.md KEY19): 홈마다 자료 폴더 밖의 임시 열쇠 폴더 하나, 켤 때마다 그 사이트의 브라우저 자리 하나. 아래 ask가 번호에 맞는 자리를 싣는다
+const keyDirs = new Map<string, string>()
+const seats = new Map<number, Record<string, string>>()
+const keysOf = (h: string) => keyDirs.get(h) ?? (keyDirs.set(h, join(TMP, 'keys', String(keyDirs.size))), keyDirs.get(h)!)
+
 // 켠다. 다 켜졌거나 끝났을 때 돌려준다
 async function start(h: string, env: Record<string, string> = {}, args = ['apps/core-api/start/start.cjs'], upWhen = AGAIN) {
-  const c = spawn(process.execPath, args, { cwd: COPY, env: { PATH: process.env.PATH!, HOME: h, USERPROFILE: h, ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+  const team = args.some((a) => a.endsWith('server.ts')) && env.MADELEINE_SITE !== 'author'
+  const seat = plantSeat(keysOf(h), team ? 'team' : 'author', team ? P + 3 : P)
+  for (const port of team ? [P + 3, P + 4] : [P, P + 1]) seats.set(port, seat)
+  const c = spawn(process.execPath, args, { cwd: COPY, env: { PATH: process.env.PATH!, HOME: h, USERPROFILE: h, MADELEINE_KEYS_DIR: keysOf(h), ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
   all.add(c)
   let out = ''
   const done = new Promise<number | string | null>((r) => c.once('close', (code, signal) => r(code ?? signal)))
@@ -54,20 +63,22 @@ type Run = Awaited<ReturnType<typeof start>>
 const NOTICE = process.platform === 'darwin' || process.platform === 'win32' ? '' : `아직 시험하지 않은 운영체제다 (${process.platform}). 이어 간다\n`
 const shown = (r: Run) => {
   expect(r.out()).not.toContain(CANARY)
-  return r.out().replace(NOTICE, '').replace(/(\(|· )\d+초\)/g, '$1N초)')
+  return r.out().replace(NOTICE, '').replace(/(\(|· )\d+초\)/g, '$1N초)').replace(/#k=[A-Za-z0-9_-]{43}/g, '#k=KEY')
 }
 // 이 판에 문서 프로그램이 있으면 처음 켤 때 문서도 짓고, 안내가 문서 주소를 가리킨다
 const DOCS = () => existsSync(join(COPY, 'apps/docs-server/build.ts')) // 사본을 만든 뒤에 본다
-const hello = (data: string, guide: boolean) => greeting({ name: 'Madeleine', address: `http://127.0.0.1:${P}`, ...(DOCS() && { docs: `http://127.0.0.1:${P}/docs/` }), data, guide, bold: false })
+const hello = (data: string, guide: boolean) => greeting({ name: 'Madeleine', address: `http://127.0.0.1:${P}`, open: `http://127.0.0.1:${P}/#k=KEY`, ...(DOCS() && { docs: `http://127.0.0.1:${P}/docs/` }), data, guide, bold: false })
 const docsSame = () => (DOCS() ? '  문서: 바뀐 것이 없어 그대로 둔다\n' : '')
-const docsLines = (n = 22) => (DOCS() ? `  문서를 짓는다 (처음 한 번)\n  문서를 지었다 (글 ${n}편 · N초)\n` : '')
+// 사본의 docs/ 글 수 (점 이름은 빼고) — 판마다 글이 늘어도 맞게
+const pagesIn = (dir: string): number => readdirSync(dir, { withFileTypes: true }).reduce((n, e) => (e.name.startsWith('.') ? n : e.isDirectory() ? n + pagesIn(join(dir, e.name)) : n + (e.name.endsWith('.md') ? 1 : 0)), 0)
+const docsLines = (n = pagesIn(join(COPY, 'docs'))) => (DOCS() ? `  문서를 짓는다 (처음 한 번)\n  문서를 지었다 (글 ${n}편 · N초)\n` : '')
 const both = async () => [await portTaken(P), await portTaken(P + 1)]
 const freed = () => vi.waitFor(async () => expect(await both()).toEqual([null, null]), { timeout: 15_000, interval: 50 })
 
 // fetch는 Host · Origin을 정하지 못하게 한다
 const ask = (port: number, path: string, { method = 'GET', headers = {}, body }: { method?: string; headers?: Record<string, string>; body?: object } = {}) =>
   new Promise<{ status: number; text: string }>((done, fail) => {
-    const req = request({ host: '127.0.0.1', port, path, method, headers: { host: `127.0.0.1:${port}`, ...(body && { 'content-type': 'application/json' }), ...headers } }, (res) => {
+    const req = request({ host: '127.0.0.1', port, path, method, headers: { host: `127.0.0.1:${port}`, ...(body && { 'content-type': 'application/json' }), ...(path.startsWith('/api/') && seats.get(port)), ...headers } }, (res) => {
       let text = ''
       res.on('data', (d) => (text += d)).on('end', () => done({ status: res.statusCode!, text }))
     })
@@ -77,7 +88,7 @@ const addWord = (port: number, term: string, origin: string) => ask(port, '/api/
 const words = async (port = P) => (JSON.parse((await ask(port, '/api/data/portal.keywords')).text) as { term: string }[]).map((r) => r.term)
 
 describe('다 켜진 뒤의 글', () => {
-  const of = (guide: boolean, bold = false) => greeting({ name: 'Madeleine', address: 'http://127.0.0.1:19130', data: '~/.madeleine', guide, bold })
+  const of = (guide: boolean, bold = false) => greeting({ name: 'Madeleine', address: 'http://127.0.0.1:19130', open: `http://127.0.0.1:19130/#k=${'Q'.repeat(43)}`, data: '~/.madeleine', guide, bold })
   it('안내가 가리키는 글이 모두 있고, 80칸을 넘지 않는다. 굵은 글씨를 걷으면 같은 글이다', () => {
     const docs = of(true).match(/docs\/\S+\.md/g)!
     expect([docs.length, docs.filter((d) => !existsSync(join(COPY, d)))]).toEqual([4, []])
@@ -195,6 +206,92 @@ describe('켜고 · 쓰고 · 끄고 · 다시 켜기', () => {
     await b.done
     await freed()
     expect(readdirSync(join(COPY, 'apps/core/dist'))).toEqual(['start'])
+  })
+})
+
+// 열쇠 (docs/security/security-local-key.md): 기본 자리 · 켤 때의 한 줄 · pnpm open · pnpm api · pnpm key --reset
+describe('열쇠', () => {
+  const cli = (h: string, ...args: string[]) =>
+    new Promise<{ code: number | null; out: string }>((done) => {
+      const c = spawn(process.execPath, ['apps/core-api/start/start.cjs', ...args], { cwd: COPY, env: { PATH: process.env.PATH!, HOME: h, USERPROFILE: h }, stdio: ['ignore', 'pipe', 'pipe'] })
+      all.add(c)
+      let out = ''
+      for (const s of [c.stdout!, c.stderr!]) s.on('data', (d: Buffer) => (out += d))
+      c.once('close', (code) => done({ code, out }))
+    })
+  const enter = (k: string, headers: Record<string, string> = { origin: `http://127.0.0.1:${P}`, 'sec-fetch-site': 'same-origin' }) =>
+    new Promise<{ status: number; cookie: string; text: string }>((done, fail) => {
+      const req = request({ host: '127.0.0.1', port: P, path: '/api/key/enter', method: 'POST', headers: { host: `127.0.0.1:${P}`, 'content-type': 'application/json', ...headers } }, (res) => {
+        let text = ''
+        res.on('data', (d) => (text += d)).on('end', () => done({ status: res.statusCode!, cookie: String(res.headers['set-cookie'] ?? ''), text }))
+      })
+      req.on('error', fail).end(JSON.stringify({ k }))
+    })
+  const seatOf = (r: { cookie: string; text: string }) => ({ cookie: r.cookie.split(';')[0], 'x-madeleine-key': (JSON.parse(r.text) as { b: string }).b })
+
+  it('KEY9 · KEY10 · KEY4 · KEY6 · KEY13 · KEY14 · KEY16: 자료 폴더의 keys/(0700 · 0600 · 해시만), 켤 때 값은 한 번, 한 번 주소 · pnpm open · pnpm api · pnpm key --reset', async () => {
+    const h = home()
+    const data = join(h, '.madeleine')
+    const keyDir = join(data, 'keys')
+    const run = async () => {
+      const c = spawn(process.execPath, ['apps/core-api/start/start.cjs'], { cwd: COPY, env: { PATH: process.env.PATH!, HOME: h, USERPROFILE: h }, stdio: ['ignore', 'pipe', 'pipe'] })
+      all.add(c)
+      let out = ''
+      const done = new Promise((r) => c.once('close', r))
+      await new Promise<void>((ok, bad) => {
+        for (const st of [c.stdout!, c.stderr!]) st.on('data', (d: Buffer) => ((out += d), out.includes(AGAIN) && ok()))
+        void done.then(() => bad(new Error(out)))
+      })
+      return { out, stop: async () => (c.kill('SIGTERM'), await done) }
+    }
+    const a = await run()
+    const keys = a.out.match(/#k=([A-Za-z0-9_-]{43})/g) ?? []
+    expect(keys.length).toBe(1) // KEY10: 터미널에 한 번
+    const k = keys[0].slice(3)
+    // KEY9: 자리 · 권한 · 해시만. 공개판에는 재생기 열쇠가 없다
+    expect(readdirSync(keyDir).sort()).toEqual(['author-agent.json', 'author.json'])
+    if (posix) expect([statSync(keyDir).mode & 0o777, statSync(join(keyDir, 'author.json')).mode & 0o777, statSync(join(keyDir, 'author-agent.json')).mode & 0o777]).toEqual([0o700, 0o600, 0o600])
+    // KEY4: 이 화면에서 보낸 것만 · 틀린 값 100번 뒤에도 맞는 값 · 두 번째는 401
+    expect([(await enter(k, {})).status, (await enter(k, { origin: 'http://example.invalid', 'sec-fetch-site': 'same-origin' })).status]).toEqual([403, 403])
+    for (let i = 0; i < 100; i++) expect((await enter('W'.repeat(43))).status).toBe(401)
+    const first = await enter(k)
+    expect([first.status, (await enter(k)).status]).toEqual([200, 401])
+    // KEY6: 쿠키의 꼴
+    expect(first.cookie.replace(/=[A-Za-z0-9_-]{43};/, '=A;')).toBe(`madeleine-${P}=A; Path=/api; HttpOnly; SameSite=Strict; Max-Age=2592000`)
+    const seat = seatOf(first)
+    expect(readFileSync(join(keyDir, 'author.json'), 'utf8').includes(seat.cookie.split('=')[1]) || readFileSync(join(keyDir, 'author.json'), 'utf8').includes(seat['x-madeleine-key'])).toBe(false)
+    expect((await ask(P, '/api/pages', { headers: seat })).status).toBe(200)
+    // pnpm open: 새 한 번 주소 (값은 그 줄에만)
+    const opened = await cli(h, 'open')
+    const k2 = /#k=([A-Za-z0-9_-]{43})/.exec(opened.out)![1]
+    expect([opened.code, (await enter(k2)).status, (await enter(k2)).status]).toEqual([0, 200, 401])
+    // pnpm api (KEY13): 값을 찍지 않는다 · 다른 주소는 거절 · 이 화면에서만 여는 문은 열리지 않는다
+    const agent = (JSON.parse(readFileSync(join(keyDir, 'author-agent.json'), 'utf8')) as { key: string }).key
+    const pages = await cli(h, 'api', 'GET', '/api/pages')
+    expect([pages.code, pages.out.includes('"pages"'), pages.out.includes(agent)]).toEqual([0, true, false])
+    for (const bad of ['http://example.invalid/api/pages', '//example.invalid/api/pages', '/api/../x', '/docs/']) expect([bad, (await cli(h, 'api', 'GET', bad)).code]).toEqual([bad, 1])
+    const pressed = await cli(h, 'api', 'POST', '/api/home/ceo/save', '{}')
+    expect([pressed.code, pressed.out.includes('403'), pressed.out.includes(agent)]).toEqual([1, true, false])
+    expect((await ask(P, '/api/pages', { headers: { authorization: `Bearer ${agent}`, origin: `http://127.0.0.1:${P}` } })).status).toBe(403) // 브라우저 머리를 꾸미면 받지 않는다
+    expect((await ask(P, '/api/pages', { headers: { authorization: `Bearer ${agent}`, 'sec-fetch-site': 'same-origin' } })).status).toBe(403)
+    // KEY5: 화면 서버는 바깥으로 나가는 요청에 이 화면의 주소를 싣지 않게 한다
+    const policy = await new Promise<string | undefined>((done, fail) => request({ host: '127.0.0.1', port: P, path: '/', headers: { host: `127.0.0.1:${P}` } }, (res) => (res.resume(), done(res.headers['referrer-policy'] as string | undefined))).on('error', fail).end())
+    expect(policy).toBe('no-referrer')
+    // KEY16: 껐다 켜도 자리는 산다
+    await a.stop()
+    await freed()
+    const b = await run()
+    expect((await ask(P, '/api/pages', { headers: seat })).status).toBe(200)
+    // KEY14: 무르면 다시 켜지 않아도 옛 자리 · 옛 에이전트 열쇠 · 켤 때의 한 번 주소가 401. 명령은 새 열쇠를 읽는다
+    const k3 = /#k=([A-Za-z0-9_-]{43})/.exec(b.out)![1]
+    const reset = await cli(h, 'key', '--reset')
+    expect([reset.code, reset.out.includes(agent)]).toEqual([0, false])
+    expect([(await ask(P, '/api/pages', { headers: seat })).status, (await ask(P, '/api/pages', { headers: { authorization: `Bearer ${agent}` } })).status, (await enter(k3)).status, (await cli(h, 'api', 'GET', '/api/pages')).code]).toEqual([401, 401, 401, 0])
+    // KEY11: 401의 몸 · 머리
+    const no = await ask(P, '/api/no-such-route', { headers: { cookie: '' } })
+    expect([no.status, no.text]).toEqual([401, '{"detail":"열쇠가 없거나 맞지 않는다"}'])
+    await b.stop()
+    await freed()
   })
 })
 

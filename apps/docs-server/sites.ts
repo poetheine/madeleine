@@ -28,4 +28,13 @@ const DRESS = ['apps/docs-server/', 'packages/shell/', 'packages/icons/', 'packa
 
 export const SITES: readonly DocsSite[] = [{ id: 'docs', prefix: '/docs/', src: 'docs', scope: ['docs/', ...DRESS] }]
 
-export const policyOf = (site: DocsSite) => site.policy ?? STRICT_POLICY
+// Chrome 개발자 도구가 열릴 때 스스로 찾는 파일 (자동 작업 공간 폴더, Chrome 135~). 우리는 내주지 않는다(폴더 경로가 드러난다) — 404로 답한다.
+// connect-src 'none'이면 이 요청이 막혀 콘솔에 오류가 뜨므로, 쪽을 내준 우리 출처의 이 경로 하나만 연다 (security-docs-on-site.md DS5-1)
+export const DEVTOOLS_PATH = '/.well-known/appspecific/com.chrome.devtools.json'
+const LOCAL_ORIGIN = /^http:\/\/(?:127\.0\.0\.1|localhost):\d{2,5}$/
+
+// origin: 쪽을 내준 출처(http://127.0.0.1:<포트>). 맞는 꼴이면 connect-src 'none'을 그 출처의 DEVTOOLS_PATH 하나로 바꾼다. 아니면 그대로
+export const policyOf = (site: DocsSite, origin: string | null = null) => {
+  const policy = site.policy ?? STRICT_POLICY
+  return origin !== null && LOCAL_ORIGIN.test(origin) ? policy.replace("connect-src 'none'", `connect-src ${origin}${DEVTOOLS_PATH}`) : policy
+}

@@ -9,7 +9,7 @@ import type { Door, OpenPart, Part, Road, Routes } from '@madeleine/gate'
 export const BASE = '/api'
 const REPO = new URL('../../../../', import.meta.url)
 const SOCKET_PART = 'terminal' // WebSocket은 문지기를 지나지 않으므로 이 묶음만 연다
-const INSIDE_ROUTES = ['GET /services/_card', 'POST /voice/cue'] // 문이 길 안에만 있는 길은 이 둘뿐
+const INSIDE_ROUTES = ['GET /services/_card', 'POST /voice/cue', 'POST /key/enter', 'POST /key/ticket'] // 문이 길 안에만 있는 길은 이 넷뿐 (열쇠의 둘은 key-routes.ts)
 
 const PART_NAME = /^[a-z][a-z0-9-]*$/
 const PREFIX = /^(\/[a-z][a-z0-9-]*)+$/
@@ -100,7 +100,9 @@ export function assembler(app: Hono<any, any, any>) {
     },
 
     // 다 건 뒤 한 번: 문지기가 맨 앞이고, 나머지는 모두 문을 적은 길인가
-    seal() {
+    // keyless = 열쇠 없이 받는 길 (gate/key.ts KEYLESS). 걸려 있고 문이 길 안에 있어야 한다 — 목록에만 있고 길이 없거나, 느슨한 문으로 걸린 것을 켤 때 잡는다
+    seal(keyless: readonly string[] = []) {
+      for (const route of keyless) if (doors.get(route)?.kind !== 'inside') throw new Error(`열쇠 없이 받는 길이 걸리지 않았거나 문이 길 안에 있지 않다: 「${route}」`)
       const [gate, ...routes] = app.routes
       if (gate?.method !== 'ALL' || gate.path !== `${BASE}/*`) throw new Error(`문지기보다 먼저 걸린 길이 있다: 「${gate?.method} ${gate?.path}」`)
       const seen = new Set<string>()

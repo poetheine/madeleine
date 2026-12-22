@@ -25,6 +25,10 @@ Look for the text in your terminal. The messages are in Korean.
 
 If yours is not here, open an [issue](https://github.com/poetheine/madeleine/issues) with the text from the terminal and your operating system.
 
+### The screen says a key is needed
+
+Open the `#k=…` address from the terminal where the app is running, in this browser. If it is older than 10 minutes or was used already, run `pnpm open` in the `madeleine` folder for a new one. Use the `127.0.0.1` address, not `localhost`: the two keep separate keys.
+
 ### How do I change the port?
 
 Write this in `~/.madeleine/config.json` and start again. Create the file if it is not there.

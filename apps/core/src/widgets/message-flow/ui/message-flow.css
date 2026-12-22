@@ -1,0 +1,31 @@
+/* 메시지 흐름 (widgets/message-flow). 모양 값은 tokens.css의 이름만 */
+.message-flow { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.message-flow__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.message-flow__item { display: flex; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 160px; } /* 화면 밖 메시지는 그리기를 미룬다 */
+.message-flow__box { flex: 1; min-width: 0; padding: var(--space-4) var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-box); background: var(--panel); display: flex; flex-direction: column; gap: var(--space-3); }
+/* 사람: 오른쪽으로 들이고 푸른 띠 · 어시스턴트: 왼쪽 판 · 시스템: 점선 */
+.message-flow__item--human { padding-left: var(--page-x); }
+.message-flow__item--human .message-flow__box { background: color-mix(in srgb, var(--accent) 7%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); box-shadow: inset 3px 0 0 var(--accent); }
+.message-flow__item--assistant { padding-right: var(--page-x); }
+.message-flow__item--system .message-flow__box { border-style: dashed; background: transparent; }
+.message-flow__head { display: flex; align-items: baseline; gap: var(--space-3); font-size: var(--font-xs); color: var(--muted); }
+.message-flow__sender { font-weight: 700; color: var(--text); }
+.message-flow__item--human .message-flow__sender { color: var(--accent); }
+.message-flow__part-note { margin: 0; font-size: var(--font-sm); color: var(--muted); }
+/* 낱말 하나 표시 (요약 · 곁가지 …) · 흐린 줄 · 가린 곳 (㉯ 세션 기록 보기가 쓴다) */
+.message-flow__tag { padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-pill); font-size: var(--font-2xs); color: var(--muted); }
+.message-flow__item--dim .message-flow__box { opacity: var(--stale-opacity); }
+.message-flow__hidden { color: var(--msg-warn-fg); }
+.message-flow__files { margin: 0; padding-top: var(--space-2); border-top: 1px dashed var(--line); font-size: var(--font-xs); color: var(--muted); overflow-wrap: anywhere; }
+/* 처리 과정 탭 (layout="tabs", ㉯ 세션 기록 보기만 — spec-conversation-viewers 15-4): 답 아래 같은 상자 안. 처음엔 탭 줄만. 줄의 모양은 셸 shell.css의 .open-tabs */
+.message-flow__tabs { min-width: 0; }
+.message-flow__tab-name { font-family: var(--font-mono, ui-monospace, monospace); }
+.message-flow__tab-count { color: var(--muted); font-size: var(--font-2xs); font-variant-numeric: tabular-nums; }
+.message-flow__panel { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding-top: var(--space-3); }
+.message-flow__more { display: flex; justify-content: center; }
+.message-flow__more button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 720px) {
+  .message-flow__item--human { padding-left: var(--space-4); }
+  .message-flow__item--assistant { padding-right: 0; }
+  .message-flow__box { padding: var(--space-3) var(--space-4); }
+}

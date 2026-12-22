@@ -7,7 +7,7 @@ How to have Madeleine start when you log in to your computer. You do not need th
 ## Before you do it
 
 - Start it yourself with `pnpm start` **at least once** first, so that you see the first build and the creation of the database go well.
-- **An app without a sign-in will be running all the time.** While it runs, other programs and other user accounts on this computer can reach your data. We do not suggest this on a computer you share.
+- **The app will be running all the time.** While it runs at login, other user accounts cannot reach your data without the key, but programs under your own account can. There is no terminal to show the key: run `pnpm open` in the app folder and open the address it prints.
 - Run all commands below in the `madeleine` folder you cloned. If you move that folder later, set this up again.
 
 ## macOS
@@ -83,7 +83,7 @@ Remove-Item "$([Environment]::GetFolderPath('Startup'))\madeleine.cmd"
 
 ## See whether it works
 
-Log out, log in again, and open http://127.0.0.1:19130. If it does not open, look at the log file above on macOS, or at the terminal window on Windows, and find the same message in the [FAQ](./faq.md#it-does-not-start).
+Log out, log in again, run `pnpm open` in the `madeleine` folder, and open the address it prints (later, http://127.0.0.1:19130 is enough in that browser). If it does not open, look at the log file above on macOS, or at the terminal window on Windows, and find the same message in the [FAQ](./faq.md#it-does-not-start).
 
 ## When you update
 

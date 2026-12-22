@@ -4,7 +4,9 @@
 //   듣는 탭이 닫히거나 구독자가 0이 되면 잠금이 풀려 기다리던 다음 탭이 이어받아 다시 연다. 탭이 보이는지로 끊고 잇지 않는다.
 // 물러서기: navigator.locks나 BroadcastChannel이 없으면 탭마다 직접 연결 (예전 동작).
 // 다시 붙기는 예전 코드와 같은 결: 브라우저가 붙이다 닫히면(CLOSED) 1 ~ 30초 간격으로 다시 열고, 어느 탭이든 다시 보이면 바로.
+// 열쇠: 여는 때마다 30초 · 한 번 표를 새로 받아 주소에 싣는다(env.ticket — docs/security/security-local-key.md KEY8). 표를 못 받으면 닫힌 것과 같이 기다렸다 다시
 // 시험: apps/core/test/shared-event-source.test.ts
+import { keyTicketUrl } from './key'
 
 export type SharedStreamHandlers = {
   // 이름 붙은 사건 (events에 적은 것만)
@@ -50,6 +52,7 @@ export type StreamEnv = {
   doc?: DocLike
   setTimeout: (fn: () => void, ms: number) => number
   clearTimeout: (id: number | undefined) => void
+  ticket?: (url: string) => Promise<string | null> // 열 주소에 표를 붙인다. 없으면 주소 그대로
 }
 
 // 탭 사이 글
@@ -80,6 +83,7 @@ export function createSharedStreams(env: StreamEnv) {
     let stopped = false
     let leading = false
     let es: SourceLike | undefined
+    let asking = false // 표를 받는 중 (그 사이에 두 번 열지 않게)
     let retry: number | undefined
     let wait = 1000
     let release: (() => void) | undefined
@@ -110,9 +114,30 @@ export function createSharedStreams(env: StreamEnv) {
       bc?.postMessage(m)
     }
 
+    const later = () => {
+      retry = env.setTimeout(connect, wait)
+      wait = Math.min(wait * 2, 30_000)
+    }
     const connect = () => {
-      if (stopped || !leading || !ES) return
-      const src = new ES(url)
+      if (stopped || !leading || !ES || asking) return
+      if (!env.ticket) return open(url)
+      asking = true
+      env.ticket(url).then(
+        (u) => {
+          asking = false
+          if (stopped || !leading || es) return
+          if (u) open(u)
+          else later()
+        },
+        () => {
+          asking = false
+          if (!stopped && leading && !es) later()
+        },
+      )
+    }
+    const open = (at: string) => {
+      if (!ES) return
+      const src = new ES(at)
       es = src
       src.addEventListener('open', () => {
         wait = 1000
@@ -126,13 +151,12 @@ export function createSharedStreams(env: StreamEnv) {
         if (src.readyState !== ES.CLOSED) return // 브라우저가 다시 붙는 중
         src.close()
         if (es === src) es = undefined
-        retry = env.setTimeout(connect, wait)
-        wait = Math.min(wait * 2, 30_000)
+        later()
       }
     }
     // 닫혀서 기다리는 중이면 바로 다시 연다
     const kick = () => {
-      if (stopped || !leading || es) return
+      if (stopped || !leading || es || asking) return
       env.clearTimeout(retry)
       wait = 1000
       connect()
@@ -220,6 +244,7 @@ const browserEnv = (): StreamEnv => ({
   doc: typeof document === 'undefined' ? undefined : document,
   setTimeout: (fn, ms) => window.setTimeout(fn, ms),
   clearTimeout: (id) => window.clearTimeout(id),
+  ticket: keyTicketUrl,
 })
 
 let browser: ReturnType<typeof createSharedStreams> | undefined

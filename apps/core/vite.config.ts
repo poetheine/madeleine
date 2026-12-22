@@ -62,7 +62,8 @@ export default defineConfig(async ({ command, mode, isPreview }) => {
     cors: false,
     proxy: { '/api': { target: `http://127.0.0.1:${site.api}`, ws: true } }, // ws: 웹 터미널 /api/term (docs/spec/spec-agent-space-live.md 1단계)
     // 남의 사이트가 이 화면을 틀(iframe)에 끼워 클릭을 끌어내지 못하게 (docs/security/security-two-sites.md 5절 6). 앱 · 시안 어디에도 틀을 쓰지 않는다
-    headers: { 'Content-Security-Policy': "frame-ancestors 'none'", 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff' },
+    // Referrer-Policy: 바깥으로 나가는 요청에 이 화면의 주소를 싣지 않는다 — 한 번 주소의 #k=는 원래 실리지 않지만 한 겹 더 (docs/security/security-local-key.md KEY5)
+    headers: { 'Content-Security-Policy': "frame-ancestors 'none'", 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' },
   }
   return {
     plugins: [react(), upgradeGuard, ...docs, ...(command === 'serve' && !isPreview ? [watchPlans] : [])],

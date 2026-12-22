@@ -56,8 +56,8 @@ async function checkPorts(dir: string) {
   }
 }
 
-// 켜졌다는 말을 받으면 끝난다. 그 앞에 꺼지면 까닭은 자식이 이미 말했다
-function startApi(): Promise<void> {
+// 켜졌다는 말을 받으면 끝난다. 그 말에 한 번 주소의 값이 실려 온다(IPC — 인자 · 환경 변수 · 기록에 싣지 않는다, KEY10). 그 앞에 꺼지면 까닭은 자식이 이미 말했다
+function startApi(): Promise<string | undefined> {
   let said = false
   child = startChild(join(ROOT, 'apps/core-api/src/server.ts'), ['--by-start'], {
     say(line, bad) {
@@ -66,7 +66,10 @@ function startApi(): Promise<void> {
     },
   })
   return new Promise((done) => {
-    child!.on('message', (m) => m === 'ready' && done())
+    child!.on('message', (m: unknown) => {
+      const ready = m as { t?: unknown; open?: unknown } | null
+      if (ready?.t === 'ready') done(typeof ready.open === 'string' && /^[A-Za-z0-9_-]{43}$/.test(ready.open) ? ready.open : undefined)
+    })
     child!.on('error', () => undefined) // 뒤이어 close가 온다
     child!.on('close', (code, signal) => {
       if (stopping) return
@@ -103,13 +106,13 @@ async function main() {
   if (stopping) return stopping
   await docsStep({ say, stopping: () => stopping !== null }) // 화면 다음 차례. 못 지어도 앱은 켠다
   if (stopping) return stopping
-  await startApi()
+  const openKey = await startApi()
   await startWeb()
   const { given, from } = bookPlaces()
   if (stopping) return stopping
   const bold = process.stdout.isTTY === true && !process.env.NO_COLOR
   const docs = await docsAddress(ADDRESS)
-  console.log(greeting({ name: PRODUCT_NAME, address: ADDRESS, docs, docsLanguage: docsLanguage.lang, data: tilde(dir), writing: given && from ? `${tilde(given)} (${FROM_TEXT[from]})` : undefined, guide: fresh || process.argv.includes('--guide'), bold }))
+  console.log(greeting({ name: PRODUCT_NAME, address: ADDRESS, ...(openKey && { open: `${ADDRESS}/#k=${openKey}` }), docs, docsLanguage: docsLanguage.lang, data: tilde(dir), writing: given && from ? `${tilde(given)} (${FROM_TEXT[from]})` : undefined, guide: fresh || process.argv.includes('--guide'), bold }))
 }
 
 main().catch((e: Error) => {

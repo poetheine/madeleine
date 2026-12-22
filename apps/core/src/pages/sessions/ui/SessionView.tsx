@@ -1,0 +1,195 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { MessageFlow, type RenderPart } from '@/widgets/message-flow'
+import { useFollowTail, type FollowState } from '../lib/useFollowTail'
+import { usePlace } from '../lib/usePlace'
+import { useSessionWindow } from '../lib/useSessionWindow'
+import { toFlow, type FlowCache, type PartInfo } from '../model/flow'
+import type { SessionInfo } from '../model/types'
+import { MAX_LINES, type Mode } from '../model/window'
+import { FoldedPart } from './FoldedPart'
+import { KeepPlace } from './KeepPlace'
+import { rangeText, sizeText, titleOf } from './parts'
+
+// 한 세션의 흐름: 쪽 단위로 이어 읽는다 (처음부터 / 끝에서부터). 다 받지도 다 그리지도 않는다 —
+// 들고 있는 대화 줄은 MAX_LINES개까지(넘으면 반대쪽을 버림), 화면 밖 메시지는 그리기를 미루고(message-flow의 content-visibility),
+// 접힌 조각은 펼치기 전까지 첫 줄 조금만 그린다
+
+const n = (v: number) => v.toLocaleString('ko-KR')
+
+const BUSY_LABEL = { first: '여는 중', forward: '다음 쪽 읽는 중', backward: '앞 쪽 읽는 중', tail: '새 줄 확인하는 중' } as const
+
+const FOLLOW_LABEL: Record<FollowState, string> = { on: '이어 보는 중', rest: '쉬는 중', retry: '다시 시도 중', off: '꺼짐' }
+
+// 화면 읽기: 새 글을 하나하나 읽지 않고 개수만, ANNOUNCE_MS에 한 번까지
+const ANNOUNCE_MS = 10_000
+function useAnnounce(added: number, load: number) {
+  const [text, setText] = useState('')
+  const told = useRef({ load, added })
+  const latest = useRef(added)
+  latest.current = added
+  const timer = useRef(0)
+  useEffect(() => () => {
+    window.clearTimeout(timer.current)
+    timer.current = 0
+  }, [])
+  useEffect(() => {
+    if (told.current.load !== load) told.current = { load, added: 0 }
+    const flush = () => {
+      const count = latest.current - told.current.added
+      told.current.added = latest.current
+      timer.current = count > 0 ? window.setTimeout(flush, ANNOUNCE_MS) : 0
+      setText(count > 0 ? `새 글 ${n(count)}개` : '')
+    }
+    if (!timer.current && added > told.current.added) flush()
+  }, [added, load])
+  return text
+}
+
+export function SessionView({ session, mode, onMode, live }: { session: SessionInfo; mode: Mode; onMode: (m: Mode) => void; live: boolean }) {
+  const sentinel = useRef<HTMLDivElement>(null)
+  const flowBox = useRef<HTMLDivElement>(null)
+  const endMark = useRef<HTMLDivElement>(null)
+  const protect = useRef<() => number | null>(() => null)
+  const { win, busy, error, timing, forward, backward, refreshTail, readQuiet, reopenEnd } = useSessionWindow(session.root, session.id, mode, () => protect.current())
+  const place = usePlace(flowBox, win)
+  protect.current = place.protect
+  const follow = useFollowTail({ live, stamp: `${session.mtime}/${session.size}`, next: win?.next ?? null, end: win?.end ?? null, readQuiet })
+  const announce = useAnnounce(win?.added ?? 0, win?.load ?? 0)
+
+  const cache = useRef<FlowCache | undefined>(undefined)
+  const windowLines = win?.lines
+  const flow = useMemo(() => {
+    if (!windowLines) return null
+    const f = toFlow(windowLines, cache.current)
+    cache.current = f.cache
+    return f
+  }, [windowLines])
+  const infoRef = useRef(flow?.info)
+  infoRef.current = flow?.info
+
+  // "새 글 n ↓": 맨 아래로. 자리가 모자라 붙이지 못한 새 줄이 남았으면 끝을 다시 연다
+  const showNew = () => {
+    endMark.current?.focus({ preventScroll: true })
+    if (!win || win.next === null) place.goBottom()
+    else if (mode === 'end') reopenEnd()
+    else onMode('end')
+  }
+
+  const more = forward
+  const less = backward
+
+  // 아래 끝 표시가 화면에 다가오면 다음 쪽
+  const next = win?.next ?? null
+  useEffect(() => {
+    const el = sentinel.current
+    if (!el || next === null) return
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) more()
+    }, { rootMargin: '800px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [next, more])
+
+  // 늘 같은 함수 (메시지가 그대로면 다시 그리지 않게) — 조각 정보는 그릴 때의 창에서 찾는다
+  // results: 탭 안의 부름에 딸린 결과 조각 번호 (spec-conversation-viewers 15-4 — 펼치면 입력 아래에 결과)
+  const renderPart: RenderPart = useCallback((_part, message, index, results) => {
+    const infoAt = (i: number) => infoRef.current?.get(message.parts[i]?.key ?? '')
+    const info = infoAt(index)
+    if (!info) return null
+    const nested = results?.map(infoAt).filter((r): r is PartInfo => !!r)
+    return <FoldedPart info={info} results={nested?.length ? nested : undefined} />
+  }, [])
+
+  const lines = win?.lines ?? []
+  return (
+    <KeepPlace take={place.take} put={place.put}>
+    <article className="sessions__view" aria-label={`세션 ${titleOf(session)}`}>
+      <header className="sessions__view-head">
+        <h3 className="sessions__view-title">
+          {session.name && <span className="sessions__view-name">{session.name}</span>}
+          <code title={session.id}>{session.id.slice(0, 8)}</code>
+          <span className="muted"> · {session.root}</span>
+          {follow.writing && <span className="sessions__live">쓰는 중</span>}
+        </h3>
+        <p className="sessions__view-meta">
+          <span>{rangeText(session.first, session.last)}</span>
+          <span>{sizeText(session.size)}</span>
+        </p>
+        <div className="sessions__view-tools">
+          <div className="sessions__modes" role="group" aria-label="어디서부터 읽나">
+            <button type="button" className={mode === 'start' ? 'selected' : undefined} aria-pressed={mode === 'start'} onClick={() => onMode('start')}>
+              처음부터
+            </button>
+            <button type="button" className={mode === 'end' ? 'selected' : undefined} aria-pressed={mode === 'end'} onClick={() => onMode('end')}>
+              끝에서부터
+            </button>
+          </div>
+          {/* 읽어 주는 것은 아래 sr-only 한 줄뿐: 줄 수는 새 줄이 붙을 때마다 바뀐다 */}
+          <p className="sr-only" role="status">
+            {busy ? `${BUSY_LABEL[busy]}…` : announce}
+          </p>
+          <p className="muted sessions__status">
+            {busy ? `${BUSY_LABEL[busy]}…` : win ? `대화 줄 ${n(lines.length)}개${lines.length ? ` · 파일 줄 ${n(lines[0].line + 1)}–${n(lines[lines.length - 1].line + 1)}` : ''}` : ''}
+            {!busy && flow && flow.hidden > 0 && ` · 가린 곳 ${n(flow.hidden)}`}
+            {!busy && timing && ` · ${(timing.ms / 1000).toFixed(2)}초`}
+          </p>
+        </div>
+      </header>
+
+      {error && (
+        <p className="sessions__note sessions__note--error" role="alert">
+          읽지 못했다: {error}
+        </p>
+      )}
+
+      {win && win.head > 0 && (
+        <div className="sessions__edge">
+          <button type="button" onClick={less} disabled={!!busy}>
+            앞 쪽 읽기
+          </button>
+          <span className="muted">
+            {win.dropped.front > 0 ? `앞의 대화 줄 ${n(win.dropped.front)}개를 내려놓았다 (화면에 ${n(MAX_LINES)}개까지)` : `파일 줄 ${n(win.head)}번 앞은 아직 읽지 않았다`}
+          </span>
+        </div>
+      )}
+
+      <div ref={flowBox} className="sessions__flow">
+        {busy === 'first' && !win ? (
+          <p className="muted">여는 중…</p>
+        ) : (
+          flow && <MessageFlow messages={flow.messages} renderPart={renderPart} layout="tabs" links pageSize={Number.POSITIVE_INFINITY} />
+        )}
+        <div ref={endMark} className="sessions__flow-end" tabIndex={-1} />
+        <div className="sessions__new">
+          {place.unread > 0 && (
+            <button type="button" onClick={showNew}>
+              새 글 {n(place.unread)} <span aria-hidden>↓</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {win && win.next !== null && (
+        <div ref={sentinel} className="sessions__edge">
+          <button type="button" onClick={more} disabled={!!busy}>
+            더 읽기
+          </button>
+          {win.dropped.back > 0 && <span className="muted">뒤의 대화 줄 {n(win.dropped.back)}개를 내려놓았다</span>}
+        </div>
+      )}
+      {win && win.next === null && (
+        <div className="sessions__edge">
+          <span className="muted">끝{win.end !== null ? ` (파일 줄 ${n(win.end)}개)` : ''}</span>
+          <button type="button" onClick={refreshTail} disabled={!!busy || win.end === null}>
+            새 줄 확인
+          </button>
+          <button type="button" className={follow.auto ? 'selected' : undefined} aria-pressed={follow.auto} onClick={() => follow.setAuto((v) => !v)}>
+            저절로 잇기
+          </button>
+          <span className="muted sessions__follow-state">{FOLLOW_LABEL[follow.state]}</span>
+        </div>
+      )}
+    </article>
+    </KeepPlace>
+  )
+}

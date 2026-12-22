@@ -18,6 +18,7 @@ Madeleine points at your things where they are, so you can find them again, inst
 |---|---|
 | [Where your data lives](./your-data.md) | One folder on your computer, backups, moving to another computer |
 | [Edit your files with other tools](./other-editors.md) | Change the same files in other editors, safely |
+| [Session records](./sessions.md) | See Claude Code sessions in the app, after you turn it on |
 
 ## Make it yours
 

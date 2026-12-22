@@ -27,7 +27,9 @@
     "./safe-files": "./src/safe-files.ts",
     "./documents": "./src/document-rules.ts",
     "./document-places": "./src/document-places.ts",
-    "./session-desk": "./src/session-desk-rules.ts"
+    "./session-desk": "./src/session-desk-rules.ts",
+    "./secrets": "./src/secret-mask.ts",
+    "./session-places": "./src/session-places.ts"
   },
   "scripts": {
     "generate": "drizzle-kit generate",

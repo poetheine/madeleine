@@ -1,3 +1,4 @@
+import './key-boot' // 맨 먼저 — 한 번 주소를 다른 요청보다 먼저 읽고 지운다 (docs/security/security-local-key.md KEY5)
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'

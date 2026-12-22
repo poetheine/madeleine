@@ -4,7 +4,7 @@ import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import { DOCS_EDITION, type DocsLocale } from './edition.ts'
-import { policyOf, SITES, type DocsSite } from './sites.ts'
+import { DEVTOOLS_PATH, policyOf, SITES, type DocsSite } from './sites.ts'
 
 // 쓰는 사이트(43712)가 지은 문서를 내준다 (docs/security/security-docs-on-site.md DS3 ~ DS5 · DS13). 이 폴더 안의 보통 파일만, 답은 늘 여기서 끝난다.
 // 개발 서버용(mount.ts)과 다르다: 프로그램(vitepress-react)을 부르지 않고 지은 파일만 읽는다
@@ -104,7 +104,7 @@ export function answer(site: DocsSite, dir: string, req: IncomingMessage, res: S
   const [path, query] = (req.url ?? '/').split('#')[0].split(/\?(.*)/s, 2)
   const bare = site.prefix.slice(0, -1)
   if (path !== bare && !path.startsWith(site.prefix)) return false
-  res.setHeader('Content-Security-Policy', policyOf(site))
+  res.setHeader('Content-Security-Policy', policyOf(site, req.headers.host ? `http://${req.headers.host}` : null))
   res.setHeader('X-Frame-Options', 'DENY')
   res.setHeader('X-Content-Type-Options', 'nosniff')
   const say = (status: number, text: string) => {
@@ -146,6 +146,13 @@ export function answer(site: DocsSite, dir: string, req: IncomingMessage, res: S
   return true
 }
 
+// 개발자 도구가 찾는 파일(DEVTOOLS_PATH): 내주지 않고 빈 404로 답하고 참 (앱 화면으로 넘기지 않는다). 다른 주소면 거짓
+export function devtoolsMiss(req: IncomingMessage, res: ServerResponse): boolean {
+  if ((req.url ?? '').split('?')[0] !== DEVTOOLS_PATH) return false
+  res.writeHead(404, { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }).end()
+  return true
+}
+
 // lang: 문서의 시작 언어 (부르는 쪽 apps/core/vite.config.ts가 자료 폴더에서 읽어 준다). 없으면 지금처럼
 export function docsSiteServe(dist = DIST, lang: string | null = null): Plugin {
   const entry = entryOf(lang)
@@ -155,6 +162,7 @@ export function docsSiteServe(dist = DIST, lang: string | null = null): Plugin {
     configurePreviewServer: ({ middlewares, config }) => {
       for (const site of SITES) if (!existsSync(join(dist, site.id, 'index.html'))) config.logger.info(`[docs] ${site.prefix} 아직 짓지 않았다 → pnpm site:docs`)
       middlewares.use((req, res, next) => {
+        if (devtoolsMiss(req, res)) return
         if (!SITES.some((site) => answer(site, join(dist, site.id), req, res, site === SITES[0] ? entry : null))) next()
       })
     },

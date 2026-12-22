@@ -4,7 +4,7 @@ import { oldEnvNotice, type Env } from '@madeleine/db/env'
 import type { Part } from '@madeleine/gate'
 import type { Site } from './site.ts'
 
-export const COMMON_ENV = ['SITE', 'DATA_DIR', 'PORT', 'DB', 'DB_DIR', 'DB_WRITE', 'HOME_DIR'] as const
+export const COMMON_ENV = ['SITE', 'DATA_DIR', 'PORT', 'DB', 'DB_DIR', 'DB_WRITE', 'HOME_DIR', 'KEYS_DIR'] as const
 
 // teamEnv는 쓰는 사이트에서 보지 않는다 — 부딪혀도 멈추지 않고 알리지도 않는다 (relay/config.ts · n8n/config.ts 머리)
 export function envNoticeOf(site: Site, env: Env, parts: Iterable<Pick<Part, 'env' | 'teamEnv'>>): string | null {

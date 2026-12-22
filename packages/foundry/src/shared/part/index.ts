@@ -12,7 +12,7 @@ export const SLOT = '<앱>/<Lens>'
 // 활동 막대의 공통 항목: 페르소나 활동의 위(top)나 아래(end). Link = 제 그림을 가진 항목 (에이전트 연결의 점).
 // href = 다른 앱의 주소라 문서를 통째로 연다 (같은 창). useShown = 보일 때만 거짓이 아니다 — 훅이고, 목록은 빌드마다 정해져 있어 차례가 바뀌지 않는다
 export type BarItem = { at: 'top' | 'end' } & (
-  | { icon: IconName; title: string; also?: string[] /* 이 주소에서도 밝게 */ }
+  | { icon: IconName; title: string; also?: string[] /* 이 주소에서도 밝게 */; useShown?: () => boolean }
   | { icon: IconName; title: string; href: string; useShown: () => boolean }
   | { Link: ComponentType<{ to: string }>; itemClass?: string }
 )

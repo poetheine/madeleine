@@ -44,9 +44,12 @@ import { COMMON_ENV, envNoticeOf } from './env-check.ts'
 import { answerError } from './error-detail.ts'
 import { assembler, BASE, loadParts } from './gate/assemble.ts'
 import { doorDenyReason } from './gate/door.ts'
+import { AGENT_BROWSER_REASON, KEY_HEADER, KEY_REASON, KEYLESS } from './gate/key.ts'
+import { KEY_GATE, WANTS } from './gate/key-site.ts'
 import { DB_READ_ONLY, hostDenyReason, ORIGINS, readOnlyDenyReason, SITE, writeDenyReason } from './gate/origin.ts'
 import { strictDenyReason } from './gate/same-screen.ts'
 import { homeDenyReason, homeWritePlace, isHomeWrite, myHomeDir } from './home/gate.ts'
+import { keyPart } from './gate/key-routes.ts'
 import { mountHome } from './home/route.ts'
 import { mountCount, mountPages, pagesNow } from './pages.ts'
 import { PART_FILES, PARTS } from './parts.ts'
@@ -79,7 +82,8 @@ const { db, close, embedded } = await openDb(SITE.id, { readOnly: DB_READ_ONLY, 
 const app = new Hono().basePath(BASE)
 const assembly = assembler(app)
 
-// ── 문지기 ── 차례: Host → Origin → 그 길의 문(걸린 길이 없으면 읽기 전용 검사) → 방법 → 길. 묶음은 이 차례를 만지지 못한다
+// ── 문지기 ── 차례: Host → 열쇠 → Origin → 그 길의 문(걸린 길이 없으면 읽기 전용 검사) → 방법 → 길. 묶음은 이 차례를 만지지 못한다
+// 열쇠 (docs/security/security-local-key.md KEY2): 길 찾기보다 앞이라 없는 길도 열쇠가 없으면 401. 열쇠 없이 받는 길은 KEYLESS 하나 (seal이 본다)
 // 모든 요청(GET · HEAD · OPTIONS 포함)은 Host를 먼저 본다 — DNS 되묶기로 남의 페이지가 읽기 응답을 가져가지 않게 (spec-conversation-viewers.md 7-2)
 // 상태를 바꾸는 요청(POST · PATCH · PUT · DELETE)은 Origin도 본다 — 터미널과 같은 목록(origin.ts)
 // 다른 사이트가 Content-Type: text/plain으로 보내는 "단순 요청" POST는 미리 묻는 절차 없이 도착하므로, 여기서 막아야 한다
@@ -88,8 +92,17 @@ const assembly = assembler(app)
 app.use('*', async (c, next) => {
   const { method, path } = c.req
   const [host, origin, secFetchSite] = ['host', 'origin', 'sec-fetch-site'].map((h) => c.req.header(h))
+  const wrongHost = hostDenyReason(host)
+  if (wrongHost) return c.json({ detail: wrongHost }, 403)
+  if (!(KEYLESS as readonly string[]).includes(`${method} ${path}`)) {
+    const who = KEY_GATE.check({ method, path, cookie: c.req.header('cookie'), header: c.req.header(KEY_HEADER), auth: c.req.header('authorization'), ticket: c.req.query('t') })
+    // 늘 같은 한 줄 · 저장하지 않음 · CORS 머리 없음 (KEY11)
+    if (!who) return c.body(JSON.stringify({ detail: KEY_REASON }), 401, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+    if (who.who === 'agent' && (origin !== undefined || secFetchSite !== undefined)) return c.json({ detail: AGENT_BROWSER_REASON }, 403)
+    if (who.who === 'seat' && who.refresh) c.header('Set-Cookie', who.refresh)
+  }
   const door = assembly.doorOf(c)
-  const denied = hostDenyReason(host) ?? writeDenyReason(method, host, origin) ?? (door ? doorDenyReason(door, { method, secFetchSite, origin }) : readOnlyDenyReason(method))
+  const denied = writeDenyReason(method, host, origin) ?? (door ? doorDenyReason(door, { method, secFetchSite, origin }) : readOnlyDenyReason(method))
   if (denied) return c.json({ detail: denied }, 403)
   // 걸린 길이 없으면 GET · PATCH와 /data의 POST는 404, 나머지는 405. 진짜 지우기(DELETE)는 아직 없다 — 휴지통(deleted_at)으로
   if (!door && !(method === 'GET' || method === 'PATCH' || (method === 'POST' && path.startsWith('/api/data/')))) return c.json({ detail: 'GET · PATCH (그리고 /data의 POST · /portal/personas의 PUT)만 받는다' }, 405)
@@ -278,6 +291,8 @@ function mountCommon(road: Road) {
 
 // ── 싣기 ── 문이 없는 길 · 앞머리 밖의 길 · 겹치는 앞머리 · 걸리지 않은 길이 있으면 여기서 멈춘다 (gate/assemble.ts)
 assembly.mount('공통', COMMON, COMMON.open(db, PART_SITE))
+const KEY_PART = keyPart(KEY_GATE, ORIGINS)
+assembly.mount('열쇠', KEY_PART, KEY_PART.open(db, PART_SITE))
 for (const [name, part] of parts) {
   const own = part.open(db, PART_SITE)
   assembly.mount(name, part, own)
@@ -286,13 +301,27 @@ for (const [name, part] of parts) {
 
 app.notFound((c) => c.json({ detail: `없는 주소: ${c.req.path}` }, 404))
 app.onError(answerError)
-assembly.seal()
+assembly.seal(KEYLESS)
+
+// 열쇠 파일을 맞추고 한 번 주소 하나를 만든다 (KEY10). 값은 pnpm start에 IPC로만 넘기고, 이 저장소에서는 이 터미널에 한 줄만
+// 폴더 · 파일을 만들지 못하면(권한 등) 포트를 열기 전에 DB를 닫고 까닭 한 줄로 끝난다. 고리 · 폴더 아님은 key-site.ts가 DB를 열기 전에 이미 멈췄다
+const openKey = await (async () => {
+  try {
+    return KEY_GATE.boot(WANTS)
+  } catch (e) {
+    console.error(e instanceof DbStop ? e.message : `열쇠 파일을 맞추지 못했다: ${(e as NodeJS.ErrnoException).code ?? (e as Error).message}`)
+    await close().catch(() => undefined)
+    process.exit(1)
+  }
+})()
+const OPEN_LINE = `새 브라우저  http://127.0.0.1:${SITE.web}/#k=${openKey}  (10분 안 · 한 번)`
 
 const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: PORT }, () => {
-  if (BY_START) return void process.send?.('ready')
+  if (BY_START) return void process.send?.({ t: 'ready', open: openKey })
   const says = [...opened.values()].flatMap((p) => p.says ?? [])
   console.log([`${PRODUCT_NAME} API (${SITE.id}): http://127.0.0.1:${PORT}/api`, `DB ${DB_READ_ONLY ? '읽기 전용' : '쓰기 됨'}`, ...(embedded ? [`내장 DB ${embedded.made ? '새로 만듦' : '이어 엶'} (${tilde(embedded.dir)})`] : []), ...says].join(' · '))
   console.log(`실은 묶음 ${opened.size} · 없는 묶음 ${missing.join(' · ') || '없음'}`)
+  console.log(OPEN_LINE)
 })
 for (const own of opened.values()) {
   own.socket?.({ on: (_event, cb) => void server.on('upgrade', cb) }) // 다른 사건(request 등)은 문지기를 비켜 가므로 건네지 않는다

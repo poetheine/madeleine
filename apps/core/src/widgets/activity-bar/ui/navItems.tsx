@@ -47,7 +47,7 @@ function usePersonaItems(persona: PersonaDef, bar: NavScreens['bar']) {
   const { pathname } = useLocation()
   const scope = persona.scopeOf(pathname)
   const activities = (persona.useActivities ?? staticActivities(persona.activities))()
-  const shown = bar.map((b) => !('useShown' in b) || b.useShown())
+  const shown = bar.map((b) => !('useShown' in b) || !b.useShown || b.useShown())
   // 어느 페르소나에서도 같은 화면이라 페르소나 정의가 아니라 껍데기가 늘 둔다. 제 활동에 있으면 (CEO의 키워드) 겹치지 않게 뺀다
   const commons = (at: BarItem['at']) =>
     bar

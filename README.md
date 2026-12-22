@@ -46,13 +46,16 @@ pnpm install
 pnpm start
 ```
 
-Open **http://127.0.0.1:19130** in your browser. Press `Ctrl+C` in the terminal to stop. The first start takes a few seconds longer, because it also builds the frontend and the docs, and runs the database migrations. The docs open at **http://127.0.0.1:19130/docs/**, in English or Korean by your browser.
+Open the `#k=…` address the terminal shows next to `열기` (open), once, within 10 minutes; after that **http://127.0.0.1:19130** opens directly in that browser. Press `Ctrl+C` in the terminal to stop. The first start takes a few seconds longer, because it also builds the frontend and the docs, and runs the database migrations. The docs open at **http://127.0.0.1:19130/docs/**, in English or Korean by your browser.
 
 | Command | What it does |
 |---|---|
 | `pnpm start` | builds what changed (the screens, then the docs) and starts |
 | `pnpm build:screens` | builds the screens only, without starting. Stop the app first |
 | `pnpm build:docs` | builds the docs only. It can run while the app is on; reload to see them |
+| `pnpm open` | prints a new one-time address, for another browser |
+| `pnpm key --reset` | signs out every browser and replaces the agent key |
+| `pnpm api <method> <path>` | calls the API with the agent key, without showing it (for scripts and agents) |
 | `pnpm restore` | goes back to the database from before an update |
 
 The install warns that two `@esbuild-kit` packages are no longer maintained. A development tool uses them internally, and you can ignore the warning.
@@ -159,10 +162,11 @@ To work on the code, run `pnpm api:dev` and `pnpm core:dev` in two terminals. De
 
 ## Security
 
-- Every server listens on `127.0.0.1` only. There are no accounts, because there is no remote access.
+- Every server listens on `127.0.0.1` only. There are no accounts, because there is no remote access; a one-time key (below) tells the app which browser is yours.
 - The API checks `Host` and `Origin`, so another site open in your browser cannot call it.
 - The app does not send your data anywhere by itself. When you click a link, your browser opens that site. [You can check this yourself](docs/faq.md#can-i-check-that-myself).
-- **There is no sign-in. While the app is running, other programs on this computer can read and write your data.** That includes other user accounts on the same computer. Do not leave it running on a computer you share. The data is not encrypted.
+- **Each start makes a one-time key.** On the first start, the address next to `열기` (open) ends in `#k=…`; later starts print it under `새 브라우저` (new browser). Open it once, within 10 minutes, in the browser you use. That browser then opens the app at the plain address until it goes unused for 30 days. For another browser, run `pnpm open` for a new address. Without the key the app answers nothing, so other user accounts on this computer and programs in containers cannot read your data. **It does not stop programs running under your own user account** (they can read the data folder directly) **or browser extensions that can read every site.** If someone may have seen a key, run `pnpm key --reset`: every browser and the agent key stop working at once. The data is not encrypted.
+- On Windows the key files are not yet limited to your user account. Do not run the app on a Windows computer that other accounts use.
 - Documents are handed only to the screen through the app's own API. A program that can open the file, a coding agent included, is not stopped.
 - Text you delete from a document stays in `my-documents-backups/` for ten saves.
 - If you open this folder or the data folder with a coding agent, the text it reads may go to the company that makes the agent.
@@ -171,7 +175,7 @@ To work on the code, run `pnpm api:dev` and `pnpm core:dev` in two terminals. De
 
 - Opening it from a phone or another computer, or syncing data between computers
 - Scheduled backups, and deleting a book on screen
-- Writing the manuscript inside the app, seeing it laid out as a book, and a documentation site
+- Writing the manuscript inside the app, and seeing it laid out as a book
 - Suggesting a type and labels for text you put in
 - Creating new database pages on screen
 - Screens in English

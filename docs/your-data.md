@@ -13,7 +13,8 @@ Everything you save is in one hidden folder in your home folder, **`~/.madeleine
 | `sets/` | notes on characters, places and scenes, in Markdown | Yes. You can open them in Obsidian |
 | `my-documents/` | documents such as my context, in Markdown | Yes |
 | `home/` | the home cards you changed, in JSON | Yes. See [Home cards](./home-cards.md) |
-| `config.json` | the port, your manuscript folder and the docs language, optional | Yes. Start the app again afterwards |
+| `keys/` | the one-time key's records, as hashes. Not in backups | No. Use `pnpm open` or `pnpm key --reset` |
+| `config.json` | the port, your manuscript folder, the docs language and session records, optional | Yes. Start the app again afterwards |
 
 [Edit your files with other tools](./other-editors.md) shows how to do it in VS Code or Obsidian.
 
@@ -99,5 +100,6 @@ $env:MADELEINE_DATA_DIR = "D:\madeleine"; pnpm start
 ## Who can read it
 
 - The app does not send your data anywhere, and it stops other websites from calling its API.
-- **There is no sign-in. While the app is running, other programs on this computer can read and write your data.** That includes other user accounts on the same computer. Do not leave it running on a computer you share. The data is not encrypted.
+- **Each start makes a one-time key.** On the first start, the address next to `열기` (open) ends in `#k=…`; later starts print it under `새 브라우저` (new browser). Open it once, within 10 minutes, in the browser you use. That browser then opens the app at the plain address until it goes unused for 30 days. For another browser, run `pnpm open` for a new address. Without the key the app answers nothing, so other user accounts on this computer and programs in containers cannot read your data. **It does not stop programs running under your own user account** (they can read the data folder directly) **or browser extensions that can read every site.** If someone may have seen a key, run `pnpm key --reset`: every browser and the agent key stop working at once. The data is not encrypted.
+- On Windows the key files are not yet limited to your user account. Do not run the app on a Windows computer that other accounts use.
 - If you open this folder with a coding agent, the text it reads may go to the company that makes the agent.

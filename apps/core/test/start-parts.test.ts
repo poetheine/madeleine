@@ -131,7 +131,7 @@ describe('문서의 시작 언어 (#204 — config.json의 docsLanguage)', () =>
   it('칸이 있어도 번호 · 원고는 그대로 읽는다. 이 저장소(own 거짓)는 읽지 않는다', () => {
     const dir = put(fresh(), { 'config.json': '{ "port": 19130, "writing": "~/글", "docsLanguage": "nope" }' })
     expect([configPort(dir), configOf(dir).writing, docsLanguageOf(dir, false), of('{ "docsLanguage": "ko" }', false)]).toEqual([19130, '~/글', { lang: null, bad: false }, { lang: null, bad: false }])
-    expect(why(() => configPort(put(fresh(), { 'config.json': '{ "docsLanguag": "ko" }' })))).toContain('아는 칸은 port · writing · docsLanguage다')
+    expect(why(() => configPort(put(fresh(), { 'config.json': '{ "docsLanguag": "ko" }' })))).toContain('아는 칸은 port · writing · docsLanguage · sessions다')
   })
 })
 

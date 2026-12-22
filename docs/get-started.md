@@ -36,13 +36,14 @@ Madeleine 켜기
   Madeleine
   자료를 옮겨 오지 않고, 있는 자리를 가리켜 다시 찾는 작업 공간
 
-  열기     http://127.0.0.1:19130
+  열기     http://127.0.0.1:19130/#k=…
+           한 번 · 10분 안. 연 브라우저는 다음부터 http://127.0.0.1:19130
   자료     ~/.madeleine   (이 컴퓨터에만 있습니다)
   끄기     Ctrl+C
   …
 ```
 
-Open **http://127.0.0.1:19130** in your browser, and leave the terminal window open while you use it. These pages are at **http://127.0.0.1:19130/docs/**, and the `문서 · 도움말` (docs and help) button at the bottom of the app's left bar opens them. If it does not start, see the [FAQ](./faq.md#it-does-not-start).
+Open the address next to `열기` (it ends in `#k=…`) in your browser. It works once, within 10 minutes; after that this browser opens **http://127.0.0.1:19130** directly. Leave the terminal window open while you use it. These pages are at **http://127.0.0.1:19130/docs/**, and the `문서 · 도움말` (docs and help) button at the bottom of the app's left bar opens them. If it does not start, see the [FAQ](./faq.md#it-does-not-start).
 
 ## 3. Save your first link
 

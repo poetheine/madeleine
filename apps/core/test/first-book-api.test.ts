@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { portTaken } from '../../core-api/start/ports-free.ts'
+import { plantSeat } from './key-seat'
 import { publicCopy } from './public-copy'
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 })
@@ -34,8 +35,14 @@ const home = () => {
   writeFileSync(join(h, '.madeleine/config.json'), `{ "port": ${P} }`)
   return h
 }
+// 열쇠: 켤 때마다 자료 폴더 밖의 임시 열쇠 폴더에 브라우저 자리 하나를 놓고, 아래 ask가 그 쿠키 · 머리를 싣는다 (자료 폴더의 파일 견줌에 끼지 않게)
+let seat: Record<string, string> = {}
+let k = 0
 async function start(h: string, env: Record<string, string> = {}) {
-  const c = spawn(process.execPath, ['--no-warnings', 'apps/core-api/src/server.ts'], { cwd: COPY, env: { PATH: process.env.PATH!, HOME: h, USERPROFILE: h, MADELEINE_SITE: 'author', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+  const keys = join(TMP, 'keys', String(k++))
+  const site = env.MADELEINE_SITE === 'team' ? 'team' : 'author'
+  seat = plantSeat(keys, site, site === 'team' ? P + 3 : P)
+  const c = spawn(process.execPath, ['--no-warnings', 'apps/core-api/src/server.ts'], { cwd: COPY, env: { PATH: process.env.PATH!, HOME: h, USERPROFILE: h, MADELEINE_SITE: 'author', MADELEINE_KEYS_DIR: keys, ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
   running.add(c)
   let out = ''
   const done = new Promise<void>((r) => c.once('close', () => r()))
@@ -49,7 +56,7 @@ type Ans = { status: number; text: string; json: any }
 const ask = (method: string, path: string, { body, headers = {}, team = false }: { body?: unknown; headers?: Record<string, string | undefined>; team?: boolean } = {}) =>
   new Promise<Ans>((ok, fail) => {
     const [web, api] = team ? [P + 3, P + 4] : [P, P + 1]
-    const given = { host: `127.0.0.1:${api}`, origin: `http://127.0.0.1:${web}`, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...headers }
+    const given = { host: `127.0.0.1:${api}`, origin: `http://127.0.0.1:${web}`, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json', ...seat, ...headers }
     const req = request({ host: '127.0.0.1', port: api, path: encodeURI(path), method, headers: Object.fromEntries(Object.entries(given).filter(([, v]) => v !== undefined)) as Record<string, string> }, (res) => {
       let text = ''
       res.on('data', (d) => (text += d)).on('end', () => ok({ status: res.statusCode!, text, json: JSON.parse(text) }))
