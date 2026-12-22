@@ -7,6 +7,7 @@ import { ALWAYS } from './always'
 import { APP_ID, APPS, FIRST_TAKEN, type AppEntry } from './apps'
 import type { AppTools, Part, PartPersona, Pieces, Screen } from './part'
 import { LIST, type Line, type PartLine, type Prefix } from './parts'
+import { keepSideLinks } from './side-links'
 
 // 선언을 하나로 모은다: 실을 목록의 차례대로, 파일이 있는 묶음 + 늘 싣는 것
 
@@ -262,15 +263,18 @@ export function assemble(list: readonly Line[], always: Record<string, Part>, ap
   return { screens, personas, owner, missing, problems, pieces: join(pieces, problems) }
 }
 
-// 걸 라우트. 빠진 묶음의 주소는 gone이 받는다: 어느 페르소나의 화면인지 알면 그 셸 안에서, 페르소나째 빠졌으면 셸 밖에서 (다른 페르소나를 "지금 페르소나"로 적지 않게)
-export function routesOf({ screens, personas, missing }: Assembly, tools: AppTools, gone: (shell: boolean) => ReactNode): RouteLine[] {
+// 걸 라우트. 빠진 묶음의 주소는 gone이 받는다: 어느 페르소나의 화면인지 알면 그 셸 안에서, 페르소나째 빠졌으면 셸 밖에서 (다른 페르소나를 "지금 페르소나"로 적지 않게).
+// 개발용 화면(<앱>/dev/…)이 그릴 것 없이 빠졌으면(빌드) 그 주소도 gone이 받는다 — dev = 참 ("이 사이트에는 없는 화면", docs/plan/plan-notice-pages.md 정할 것 8)
+const DEV_PATH = /^\/[^/]+\/dev\//
+export function routesOf({ screens, personas, missing }: Assembly, tools: AppTools, gone: (shell: boolean, dev?: boolean) => ReactNode): RouteLine[] {
   const defs = personas.map((p) => p.def)
   return [
     ...screens.flatMap((s) =>
       pathsOf(s).flatMap((path) =>
         placesOf(s, path, defs).flatMap(({ path: at, persona }): RouteLine[] => {
           const element = typeof s.element === 'function' ? s.element(tools, persona) : s.element
-          return element ? [{ path: at, element, shell: s.shell !== false }] : []
+          if (element) return [{ path: at, element, shell: s.shell !== false }]
+          return DEV_PATH.test(at) ? [{ path: at, element: gone(s.shell !== false, true), shell: s.shell !== false }] : []
         }),
       ),
     ),
@@ -281,6 +285,7 @@ export function routesOf({ screens, personas, missing }: Assembly, tools: AppToo
 }
 
 export const ASSEMBLY = assemble(LIST, ALWAYS)
+keepSideLinks(ASSEMBLY.personas) // 앞머리 아래 모르는 주소가 메뉴의 주소인지 가른다 (hops.tsx PersonaEmpty)
 if (import.meta.env.DEV && ASSEMBLY.problems.length) throw new Error(`묶음의 선언이 어긋난다:\n${ASSEMBLY.problems.join('\n')}`)
 
 const nameOf = (s: Screen) => {

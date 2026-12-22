@@ -12,7 +12,7 @@ import { sessionFolders, sessionMarks, sessionRepos } from './tables/portal/sess
 const CHUNK = 500 // 한 문장에 넣는 줄
 const chunks = <T>(list: T[]) => Array.from({ length: Math.ceil(list.length / CHUNK) }, (_, i) => list.slice(i * CHUNK, (i + 1) * CHUNK))
 
-// roots = 코드에 등록한 저장소 이름 (차례대로). 줄이 없는 저장소는 기본값, 등록되지 않은 이름의 줄은 나오지 않는다
+// roots = 세션 자리의 이름 (차례대로). 줄이 없는 자리는 기본값, 없는 이름의 줄은 나오지 않고 그 표시의 수만 away로
 async function load(db: Exec, roots: readonly string[]): Promise<SessionDesk> {
   const folders = await db
     .select({ id: sessionFolders.id, name: sessionFolders.name, persona: sessionFolders.persona, position: sessionFolders.position, deletedAt: sessionFolders.deletedAt })
@@ -27,6 +27,7 @@ async function load(db: Exec, roots: readonly string[]): Promise<SessionDesk> {
     gone: folders.filter((f) => f.deletedAt !== null).map((f) => f.id),
     repos: roots.map((name) => repos.get(name) ?? { name, folder: null, listed: true }),
     marks: marks.filter((m) => known.has(m.root)).map((m) => ({ ...m, archivedAt: m.archivedAt?.toISOString() ?? null })),
+    away: marks.filter((m) => !known.has(m.root)).length,
   })
 }
 

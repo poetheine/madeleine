@@ -24,11 +24,28 @@ export async function postJson<T>(path: string, body: unknown, signal?: AbortSig
   return send<T>(path, { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal })
 }
 
+// 앱 서버에 닿지 못했다는 표시 (docs/plan/plan-notice-pages.md 정할 것 6): 요청이 나가지 못함(status 0) · 화면 서버가 넘기지 못함(5xx에 빈 답 — 화면 서버의 /api 넘기기가 API를 못 찾을 때)
+const UNREACHABLE = 'API에 닿지 못했다'
+export const isUnreachable = (error: unknown): boolean => error instanceof ApiError && error.status !== 401 && error.message === UNREACHABLE
+
 async function send<T>(path: string, init: RequestInit): Promise<T> {
-  const response = await fetch(path, init)
+  let response: Response
+  try {
+    response = await fetch(path, init)
+  } catch (e) {
+    if (e instanceof TypeError) throw new ApiError(0, UNREACHABLE) // 거둠(AbortError)은 그대로 던진다
+    throw e
+  }
   if (!response.ok) {
     // 서버가 왜 거절했는지(detail)를 그대로 보여 준다
-    const body = (await response.json().catch(() => undefined)) as { detail?: string } | undefined
+    const text = await response.text().catch(() => '')
+    let body: { detail?: string } | undefined
+    try {
+      body = JSON.parse(text) as { detail?: string }
+    } catch {
+      body = undefined
+    }
+    if (body === undefined && text.trim() === '' && response.status >= 500) throw new ApiError(response.status, UNREACHABLE)
     throw new ApiError(response.status, body?.detail ?? `${response.status} ${path}`, body)
   }
   return (await response.json()) as T

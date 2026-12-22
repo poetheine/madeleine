@@ -9,6 +9,7 @@ import { MAX_LINES, type Mode } from '../model/window'
 import { FoldedPart } from './FoldedPart'
 import { KeepPlace } from './KeepPlace'
 import { rangeText, sizeText, titleOf } from './parts'
+import { keyBlocked } from '@madeleine/foundry/api'
 
 // 한 세션의 흐름: 쪽 단위로 이어 읽는다 (처음부터 / 끝에서부터). 다 받지도 다 그리지도 않는다 —
 // 들고 있는 대화 줄은 MAX_LINES개까지(넘으면 반대쪽을 버림), 화면 밖 메시지는 그리기를 미루고(message-flow의 content-visibility),
@@ -136,7 +137,7 @@ export function SessionView({ session, mode, onMode, live }: { session: SessionI
         </div>
       </header>
 
-      {error && (
+      {error && !keyBlocked() && (
         <p className="sessions__note sessions__note--error" role="alert">
           읽지 못했다: {error}
         </p>

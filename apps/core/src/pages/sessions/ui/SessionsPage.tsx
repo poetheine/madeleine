@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
+import { keyBlocked } from '@madeleine/foundry/api'
 import { useMock, viewTop } from '@madeleine/foundry/lib'
 import { usePersona, usePersonaNavigate, usePersonas } from '@madeleine/foundry/persona'
-import { CaptureHidden } from '@madeleine/foundry/ui'
+import { CaptureHidden, ScrollArea } from '@madeleine/foundry/ui'
 import { isLive } from '../lib/follow'
+import { RootWord } from '../lib/rootWord'
 import { useDesk } from '../lib/useDesk'
 import { useSessionList } from '../lib/useSessionList'
 import { findAsked, folderPath, keepFolder, keptFolder, readSessionPath, sameAsk, sessionPath } from '../model/address'
@@ -17,6 +19,7 @@ import { SessionList } from './SessionList'
 import { SessionNotes } from './SessionNotes'
 import { SessionView } from './SessionView'
 import { SessionsSetup } from './SessionsSetup'
+import { SessionsShut } from './SessionsShut'
 import './sessions.css'
 
 // 세션 기록 보기 (㉯, docs/spec/spec-conversation-viewers.md 7절 — 이슈 #40).
@@ -32,6 +35,12 @@ import './sessions.css'
 //   관리 탭은 숨김 한 줄이고 폴더를 부르지 않는다 (security-session-folders SF13)
 // - folders = 이 판에 세션 폴더가 있다 (app/edition.ts). 거짓이면 관리 탭이 없고 폴더를 부르지 않으며, 폴더 주소는 첫 화면으로 갈아 끼운다.
 //   받은 사람의 판은 목록의 답에 칸이 더 붙는다: 꺼져 있음 · 기록 폴더 없음이면 목록 대신 안내(SessionsSetup)
+// - 머리(#210): 페이지 머리와 탭을 한 덩이(.sessions__top)로 묶어 위에 붙인다. 그 높이를 :root의 --sessions-top-h로 알려
+//   쪽의 scroll-padding-top이 머리 밑까지 내려온다 → 읽던 자리(usePlace의 viewTop) · scrollIntoView · 목록 칸의 붙는 자리가 머리에 가리지 않는다.
+//   목록 칸은 "새로 보기" 줄만 서 있고 나머지는 떠 있는 스크롤바(ScrollArea) 안에서 민다
+// - 판의 갈래 둘 (app/edition.ts): rootWord = 세션 자리를 부르는 말(lib/rootWord) · open = 폴더가 없거나 못 읽어도 모두 보는 페르소나(null = 모두).
+//   그 밖의 페르소나는 이은 폴더의 세션만, 이은 폴더가 없으면 목록 대신 안내(SessionsShut — 세션 주소로 연 때는 목록 칸에 한 줄)
+// - 세션 기록이 꺼져 있으면(받은 사람의 판) 관리 탭이 없고 폴더를 부르지 않는다. 폴더는 목록의 첫 답을 들은 뒤에 부른다 — 꺼진 판에서 꺼짐 답을 받지 않게
 
 const TABS = [
   { key: 'list', label: '목록' },
@@ -39,8 +48,10 @@ const TABS = [
 ] as const
 type Tab = (typeof TABS)[number]['key']
 
-export function SessionsPage({ folders: hasFolders = true }: { folders?: boolean }) {
+export function SessionsPage({ folders: editionFolders = true, rootWord = '저장소', open = null }: { folders?: boolean; rootWord?: string; open?: readonly string[] | null }) {
   const { roots, setup, error, loading, now, reload } = useSessionList()
+  const heard = roots !== null || error !== null // 목록의 답을 한 번 들었다
+  const hasFolders = editionFolders && !setup.off && !setup.noClaude
   const { seed } = useMock()
   const { base, id: personaId } = usePersona()
   const defs = usePersonas()
@@ -52,7 +63,7 @@ export function SessionsPage({ folders: hasFolders = true }: { folders?: boolean
   const goPersona = usePersonaNavigate()
   const listPath = `${base}/sessions`
   const tab: Tab = hasFolders && new URLSearchParams(search).get('tab') === 'manage' ? 'manage' : 'list'
-  const { state: folders, reload: reloadDesk, change } = useDesk(!hasFolders || (seed !== null && tab === 'manage'))
+  const { state: folders, reload: reloadDesk, change } = useDesk(!hasFolders || !heard || (seed !== null && tab === 'manage'))
   const deskSettled = !hasFolders || folders.status !== 'loading'
   const desk = folders.status === 'ok' ? folders.desk : null
 
@@ -71,7 +82,9 @@ export function SessionsPage({ folders: hasFolders = true }: { folders?: boolean
   const selected = asked.state === 'found' ? asked.session : null
   const key = selected ? `${selected.root}/${selected.id}` : ''
   // 폴더를 읽었거나 못 읽는다는 것을 안 뒤에 그린다 — 모두 보였다가 걸러지며 깜박이지 않게 (늦어도 2초)
-  const view = useMemo(() => (roots && deskSettled ? listView(roots, desk, { persona: personaId, folder, known, noFolders: !hasFolders }) : null), [roots, deskSettled, desk, personaId, folder, known, hasFolders])
+  const linkedOnly = open !== null && !open.includes(personaId)
+  const openLabel = open && (personas.find((p) => open.includes(p.id))?.label ?? null)
+  const view = useMemo(() => (roots && deskSettled ? listView(roots, desk, { persona: personaId, folder, known, noFolders: !hasFolders, linkedOnly }) : null), [roots, deskSettled, desk, personaId, folder, known, hasFolders, linkedOnly])
   const placed = useMemo(() => (roots && desk?.folders.length && key ? placeAll(roots, desk, known).find((r) => `${r.root}/${r.id}` === key) : undefined), [roots, desk, known, key])
 
   // 읽는 자리는 세션마다 — 다른 세션(주소로 옮겨 온 것도)은 늘 끝에서부터
@@ -79,8 +92,24 @@ export function SessionsPage({ folders: hasFolders = true }: { folders?: boolean
   const mode = modeOf.key === key ? modeOf.mode : 'end'
   const setMode = (m: Mode) => setModeOf({ key, mode: m })
   const main = useRef<HTMLDivElement>(null)
-  const side = useRef<HTMLElement>(null)
+  const side = useRef<HTMLDivElement>(null) // 목록 칸에서 스크롤되는 상자 (ScrollArea의 view)
   const clicked = useRef(false)
+
+  // 붙는 머리의 높이를 쪽 전체에 알린다 (위 #210 주석). 떠날 때 지운다
+  const top = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = top.current
+    if (!el) return
+    const root = document.documentElement
+    const put = () => root.style.setProperty('--sessions-top-h', `${el.offsetHeight}px`)
+    const sizes = new ResizeObserver(put)
+    sizes.observe(el)
+    put()
+    return () => {
+      sizes.disconnect()
+      root.style.removeProperty('--sessions-top-h')
+    }
+  }, [])
 
   // 목록에서 누르지 않고 골라진 세션(주소로 열기 · 뒤로 · 앞으로 가기): 목록에서 그 줄이 보이게 (목록 칸만 움직인다)
   const listed = view !== null && tab === 'list'
@@ -137,86 +166,98 @@ export function SessionsPage({ folders: hasFolders = true }: { folders?: boolean
     reload()
     reloadDesk()
   }
-  const listError = error && (
+  // 열쇠가 막혔으면(401) 글을 보이지 않는다 — 열쇠 판이 맡는다 (docs/plan/plan-notice-pages.md 정할 것 9)
+  const listError = error && !keyBlocked() && (
     <p className="sessions__note sessions__note--error" role="alert">
       목록을 읽지 못했다{seed !== null ? '' : `: ${error}`}
     </p>
   )
 
   return (
-    <div className="page sessions">
-      <header className="page__head">
-        <h2>
-          세션 기록
-          <span className="page__sub">{tab === 'manage' ? '모든 페르소나의 폴더 · 저장소 · 세션' : `Claude Code · ${persona.label} · 보기만`}</span>
-        </h2>
-      </header>
+    <RootWord.Provider value={rootWord}>
+      <div className="page sessions">
+        <div className="sessions__top" ref={top}>
+          <header className="page__head">
+            <h2>
+              세션 기록
+              <span className="page__sub">{tab === 'manage' ? `모든 페르소나의 폴더 · ${rootWord} · 세션` : `Claude Code · ${persona.label} · 보기만`}</span>
+            </h2>
+          </header>
 
-      {hasFolders && (
-        <div className="sessions__tabs" role="tablist" aria-label="세션 기록" ref={tabs} onKeyDown={onTabKey}>
-          {TABS.map((t) => (
-            <button key={t.key} type="button" role="tab" id={`sessions-tab-${t.key}`} aria-controls="sessions-panel" aria-selected={tab === t.key} tabIndex={tab === t.key ? 0 : -1} onClick={() => openTab(t.key)}>
-              {t.label}
-            </button>
-          ))}
+          {hasFolders && (
+            <div className="sessions__tabs" role="tablist" aria-label="세션 기록" ref={tabs} onKeyDown={onTabKey}>
+              {TABS.map((t) => (
+                <button key={t.key} type="button" role="tab" id={`sessions-tab-${t.key}`} aria-controls="sessions-panel" aria-selected={tab === t.key} tabIndex={tab === t.key ? 0 : -1} onClick={() => openTab(t.key)}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-      )}
 
-      <div {...(hasFolders && { role: 'tabpanel', id: 'sessions-panel', 'aria-labelledby': `sessions-tab-${tab}` })}>
-        {tab === 'manage' ? (
-          seed !== null ? (
-            <CaptureHidden what="세션 폴더 관리" />
-          ) : (
+        <div {...(hasFolders && { role: 'tabpanel', id: 'sessions-panel', 'aria-labelledby': `sessions-tab-${tab}` })}>
+          {tab === 'manage' ? (
+            seed !== null ? (
+              <CaptureHidden what="세션 폴더 관리" />
+            ) : (
+              <>
+                {listError}
+                <ManageTab roots={roots} folders={folders} now={now} persona={persona} personas={personas} known={known} change={change} onReload={reloadAll} fromConfig={setup.from === 'config'} />
+              </>
+            )
+          ) : setup.off || setup.noClaude ? (
             <>
               {listError}
-              <ManageTab roots={roots} folders={folders} now={now} persona={persona} personas={personas} known={known} change={change} onReload={reloadAll} />
+              <SessionsSetup setup={setup} />
             </>
-          )
-        ) : setup.off || setup.noClaude ? (
-          <>
-            {listError}
-            <SessionsSetup setup={setup} />
-          </>
-        ) : (
-          <div className="sessions__body">
-            <section className="sessions__side" aria-label="세션 목록" ref={side}>
-              <div className="sessions__side-head">
-                <button type="button" onClick={reloadAll} disabled={loading}>
-                  새로 보기
-                </button>
-              </div>
-              {!view && !error && <p className="muted">읽는 중…</p>}
+          ) : view?.shut && !ask ? (
+            <>
               {listError}
-              {folders.status === 'ok' && folders.stale && <p className="muted sessions__empty">폴더를 다시 읽지 못했다. 앞서 읽은 것을 보인다.</p>}
-              {view &&
-                (roots?.length === 0 ? (
-                  <p className="muted">등록된 폴더가 없다.</p>
+              <SessionsShut shut={view.shut} open={openLabel} onManage={() => openTab('manage')} onReload={reloadAll} />
+            </>
+          ) : (
+            <div className="sessions__body">
+              <section className="sessions__side" aria-label="세션 목록">
+                <div className="sessions__side-head">
+                  <button type="button" onClick={reloadAll} disabled={loading}>
+                    새로 보기
+                  </button>
+                </div>
+                <ScrollArea className="sessions__scroll" ref={side}>
+                  {!view && !error && <p className="muted">읽는 중…</p>}
+                  {listError}
+                  {folders.status === 'ok' && folders.stale && <p className="muted sessions__empty">폴더를 다시 읽지 못했다. 앞서 읽은 것을 보인다.</p>}
+                  {view &&
+                    (roots?.length === 0 ? (
+                      <p className="muted">등록된 폴더가 없다.</p>
+                    ) : (
+                      <SessionList view={view} now={now} selected={selected} persona={persona} personas={personas} onSelect={select} onFolder={(id) => navigate({ pathname: id !== null ? folderPath(base, id) : ask ? pathname : listPath, search })} onManage={() => openTab('manage')} fromConfig={setup.from === 'config'} />
+                    ))}
+                </ScrollArea>
+              </section>
+              <div className="sessions__main" ref={main}>
+                {placed && (
+                  <SessionNotes row={placed} folderName={desk?.folders.find((f) => f.id === placed.folder)?.name ?? null} persona={persona} personas={personas} onPersona={(p) => goPersona(`${sessionPath(p.base, placed)}${search}`)} onManage={() => openTab('manage')} />
+                )}
+                {selected && seed !== null ? (
+                  <SessionCaptureView session={selected} seed={seed} />
+                ) : selected ? (
+                  <SessionView key={key} session={selected} mode={mode} onMode={setMode} live={isLive(selected, now)} />
                 ) : (
-                  <SessionList view={view} now={now} selected={selected} persona={persona} personas={personas} onSelect={select} onFolder={(id) => navigate({ pathname: id !== null ? folderPath(base, id) : ask ? pathname : listPath, search })} onManage={() => openTab('manage')} fromConfig={setup.from === 'config'} />
-                ))}
-            </section>
-            <div className="sessions__main" ref={main}>
-              {placed && (
-                <SessionNotes row={placed} folderName={desk?.folders.find((f) => f.id === placed.folder)?.name ?? null} persona={persona} personas={personas} onPersona={(p) => goPersona(`${sessionPath(p.base, placed)}${search}`)} onManage={() => openTab('manage')} />
-              )}
-              {selected && seed !== null ? (
-                <SessionCaptureView session={selected} seed={seed} />
-              ) : selected ? (
-                <SessionView key={key} session={selected} mode={mode} onMode={setMode} live={isLive(selected, now)} />
-              ) : (
-                <>
-                  {asked.state === 'missing' && (
-                    <p className="sessions__note" role="status">
-                      그 세션을 찾지 못했다.
-                    </p>
-                  )}
-                  <p className="muted sessions__hint">왼쪽 목록에서 세션을 고른다.</p>
-                </>
-              )}
+                  <>
+                    {asked.state === 'missing' && (
+                      <p className="sessions__note" role="status">
+                        그 세션을 찾지 못했다.
+                      </p>
+                    )}
+                    <p className="muted sessions__hint">왼쪽 목록에서 세션을 고른다.</p>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
-    </div>
+    </RootWord.Provider>
   )
 }

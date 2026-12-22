@@ -5,7 +5,7 @@ import { createBrowserRouter, Outlet, Route, Routes, useLocation } from 'react-r
 import { RouterProvider } from 'react-router/dom'
 import { CaptureAddress, CaptureFocusPill, CaptureGate, CaptureShortcut, CaptureToggle, rewriteAddress } from '@madeleine/foundry/capture-view'
 import { MockProvider, TermsProvider } from '@madeleine/foundry/lib'
-import { CellsProvider } from '@madeleine/foundry/ui'
+import { CellsProvider, ServerCommandProvider } from '@madeleine/foundry/ui'
 import { FocusModeProvider, PersonaListProvider, PersonaPrefsProvider, useFocusState, usePersona, useRememberPersona } from '@madeleine/foundry/persona'
 import { ASSEMBLY, GOES, NAV, routesOf } from './assembly' // 화면의 CSS가 위젯의 CSS보다 앞에 오게 여기서 부른다
 import { EDITION } from './edition'
@@ -28,6 +28,8 @@ import { SideGroups } from './side-groups'
 import { hasSidePanel, screenSideOf, sideWidthOf } from './side-panel'
 import { BUTTON, FORMS } from './ui-libraries'
 import { PRODUCT_NAME } from '@/shared/config'
+import { START_COMMAND } from '@/shared/config/notice'
+import { ScreenBoundary } from './crash'
 
 // 다른 화면에 끼우는 조각 (묶음의 선언 — part.ts Pieces): 셸의 바탕 · 구석 · 상태바 · 검색은 여기서, 홈은 HomePiecesProvider로, 설정 · 휴지통은 TOOLS로 내려 준다
 const PIECES = ASSEMBLY.pieces
@@ -122,10 +124,13 @@ function PersonaFrame({ children, Provider: data, inertNav }: { children?: React
           }
         >
           {/* 갈무리 보기: "갈무리 준비됨"이 아닌 화면은 켬일 때 본문 대신 덮개 (app/capture-ready.ts — 기본이 가림). 시안의 본문(children)은 늘 목업이라 덮지 않는다 */}
+          {/* 화면이 그리다 던지면 본문만 안내로 바뀐다 — 셸 · 활동 막대 · 메모는 남는다 (crash.tsx) */}
           {children ?? (
-            <CaptureGate ready={isCaptureReady(pathname, BASES)}>
-              <Outlet />
-            </CaptureGate>
+            <ScreenBoundary at={pathname} place="body">
+              <CaptureGate ready={isCaptureReady(pathname, BASES)}>
+                <Outlet />
+              </CaptureGate>
+            </ScreenBoundary>
           )}
         </ShellFrame>
       </WidgetBarProvider>
@@ -146,7 +151,7 @@ const TOOLS = { Frame: PersonaFrame, pageMap, pieces: PIECES, goes: GOES, Schema
 
 // 라우트 묶음. 밖으로 내보내는 까닭: 선언과 견주는 시험이 읽는다 (docs/plan/plan-page-map.md 7절 (나))
 export const screenRoutes = () => {
-  const lines = routesOf(ASSEMBLY, TOOLS, (shell) => <GonePage bare={!shell} />)
+  const lines = routesOf(ASSEMBLY, TOOLS, (shell, dev) => <GonePage bare={!shell} dev={dev} />)
   const draw = (shell: boolean) => lines.filter((r) => r.shell === shell).map((r) => <Route key={r.path} path={r.path} element={r.element} />)
   return (
     <>
@@ -157,11 +162,15 @@ export const screenRoutes = () => {
 }
 
 function Screens() {
+  const { pathname } = useLocation()
   return (
     <>
       {/* 갈무리 보기의 주소창: 켬이면 식별자가 든 주소를 촬영용 주소로 바꿔 쓴다 (features/capture-view) */}
       <CaptureAddress />
-      <Routes>{screenRoutes()}</Routes>
+      {/* 셸 밖 화면이나 셸 자체가 던지면 화면을 덮는 안내 (crash.tsx). 셸 안 화면은 PersonaFrame 안의 경계가 먼저 받는다 */}
+      <ScreenBoundary at={pathname} place="cover">
+        <Routes>{screenRoutes()}</Routes>
+      </ScreenBoundary>
     </>
   )
 }
@@ -186,7 +195,10 @@ export function App() {
               <HomePiecesProvider value={HOME_PIECES}>
                 <DocSearchProvider value={PIECES.search.docs ?? null}>
                   <TermsProvider value={EDITION.terms}>
-                    <RouterProvider router={router} />
+                    {/* 앱 서버에 닿지 못할 때의 안내가 보일 다시 켜는 명령 (foundry ServerDown) */}
+                    <ServerCommandProvider value={START_COMMAND}>
+                      <RouterProvider router={router} />
+                    </ServerCommandProvider>
                   </TermsProvider>
                 </DocSearchProvider>
               </HomePiecesProvider>

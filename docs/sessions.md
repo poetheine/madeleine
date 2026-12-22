@@ -39,11 +39,20 @@ If the field is written wrong, the app still starts. Only the session screen sta
 
 ## Where to find it
 
-Open the **CEO** persona and press `세션 기록` (session records) in the bar on the left. Other personas do not have it yet.
+Press `세션 기록` (session records) in the bar on the left. The **CEO** persona sees every session; other personas see only the sessions of folders linked to them (see below).
 
 - The list is grouped by project, newest first. A session that is running shows a badge, and its new lines appear by themselves
 - Press a session to read it. Each session has its own address, so you can bookmark it
 - When nothing shows, the screen says which of these it is: it is off, Claude Code's folder was not found, a named folder does not exist, there are no sessions yet, or the list could not be read
+
+## Folders and personas
+
+The `관리` (manage) tab groups sessions in folders of your own, inside each project (the names you put in `config.json`, or the ones `"all"` made):
+
+- Make a folder and choose the persona it belongs to. That persona then shows the sessions of its folders
+- Move a session into a folder, and mark sessions as Live or Archived
+- Folders live in the database in your data folder, so they are in backups. If you rename a project in `config.json`, its folders and marks stay in the database but no longer show; the tab says how many
+- Folders change only from the screen. A coding agent can read them with `pnpm api`, but not change them
 
 ## Secrets are hidden
 

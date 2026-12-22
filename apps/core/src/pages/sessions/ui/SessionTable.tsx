@@ -2,6 +2,7 @@ import { DESK_SESSIONS_MAX, keyOf, type SessionDesk, type SessionKey, type Sessi
 import { useRef, useState } from 'react'
 import { formatKst } from '@madeleine/foundry/lib'
 import { isLive } from '../lib/follow'
+import { useRootWord } from '../lib/rootWord'
 import type { SessionRow } from '../model/desk-view'
 import type { Run } from './ManageTab'
 import { Badges, FolderSelect, NO_FOLDER, sizeText, titleOf, type PersonaLite } from './parts'
@@ -15,6 +16,7 @@ export function SessionTable({ rows, desk, now, personas, locked, run }: { rows:
   const [persona, setPersona] = useState('all')
   const [state, setState] = useState<'all' | SessionState>('all')
   const [target, setTarget] = useState('')
+  const word = useRootWord()
 
   const shown = rows.filter((r) => (persona === 'all' || (r.persona ?? 'none') === persona) && (state === 'all' || r.state === state))
   const chosen = shown.filter((r) => picked.has(keyOf(r)))
@@ -31,7 +33,7 @@ export function SessionTable({ rows, desk, now, personas, locked, run }: { rows:
     setPicked(next)
   }
   const keys = (list: SessionRow[]): SessionKey[] => list.map(({ root, id }) => ({ root, id }))
-  const move = (list: SessionRow[], to: string | null, who: string) => run('session-move', { sessions: keys(list), folder: to }, `${who} 옮겼다 → ${to === null ? (list.length === 1 ? folderName(homeOf.get(list[0].root) ?? null) : '자기 저장소의 폴더') : folderName(to)}`)
+  const move = (list: SessionRow[], to: string | null, who: string) => run('session-move', { sessions: keys(list), folder: to }, `${who} 옮겼다 → ${to === null ? (list.length === 1 ? folderName(homeOf.get(list[0].root) ?? null) : `자기 ${word}의 폴더`) : folderName(to)}`)
   const turn = (list: SessionRow[], to: SessionState, who: string) => run('session-state', { sessions: keys(list), state: to }, `${who} ${to === 'live' ? 'Live' : 'Archived'}로 바꿨다.`)
   // 한꺼번에 한 것이 되면 고른 것을 비운다 — 다음에 고른 줄에 앞의 것이 섞여 가지 않게. 단추가 흐려지므로 초점은 그 줄의 말로
   const count = useRef<HTMLSpanElement>(null)
@@ -79,7 +81,7 @@ export function SessionTable({ rows, desk, now, personas, locked, run }: { rows:
               {f.name}
             </option>
           ))}
-          <option value={HOME}>자기 저장소의 폴더</option>
+          <option value={HOME}>자기 {word}의 폴더</option>
         </select>
         <button type="button" disabled={off || aim === ''} onClick={() => void bulk(move(chosen, aim === HOME ? null : aim, `${chosen.length}개를`))}>
           옮기기
@@ -106,7 +108,7 @@ export function SessionTable({ rows, desk, now, personas, locked, run }: { rows:
                 <th scope="col">세션</th>
                 <th scope="col">폴더</th>
                 <th scope="col">상태</th>
-                <th scope="col">저장소</th>
+                <th scope="col">{word}</th>
                 <th scope="col">마지막</th>
                 <th scope="col">크기</th>
               </tr>
@@ -128,7 +130,7 @@ export function SessionTable({ rows, desk, now, personas, locked, run }: { rows:
                       <FolderSelect
                         folders={desk.folders.filter((f) => f.id !== home || s.moved)}
                         label={`${title}의 폴더`}
-                        none={`${folderName(home)} (저장소 따름)`}
+                        none={`${folderName(home)} (${word} 따름)`}
                         value={s.moved ? s.folder : null}
                         disabled={locked || desk.folders.length === 0}
                         onChange={(to) => void move([s], to, `'${title}' 세션을`)}

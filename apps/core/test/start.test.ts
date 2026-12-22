@@ -272,6 +272,12 @@ describe('열쇠', () => {
     for (const bad of ['http://example.invalid/api/pages', '//example.invalid/api/pages', '/api/../x', '/docs/']) expect([bad, (await cli(h, 'api', 'GET', bad)).code]).toEqual([bad, 1])
     const pressed = await cli(h, 'api', 'POST', '/api/home/ceo/save', '{}')
     expect([pressed.code, pressed.out.includes('403'), pressed.out.includes(agent)]).toEqual([1, true, false])
+    if (existsSync(join(COPY, 'apps/core-api/src/parts/session-desk.ts'))) {
+      // 세션 폴더 (#210 정할 것 16-4): 에이전트 열쇠로 읽기는 문을 지나고(이 홈은 세션이 꺼져 있어 404 꺼짐), 고치기는 403
+      const read = await cli(h, 'api', 'GET', '/api/agents/session-desk')
+      const write = await cli(h, 'api', 'POST', '/api/agents/session-desk/folder-add', '{"name":"x"}')
+      expect([read.code, read.out.includes('404'), write.code, write.out.includes('403')]).toEqual([1, true, 1, true])
+    }
     expect((await ask(P, '/api/pages', { headers: { authorization: `Bearer ${agent}`, origin: `http://127.0.0.1:${P}` } })).status).toBe(403) // 브라우저 머리를 꾸미면 받지 않는다
     expect((await ask(P, '/api/pages', { headers: { authorization: `Bearer ${agent}`, 'sec-fetch-site': 'same-origin' } })).status).toBe(403)
     // KEY5: 화면 서버는 바깥으로 나가는 요청에 이 화면의 주소를 싣지 않게 한다

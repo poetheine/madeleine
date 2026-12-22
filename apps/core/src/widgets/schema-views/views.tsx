@@ -19,7 +19,7 @@ type ViewProps = { page: PageSchema; cells: ResolvedCell[]; mocked: boolean; see
 function FormView({ page, cells, mocked, onMessage }: ViewProps) {
   const row = useFetch(() => getSingle(page.source.table), [page.source.table])
   return (
-    <Loadable state={row.state}>
+    <Loadable state={row.state} retry={row.reload}>
       {(data) => (
         <RowEditor
           key={JSON.stringify(data)}
@@ -54,7 +54,7 @@ function ListView({ page, cells, mocked, seed, onMessage }: ViewProps) {
     rows.reload()
   }
   return (
-    <Loadable state={rows.state}>
+    <Loadable state={rows.state} retry={rows.reload}>
       {(data) => {
         return (
         <div className="schema-list">
@@ -148,7 +148,7 @@ function WeekGridView({ page, cells, mocked, seed, onMessage }: ViewProps) {
           {from} ~ {to}
         </span>
       </div>
-      <Loadable state={rows.state}>
+      <Loadable state={rows.state} retry={rows.reload}>
         {(data) => {
           return (
           <>

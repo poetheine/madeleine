@@ -5,6 +5,7 @@
 // Drawer의 몸(Madeleine 공통 메모의 글 칸 · 저장)과 열림 · 핀을 기억할 열쇠는 쓰는 앱이 준다 (정할 것 3 · 11절).
 // 지킴 (6-3 · 6-4): 이 패키지는 서버에 묻지 않고(요청 · 알림 연결 없음), 빌드 환경 값 · 열쇠를 읽지 않는다. 라우터는 router.ts 한 파일에서만 (정할 것 2).
 // 메뉴 · 옆 패널 · 페이지 서랍(PageDrawer) · 탭 줄(OpenTabs)도 UI 라이브러리 없이 직접 그린다 (이슈 #142, docs/plan/plan-primeui-out.md 3 · 4절)
+// 안내 쪽(NoticeView · 자료 Notice · 리액트 전에 그리는 drawNotice, 모양은 notice.css — base.css가 읽는다)은 #209 (docs/plan/plan-notice-pages.md)
 // 옆 패널 폭 손잡이(SideResize) · 떠 있는 스크롤바(ScrollArea — foundry에서 옮김)는 #198 (docs/spec/spec-side-panel-width.md)
 export { DRAWER_CLOSED, drawerPlace, pageDrawerStep, usePageDrawer, useWidgetBar, WidgetBarProvider, type DrawerMemory, type DrawerTab, type WidgetBarProviderProps } from './model/useWidgetBar'
 export { ActivityBar, type ActivityBarProps, type ShellActivity, type ShellHome, type ShellIdentity, type ShellLinkActivity, type ShellMark, type ShellNav, type ShellOwnActivity } from './ui/ActivityBar'
@@ -25,3 +26,6 @@ export { TopHeader, type TopHeaderProps } from './ui/TopHeader'
 export { WidgetBar, type WidgetBarProps } from './ui/WidgetBar'
 export { WidgetDrawer, type ShellDrawer, type WidgetDrawerProps } from './ui/WidgetDrawer'
 export { WidgetToggle } from './ui/WidgetToggle'
+export { NoticeCommand, NoticeView } from './ui/Notice'
+export { drawNotice } from './notice-dom'
+export { NOTICE_WORDS, noticeRuns, noticeTitle, type Notice, type NoticeLang, type NoticePlace, type NoticeRun, type NoticeStep } from './model/notice'

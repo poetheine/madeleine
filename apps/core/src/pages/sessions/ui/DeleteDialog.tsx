@@ -1,5 +1,6 @@
 import { changeDesk, contentsOf, rowsOf, type SessionDesk, type SessionFolder } from '@madeleine/db/session-desk'
 import { useEffect, useRef, useState } from 'react'
+import { useRootWord } from '../lib/rootWord'
 import type { SessionRow } from '../model/desk-view'
 import { FolderSelect, NO_FOLDER } from './parts'
 
@@ -9,6 +10,7 @@ import { FolderSelect, NO_FOLDER } from './parts'
 export function DeleteDialog({ folder, desk, rows, sending, onClose, onDelete }: { folder: SessionFolder; desk: SessionDesk; rows: SessionRow[]; sending: boolean; onClose: () => void; onDelete: (to: string | null, seen: { repos: number; moved: number }) => void }) {
   const box = useRef<HTMLDialogElement>(null)
   const [to, setTo] = useState<string | null>(null)
+  const word = useRootWord()
   useEffect(() => {
     const d = box.current
     if (d && !d.open) d.showModal()
@@ -34,7 +36,7 @@ export function DeleteDialog({ folder, desk, rows, sending, onClose, onDelete }:
         지우면 이 주소 id <code>{folder.id}</code>는 다시 쓸 수 없다.
       </p>
       <p>
-        {empty ? '안에 든 것이 없다.' : `안에 세션 ${inside.length}개${repos.length > 0 ? `, 저절로 들어오는 저장소 ${repos.join(' · ')}` : ''}가 있다.`} 세션 기록은 지워지지 않는다.
+        {empty ? '안에 든 것이 없다.' : `안에 세션 ${inside.length}개${repos.length > 0 ? `, 저절로 들어오는 ${word} ${repos.join(' · ')}` : ''}가 있다.`} 세션 기록은 지워지지 않는다.
       </p>
       {!empty && (
         <label>

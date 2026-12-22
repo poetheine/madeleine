@@ -9,7 +9,7 @@ import { TrashPage } from '@/pages/trash'
 import { HAS_PRIMEUI } from '@madeleine/foundry/lib'
 import { resolveActivity, setStartInFocus, useStartInFocus, type PersonaDef } from '@madeleine/foundry/persona'
 import { APPS } from './apps'
-import { AppHop, DefaultRedirect, MemoHop, PersonaEmpty } from './hops'
+import { AppHop, MemoHop, PersonaEmpty, UnknownPage } from './hops'
 import { late } from './late'
 import { EDITION } from './edition'
 import { CLOSED, PAGES, type Part, type Screen } from './part'
@@ -110,9 +110,9 @@ export const ALWAYS = {
       // 앱만 친 주소 (/cns · /gliam, docs/plan/plan-route-rule.md 정한 것 6): 그 앱의 지금 · 첫 Lens 홈으로. 껍데기 밖 — 넘기는 동안 기억을 덮어쓰지 않게
       { id: 'app-root', path: '<앱>', apps: APPS.map((a) => a.id), name: '앱만', element: <AppHop />, shell: false, hop: true, note: '그 앱의 지금 Lens(아니면 첫 Lens) 홈으로 넘긴다' },
       { id: 'bare-base', path: '<앱>/<Lens>', name: '앞머리만', element: (_, p) => p && <Navigate to={p.home} replace />, only: (p) => p.home !== p.base, hop: true, note: '그 페르소나의 첫 주소로 넘긴다' },
-      { id: 'persona-rest', path: '<앱>/<Lens>/*', name: '앞머리 아래 모르는 주소', element: <PersonaEmpty />, only: shellOnly, hop: true, note: '작가를 뺀 페르소나: 넘기지 않고 빈 화면을 그린다 — 오타도 빈 화면으로 보인다' },
-      // **껍데기 밖에 둔다** — 껍데기 안에 두면 이 넘김이 그려지는 동안 useRememberPersona가 "주소가 가리키는 페르소나"(모르는 주소라 작가)를 적어 기억을 덮어쓴다
-      { id: 'unknown', path: '*', name: '그 밖의 모르는 주소', element: <DefaultRedirect />, shell: false, hop: true, note: '지금 페르소나의 홈으로 넘긴다' },
+      { id: 'persona-rest', path: '<앱>/<Lens>/*', name: '앞머리 아래 모르는 주소', element: <PersonaEmpty />, only: shellOnly, hop: true, note: '작가를 뺀 페르소나: 넘기지 않는다 — 메뉴에 있는 주소는 빈 화면, 메뉴에도 없는 주소는 "<페르소나>에는 이 주소가 없습니다"' },
+      // **껍데기 밖에 둔다** — 껍데기 안에 두면 이 쪽이 그려지는 동안 useRememberPersona가 "주소가 가리키는 페르소나"(모르는 주소라 작가)를 적어 기억을 덮어쓴다
+      { id: 'unknown', path: '*', name: '그 밖의 모르는 주소', element: <UnknownPage />, shell: false, hop: true, note: '넘기지 않고 "없는 주소입니다"를 덮는다 — "홈으로"가 지금 페르소나의 홈' },
     ],
   },
 } satisfies Record<string, Part>

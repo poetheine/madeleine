@@ -1,0 +1,183 @@
+/* 안내 쪽의 한 모양 (docs/plan/plan-notice-pages.md 6절): ui/Notice.tsx · notice-dom.ts가 그린다.
+   왼쪽 맞춤 한 단(단은 가로 가운데) · 폭 --notice-w · 위 --notice-top. 빨강 · 노랑을 쓰지 않는다 — 대개 사용자의 잘못이 아니다 */
+.notice {
+  display: flex;
+  justify-content: center;
+  color: var(--text);
+  font-family: var(--font-family);
+}
+/* 셸 밖: 화면 전체를 덮는다 (열쇠 판 · 셸 밖 없는 주소 · 앱째 멈춤) */
+.notice--cover {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  align-items: flex-start;
+  overflow-y: auto;
+  padding: calc(var(--notice-top) + var(--space-4)) var(--page-x) var(--page-y);
+  background: var(--bg);
+}
+/* 셸 안: 본문 칸 안에 선다 */
+.notice--body {
+  padding: var(--notice-top) var(--page-x) var(--page-y);
+}
+/* 화면의 한 칸: 위에 다른 것이 있어 위 여백을 줄이고, 칸의 왼쪽 선에 붙인다 */
+.notice--part {
+  justify-content: flex-start;
+  padding: var(--space-6) 0;
+}
+
+.notice__box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: var(--notice-w);
+  animation: notice-in var(--motion-base) var(--motion-ease) both;
+}
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notice__box {
+    animation: none;
+  }
+}
+
+.notice__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--notice-icon);
+  height: var(--notice-icon);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.notice__icon svg {
+  width: var(--notice-glyph);
+  height: var(--notice-glyph);
+}
+.notice__title {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-xl);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.notice__title:focus {
+  outline: none; /* 프로그램이 옮긴 초점 — 눌러 고르는 자리가 아니다 */
+}
+.notice__why,
+.notice__box > p:not([class]) {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.notice__command {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  margin-top: var(--space-2);
+}
+.notice__command-label {
+  margin: 0;
+  font-size: var(--font-sm);
+}
+.notice__command-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+}
+.notice__command-row code,
+.notice__command-row pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: var(--font-md);
+  background: none;
+  padding: 0;
+}
+
+.notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.notice__action,
+.notice__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.notice__copy svg {
+  width: var(--control-icon-sm);
+  height: var(--control-icon-sm);
+}
+.notice__action--main {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.notice__action:hover,
+.notice__copy:hover {
+  background: var(--fill-hover);
+}
+.notice__action--main:hover {
+  background: var(--accent-hover);
+}
+.notice__action:focus-visible,
+.notice__copy:focus-visible,
+.notice__more a:focus-visible,
+.notice__box a:focus-visible,
+.notice__detail summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.notice__detail {
+  width: 100%;
+  font-size: var(--font-sm);
+  color: var(--muted);
+}
+.notice__detail summary {
+  cursor: pointer;
+}
+.notice__detail pre {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-small);
+  background: var(--panel);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.notice__more {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-sm);
+}
+.notice__more a {
+  color: var(--muted);
+}

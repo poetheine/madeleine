@@ -1,5 +1,5 @@
 // 세션 기록 보기 (docs/spec/spec-conversation-viewers.md 7절 ㉯, 이슈 #40)
-import { usePersona } from '@madeleine/foundry/persona'
+import { usePersona, usePersonas } from '@madeleine/foundry/persona'
 import { GonePage } from '@/pages/gone'
 import { SessionsPage } from '@/pages/sessions'
 import { EDITION } from '../edition'
@@ -8,8 +8,12 @@ import { PAGES, type Part } from '../part'
 // 이 판에서 그 페르소나의 세션 기록이 없는 주소인가 (edition.ts hide — 폴더가 없는 판은 한 페르소나에만 둔다)
 const useHidden = () => EDITION.hide.includes(`${usePersona().base}/sessions`)
 
+// 숨긴 페르소나에서 연 주소: 세션 기록이 있는 페르소나로 가는 단추를 먼저 (docs/plan/plan-notice-pages.md 5절)
 function SessionsScreen() {
-  return useHidden() ? <GonePage bare={false} /> : <SessionsPage folders={EDITION.sessionFolders} />
+  const personas = usePersonas()
+  if (!useHidden()) return <SessionsPage folders={EDITION.sessionFolders} rootWord={EDITION.sessionRootWord} open={EDITION.sessionsOpen} />
+  const there = personas.find((p) => !EDITION.hide.includes(`${p.base}/sessions`))
+  return <GonePage bare={false} elsewhere={there && { label: there.label, to: `${there.base}/sessions`, what: '세션 기록', icon: 'comments' }} />
 }
 
 export default {

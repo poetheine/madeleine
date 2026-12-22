@@ -2,6 +2,7 @@
 
 /* 본문 + 목차 aside (Layout.tsx .docs-page, 명세 11-3 6) */
 .docs-page { display: flex; align-items: flex-start; gap: var(--page-x); }
+.docs-missing { flex: 1 1 0; min-width: 0; } /* 없는 문서 (Layout.tsx missingNotice) */
 .docs-page > article { flex: 1 1 0; min-width: 0; line-height: 1.7; font-size: var(--font-doc, var(--font-base)); }
 .docs-page > article :is(h1, h2, h3) { line-height: 1.35; }
 /* 절로 옮길 때(목차 · 검색 결과 · 주소의 #) 고정 머리 밑에 숨지 않게. 목차의 지금 절 셈(기본 테마 useActiveAnchor)은 제목의 scroll-margin-top만 읽고

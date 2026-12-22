@@ -304,7 +304,7 @@ describe.each(LABS)('$name', (lab) => {
     const before = await tables()
     await db.owner.sql.unsafe('DROP TABLE "portal"."memos"')
     expect(before.filter((t) => t !== 'memos')).toEqual(await tables())
-    await db.apply(TAGS.slice(-1))
+    await db.apply(TAGS.filter((t) => t.endsWith('_memos'))) // 메모 표를 만든 마이그레이션 (그 뒤에 다른 것이 더해져도)
     expect(await tables()).toEqual(before)
     expect((await db.owner.sql`select has_table_privilege('code', 'portal.memos', 'SELECT') as t`)[0].t).toBe(false)
   })

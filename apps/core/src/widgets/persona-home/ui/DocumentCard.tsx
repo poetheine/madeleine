@@ -8,6 +8,7 @@ import { useNow } from '../model/useNow'
 import { CardFace } from './CardFace'
 import type { HomeCardProps } from './pieces'
 import './document-card.css'
+import { keyBlocked } from '@madeleine/foundry/api'
 
 // 문서 카드 (docs/spec/spec-document-card.md 4절): 자료 폴더의 마크다운 하나를 처음(또는 끝)에서부터 들어가는 만큼 보인다. 읽기만 하고, 고치기는 전용 페이지에서.
 // 갈무리 보기 · 개발 사이트 · 예시에서는 묻지 않는다. 갈무리 보기는 기본 카드를 가려 주지 않으므로 카드가 스스로 가린다 — 글도 고친 때도, 파일이 있는지도
@@ -51,7 +52,7 @@ export function DocumentCard({ c, h, screenName, still, sample = false, head }: 
   else if (ready) body = <DocBody text={ready.text} from={c.source.from} />
   else if (got.state === 'unreadable') body = <p className="home-card__error" role="status" data-doc-state="unreadable">읽을 수 없다 — {DOC_WHY[got.why] ?? DOC_WHY.failed}</p>
   else if (got.state === 'failed')
-    body = (
+    body = keyBlocked() ? null : (
       <p className="home-card__error" role="alert" data-doc-state="failed">
         읽지 못했다 — {got.why}{' '}
         <button type="button" className="link" aria-label={`${c.title} 다시 읽기`} onClick={() => setTick((n) => n + 1)}>

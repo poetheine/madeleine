@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from 'react'
 import { MASK, mockSessionFolder, mockSessionRoot, useMock } from '@madeleine/foundry/lib'
 import { isLive } from '../lib/follow'
+import { useRootWord } from '../lib/rootWord'
 import type { ListView, SessionGroup, SessionRow } from '../model/desk-view'
 import type { SessionInfo } from '../model/types'
 import { Badges, Note, personaLabel, rangeText, sizeText, titleOf, type PersonaLite } from './parts'
@@ -36,6 +37,7 @@ export function SessionList({
   fromConfig?: boolean // 받은 사람이 설정에 적은 폴더 — 빈 묶음의 글이 다르다
 }) {
   const { seed } = useMock()
+  const word = useRootWord()
   const { plain, only, lost, live, archived, outside } = view
   const repoName = (root: string) => (seed !== null ? mockSessionRoot(seed, root) : root)
   const groupName = (g: SessionGroup) => (g.kind === 'repo' ? repoName(g.name) : seed !== null ? mockSessionFolder(seed, g.key) : g.name)
@@ -88,10 +90,18 @@ export function SessionList({
     </button>
   )
 
+  // 이은 폴더만 보는 페르소나에서 보일 것이 없다 — 세션 주소로 연 때만 여기 온다 (그 밖에는 SessionsPage가 목록 대신 안내 쪽을 세운다)
+  if (view.shut)
+    return (
+      <div className="sessions__roots">
+        {view.shut === 'down' ? <Note tone="warn">폴더를 읽지 못했습니다. 이 페르소나에서는 이은 폴더의 세션만 보입니다.</Note> : <Note action={toManage('관리에서 폴더 만들기')}>이 페르소나에 이은 폴더가 없습니다.</Note>}
+      </div>
+    )
+
   return (
     <div className="sessions__roots" onKeyDown={move}>
-      {plain === 'down' && <Note tone="warn">폴더를 읽지 못해 모든 세션을 저장소마다 보인다. Archived 표시도 지금은 없다.</Note>}
-      {plain === 'empty' && <Note action={toManage('관리에서 폴더 만들기')}>아직 폴더가 없어 모든 세션을 저장소마다 보인다.</Note>}
+      {plain === 'down' && <Note tone="warn">폴더를 읽지 못해 모든 세션을 {word}마다 보인다. Archived 표시도 지금은 없다.</Note>}
+      {plain === 'empty' && <Note action={toManage('관리에서 폴더 만들기')}>아직 폴더가 없어 모든 세션을 {word}마다 보인다.</Note>}
       {lost && (
         <Note tone="warn">
           {lost === 'gone' ? '이 주소의 폴더는 지워졌다.' : '이 주소의 폴더가 없다.'} {persona.label}의 폴더를 모두 보인다.

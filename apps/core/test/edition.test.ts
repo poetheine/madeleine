@@ -10,8 +10,8 @@ import { personasFor, specsFor } from '../src/app/personas/only-working'
 import { SPECS } from '../src/app/personas/spec/specs'
 import { choosable } from '../src/widgets/persona-home/ui/pieces'
 
-const OFF: Edition = { personas: null, onlyWorking: false, hide: [], capture: true, terms: true, sessionFolders: true }
-const FIRST: Edition = { personas: ['ceo', 'writer', 'parent'], onlyWorking: true, hide: ['/gliam/writer/brunch', '/gliam/writer/sessions', '/cns/parent/sessions'], capture: false, terms: false, sessionFolders: false }
+const OFF: Edition = { personas: null, onlyWorking: false, hide: [], capture: true, terms: true, sessionFolders: true, sessionRootWord: '저장소', sessionsOpen: null }
+const FIRST: Edition = { personas: ['ceo', 'writer', 'parent'], onlyWorking: true, hide: ['/gliam/writer/brunch'], capture: false, terms: false, sessionFolders: true, sessionRootWord: '프로젝트', sessionsOpen: ['ceo'] }
 const SCREENS = ASSEMBLY.screens.filter((s) => s.part === 'shells').flatMap((s) => s.path).map((p) => p.replace(/^\/cns/, '<앱>'))
 const defs = ASSEMBLY.personas.map((p) => p.def)
 

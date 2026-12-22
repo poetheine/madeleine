@@ -38,6 +38,7 @@ export interface SessionDesk {
   gone: string[] // 지운 폴더의 id (이름은 싣지 않는다 — SF6)
   repos: SessionRepo[]
   marks: SessionMark[]
+  away?: number // 지금 세션 자리에 없는 이름의 표시 수 (설정에서 이름을 바꾸거나 지운 프로젝트). 0이면 칸이 없다. 이름 · id는 싣지 않는다
 }
 
 // ── 요청의 형: POST /api/agents/session-desk/<동작> (SF2). 모르는 칸은 400 ──
@@ -294,6 +295,7 @@ export function sortedDesk(d: SessionDesk): SessionDesk {
     gone: [...d.gone].sort(),
     repos: d.repos, // 등록한 차례 그대로
     marks: [...d.marks].sort(by(keyOf)),
+    ...(d.away ? { away: d.away } : {}),
   }
 }
 

@@ -1,1 +1,1 @@
-export { GonePage } from './ui/GonePage'
+export { GonePage, goneNotice, type Elsewhere } from './ui/GonePage'

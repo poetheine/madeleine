@@ -106,7 +106,7 @@ export function TrashPage({ kinds = [] }: { kinds?: readonly TrashKind[] }) {
       </header>
       <p className="muted">되살리면 원래 화면에 그대로 돌아간다. 완전히 비우기는 아직 없다 (다음 단계).</p>
       {message && <p className="save-note">{message}</p>}
-      <Loadable state={trash.state}>
+      <Loadable state={trash.state} retry={trash.reload}>
         {(fetched) => {
           const items = trashOfApp(fetched, persona.app)
           const visible = all || mine === null ? items : items.filter((i) => i.personas.includes(mine))

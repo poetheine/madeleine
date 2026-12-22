@@ -37,7 +37,7 @@ export const sessionFolders = portal.table(
 export const sessionRepos = portal.table(
   'session_repos',
   {
-    name: text('name').primaryKey(), // 등록 이름 (apps/core-api/src/common/roots.ts TERMINAL_ROOTS의 열쇠). 줄이 없으면 폴더 없음 + 목록에 있음
+    name: text('name').primaryKey(), // 세션 자리의 이름 (이 판은 common/roots.ts TERMINAL_ROOTS의 열쇠, 받은 사람의 판은 config.json의 이름). 줄이 없으면 폴더 없음 + 목록에 있음
     folder: text('folder').references(() => sessionFolders.id),
     listed: boolean('listed').notNull().default(true), // false = 목록에서 뺌 (다음 조각)
     // 기록 폴더 이름 — 화면에서 더한 저장소만 (다음 조각, SF15 ~ SF21). 맥의 사용자 이름이 들어 있을 수 있다.
@@ -45,7 +45,7 @@ export const sessionRepos = portal.table(
     recordDir: text('record_dir'),
   },
   () => [
-    check('session_repos_name_rule', sql`"name" ~ '^[a-z0-9][a-z0-9-]{0,40}$'`),
+    check('session_repos_name_rule', sql`"name" ~ '^[A-Za-z0-9-]{1,80}$'`), // 세션 자리의 이름 꼴과 같다 (session-places.ts SESSION_ROOT_NAME — config.json의 이름 · "all"이 지은 이름)
     check('session_repos_record_dir_rule', sql`"record_dir" is null or "record_dir" ~ '^[A-Za-z0-9-]{1,255}$'`),
   ],
 )
@@ -62,7 +62,7 @@ export const sessionMarks = portal.table(
   (t) => [
     primaryKey({ columns: [t.root, t.sessionId] }),
     index('session_marks_folder').on(t.folder),
-    check('session_marks_root_rule', sql`"root" ~ '^[a-z0-9][a-z0-9-]{0,40}$'`),
+    check('session_marks_root_rule', sql`"root" ~ '^[A-Za-z0-9-]{1,80}$'`), // session_repos.name과 같은 꼴
     check('session_marks_session_id_rule', sql`"session_id" ~ '^[A-Za-z0-9-]{1,80}$'`),
     check('session_marks_state_known', sql`"state" in ('live', 'archived')`),
     check('session_marks_archived_at', sql`("state" = 'archived') = ("archived_at" is not null)`),

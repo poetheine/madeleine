@@ -142,9 +142,48 @@ export function answer(site: DocsSite, dir: string, req: IncomingMessage, res: S
   }
   const missing = openInside(dir, '404.html')
   if (missing) send(req, res, 404, '404.html', missing)
-  else say(404, '없는 문서다')
+  else {
+    res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' })
+    res.end(req.method === 'HEAD' ? undefined : NO_DOCS_HTML)
+  }
   return true
 }
+
+// 문서를 짓지 못한 채 켰을 때의 쪽 (docs/plan/plan-notice-pages.md 5절 · 정할 것 7): 셸 없는 작은 HTML 한 장, 두 언어.
+// 스크립트 · 바깥 글꼴 · 그림이 없다 (정책이 막는다 — 모양은 쪽 안의 style 하나). 모양 값은 안내 쪽(@madeleine/shell notice.css)을 숫자로 옮겼다
+const BUILD_DOCS = DOCS_EDITION.terms ? 'pnpm site:docs' : 'pnpm build:docs' // 이 저장소의 쓰는 사이트 · 받은 사람의 판
+export const NO_DOCS_HTML = `<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>문서가 아직 없습니다 · No docs yet</title>
+<style>
+:root { color-scheme: light dark; font-family: system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; line-height: 1.5; }
+body { margin: 0; padding: calc(18vh + 16px) 28px 24px; display: flex; justify-content: center; background: Canvas; color: CanvasText; }
+main { width: 100%; max-width: 46rem; display: flex; flex-direction: column; gap: 32px; }
+section { display: flex; flex-direction: column; gap: 12px; }
+h1 { margin: 0; font-size: 1.5rem; font-weight: 600; line-height: 1.3; }
+p { margin: 0; opacity: 0.75; line-height: 1.6; }
+code { display: block; padding: 8px 12px; border: 1px solid color-mix(in srgb, CanvasText 18%, transparent); border-radius: 6px; font-size: 1rem; }
+</style>
+</head>
+<body>
+<main>
+<section lang="ko">
+<h1>문서가 아직 없습니다</h1>
+<p>앱을 켤 때 문서를 짓지 못했습니다. 앱 폴더에서 이 명령으로 짓고, 이 쪽을 다시 엽니다.</p>
+<code>${BUILD_DOCS}</code>
+</section>
+<section lang="en">
+<h1>No docs yet</h1>
+<p>The docs were not built when the app started. Build them with this command in the app folder, then reload this page.</p>
+<code>${BUILD_DOCS}</code>
+</section>
+</main>
+</body>
+</html>
+`
 
 // 개발자 도구가 찾는 파일(DEVTOOLS_PATH): 내주지 않고 빈 404로 답하고 참 (앱 화면으로 넘기지 않는다). 다른 주소면 거짓
 export function devtoolsMiss(req: IncomingMessage, res: ServerResponse): boolean {

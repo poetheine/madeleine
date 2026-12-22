@@ -1,4 +1,4 @@
-import { HELP_IDS, helpDrawer, HelpToggle, ShellFrame, StatusBar, WidgetBarProvider, type ShellHelpEntry, type ShellNav, type ShellSide, type SideMemory } from '@madeleine/shell'
+import { HELP_IDS, helpDrawer, HelpToggle, NoticeView, ShellFrame, StatusBar, WidgetBarProvider, type Notice, type ShellHelpEntry, type ShellNav, type ShellSide, type SideMemory } from '@madeleine/shell'
 import { lazy, Suspense, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { Content, useData, useRoute, withBase } from 'vitepress-react'
 import { browserKey } from '@madeleine/browser-keys'
@@ -111,6 +111,45 @@ function LangSwitch({ here, relativePath, missing }: { here: DocsLocale; relativ
   )
 }
 
+// 없는 문서 (docs/plan/plan-notice-pages.md 5절 · 정할 것 7): 기본 글("404 Page Not Found") 대신 안내 쪽의 한 모양으로, 쪽의 언어로.
+// 다음 걸음 = 그 언어의 첫 쪽 · 다른 언어의 첫 쪽 · 검색 창 열기. 요청하지 않는다 (문서 쪽은 connect-src 'none')
+const MISSING = {
+  ko: { title: '없는 문서입니다', why: '주소가 바뀌었거나 이 언어로는 아직 쓰지 않은 문서입니다.', home: '문서 첫 쪽으로', search: '검색 (⌘K)' },
+  en: { title: 'Page not found', why: 'The address may have changed, or this page is not written in English yet.', home: 'Docs home', search: 'Search (⌘K)' },
+} as const
+const langOf = (l: DocsLocale) => (l.lang.toLowerCase().startsWith('ko') ? 'ko' : 'en')
+const openSearch = () => document.querySelector<HTMLButtonElement>('.docs-search button')?.click()
+export function missingNotice(here: DocsLocale, locales: readonly DocsLocale[] = LOCALES, base: (path: string) => string = withBase): Notice {
+  const lang = langOf(here)
+  const w = MISSING[lang]
+  return {
+    id: 'docs-404',
+    place: 'body',
+    icon: 'book',
+    title: w.title,
+    why: w.why,
+    steps: [
+      { kind: 'link', to: base(`/${atOf(here)}`), label: w.home },
+      ...locales.filter((l) => l !== here).map((l) => ({ kind: 'link', to: base(`/${atOf(l)}`), label: l.label }) as const),
+      { kind: 'button', label: w.search, press: openSearch },
+    ],
+    lang,
+  }
+}
+
+// 지은 판의 404.html은 한 장(뿌리 언어로 미리 그림)이라 쪽의 언어 열쇠가 늘 뿌리다 → 브라우저에서는 주소의 앞머리로 언어를 고른다.
+// 미리 그린 글과 처음 그린 글이 같게, 주소는 그린 뒤에 읽는다
+const noPath = () => () => {}
+function Missing({ fallback }: { fallback: DocsLocale }) {
+  const path = useSyncExternalStore(
+    noPath,
+    () => window.location.pathname,
+    () => null,
+  )
+  const here = (path && LOCALES.find((l) => l.dir && path.startsWith(withBase(`/${l.dir}/`)))) || (path ? LOCALES[0] : fallback)
+  return <NoticeView key={keyOf(here)} notice={missingNotice(here)} />
+}
+
 // 옆 패널 몸 = 기본 테마의 사이드바 묶음 (명세 11-3 3). VPSidebar(틀 — fixed 자리 · 열고 닫기 · useLayout)는 쓰지 않고
 // 그 안의 VPSidebarGroup → VPSidebarItem만 셸 옆 패널(aside.side-panel) 안에 그린다. 묶음 제목 · 접고 펴기(collapsed 값) · 지금 쪽(is-active · aria-current) ·
 // 고리(VPLink — base를 붙인 보통 <a>, 누르면 VitePress React 라우터가 가로챈다)는 그 부품 그대로. 모양 맞춤은 docs.css "옆 패널"
@@ -214,7 +253,12 @@ function DocsLayout() {
             위에 붙어 따라오고(sticky), 좁은 창에서는 숨는다 (docs.css "목차 aside") */}
         <div className="docs-page">
           {/* 직관 신호 표 (#199): 머리에 `signals: true`가 있는 쪽만 본문 아래에 — 본문과 같은 article 안이라 표 · 제목 모양(docs.css)을 함께 입는다 */}
-          {frontmatter.signals ? (
+          {page.isNotFound ? (
+            // article이 아닌 칸: 본문 글의 고리 · 제목 모양(docs.css의 article 규칙)을 입지 않는다
+            <div className="docs-missing">
+              <Missing fallback={locale} />
+            </div>
+          ) : frontmatter.signals ? (
             <article>
               <Content />
               <LaterSignals />

@@ -1,5 +1,6 @@
 import { FOLDER_NAME_MAX, folderNameProblem, isTypedFolderId, tidyFolderName, type DeskBodies, type SessionDesk, type SessionFolder } from '@madeleine/db/session-desk'
 import { useId, useState } from 'react'
+import { useRootWord } from '../lib/rootWord'
 import { folderPath } from '../model/address'
 import { PersonaSelect, type PersonaLite } from './parts'
 
@@ -13,6 +14,7 @@ export function FolderForm({ desk, personas, persona, locked, sending, onAdd }: 
   const [repos, setRepos] = useState<readonly string[]>([])
   const [tried, setTried] = useState(false)
   const uid = useId()
+  const word = useRootWord()
 
   const badName = name === '' && !tried ? null : folderNameProblem(desk, name)
   const badId =
@@ -65,7 +67,7 @@ export function FolderForm({ desk, personas, persona, locked, sending, onAdd }: 
         {badId}
       </p>
       <fieldset className="manage__pick" disabled={locked}>
-        <legend>새 세션이 들어올 저장소 (나중에 골라도 된다)</legend>
+        <legend>새 세션이 들어올 {word} (나중에 골라도 된다)</legend>
         {desk.repos.map((r) => (
           <label key={r.name}>
             <input type="checkbox" checked={repos.includes(r.name)} onChange={(e) => setRepos(e.target.checked ? [...repos, r.name] : repos.filter((x) => x !== r.name))} /> {r.name}

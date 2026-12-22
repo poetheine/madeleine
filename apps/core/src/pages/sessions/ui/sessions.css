@@ -1,6 +1,15 @@
 /* 세션 기록 보기 (pages/sessions). 모양 값은 tokens.css의 이름만. 몸의 틀은 지난 대화 보기(pages/conversations)와 같은 결 */
 .sessions__body { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
-.sessions__side { position: sticky; top: calc(var(--app-top) + var(--space-3)); max-height: calc(100vh - var(--app-top) - var(--app-bottom) - var(--space-5)); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; overflow: auto; padding: 2px; }
+/* 붙는 머리 (#210): 페이지 머리 + 탭. 높이는 SessionsPage가 :root의 --sessions-top-h로 알리고, 쪽의 scroll-padding-top이 그 밑까지 내려온다 */
+.sessions__top { position: sticky; top: var(--app-top); z-index: 2; display: flex; flex-direction: column; gap: var(--space-5); margin-top: calc(-1 * var(--space-3)); padding-top: var(--space-3); background: var(--bg); } /* 위 여백: 붙었을 때 제목이 셸 머리에 닿지 않게 (안 붙었을 때 자리는 그대로) */
+html:has(.sessions__top) { scroll-padding-top: calc(var(--app-top) + var(--sessions-top-h, 0px)); }
+/* 목록 칸: "새로 보기" 줄은 서 있고, 아래는 떠 있는 스크롤바(ScrollArea) 안에서 민다. 칸은 머리 밑에 붙는다 */
+.sessions__side { position: sticky; top: calc(var(--app-top) + var(--sessions-top-h, 0px) + var(--space-3)); max-height: calc(100vh - var(--app-top) - var(--sessions-top-h, 0px) - var(--space-3) - var(--page-y) - var(--app-bottom)); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; min-height: 0; padding: 2px; } /* 쪽 끝까지 내려도 머리 밑에 남는 높이 (아래 여백 = .main의 --page-y) */
+.sessions__side-head { flex: none; }
+.sessions__scroll { flex: 0 1 auto; }
+/* padding: 초점 테두리가 잘리지 않게 · 오른쪽은 손잡이 자리 — 넘치든 아니든 글 폭이 같다 */
+.sessions__scroll > .scroll-area__view { padding: 2px var(--scroll-gutter) 2px 2px; }
+.sessions__scroll > .scroll-area__view > div { display: flex; flex-direction: column; gap: var(--space-3); }
 .sessions__side-head { display: flex; justify-content: flex-end; }
 .sessions__side-head button, .sessions__modes button, .sessions__edge button { padding: var(--space-1) var(--space-3); font-size: var(--font-sm); }
 .sessions__side button:focus-visible, .sessions__view button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -99,16 +108,14 @@
 
 @media (max-width: 1080px) {
   .sessions__body { grid-template-columns: minmax(0, 1fr); }
-  .sessions__side { position: static; max-height: 40vh; }
+  .sessions__side { position: static; max-height: 40vh; } /* 좁으면 목록이 본문 위에 — 40vh 안에서 민다 */
 }
 @media (max-width: 720px) {
   .sessions__fold--tool_result { margin-left: var(--space-2); }
   .sessions__fold-name { max-width: 8em; }
 }
 
-/* 받은 사람의 판: 꺼져 있음 · 기록 폴더 없음 (SessionsSetup) */
-.sessions__setup { max-width: 72ch; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5); border: 1px dashed var(--line); border-radius: var(--radius-box); font-size: var(--font-sm); }
-.sessions__setup h3 { margin: 0; font-size: var(--font-md); }
-.sessions__setup p { margin: 0; overflow-wrap: anywhere; }
-.sessions__setup-code { margin: 0; padding: var(--space-3); overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--panel); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--font-xs); }
+/* 꺼져 있음 · 기록 폴더 없음 (SessionsSetup): 모양은 안내 쪽의 한 모양(@madeleine/shell notice.css). 여기는 세션 화면 안의 맞춤만 — 쪽 머리 아래라 위 여백을 줄이고, 쪽의 여백 안이라 왼쪽에 붙인다 */
+.notice.sessions__setup { padding: var(--space-6) 0 0; justify-content: flex-start; }
+.sessions__setup p { overflow-wrap: anywhere; }
 .sessions__setup-risk { color: var(--muted); }

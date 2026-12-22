@@ -29,7 +29,7 @@ export function SchemaPage({ persona, route, fallback, nav }: { persona: string;
           page={home}
           pages={state.status === 'ready' ? state.data.pages : undefined}
           borrowed={state.status === 'ready' ? state.data.borrowed : undefined}
-          rest={<Loadable state={state}>{() => fallback}</Loadable>}
+          rest={<Loadable state={state} retry={pages.reload} part>{() => fallback}</Loadable>}
         />
         {errors.length > 0 && (
           <div data-focus-rest inert={focus}>
@@ -40,7 +40,7 @@ export function SchemaPage({ persona, route, fallback, nav }: { persona: string;
     )
   }
   return (
-    <Loadable state={pages.state}>
+    <Loadable state={pages.state} retry={pages.reload}>
       {({ pages: list, homes = [], borrowed, errors }) => {
         // 홈 뷰 (route '', plan-persona-home.md 13-3절): 표에 묶인 화면이 아니라 섹션 목록이라 따로 온다
         const home = homes.find((h) => h.route === route)

@@ -7,6 +7,7 @@ import { errorReason, useMock, useTerms } from '@madeleine/foundry/lib'
 import { isTall, LINK_ROW_PX } from '../model/grid'
 import type { HomeRow, HomeRowsState } from '../model/rows'
 import { ShortcutIcon } from './ShortcutIcon'
+import { keyBlocked } from '@madeleine/foundry/api'
 
 // 카드의 겉 — 격자의 카드와 모달의 미리 보기가 같은 것을 그린다 (docs/plan/plan-persona-home-next.md 새 9-2 · 새 9-9 · 새 9-10).
 // 발이 없다: 머리 전체가 누르는 자리다. 머리를 무엇으로 감쌀지(고리 · 손잡이)는 부르는 쪽이 정한다 (head)
@@ -160,7 +161,7 @@ function Body({ c, h, state, still, taken }: { c: HomeCard; h: number; state?: H
       </p>
     )
   if (state?.status === 'error')
-    return (
+    return keyBlocked() ? null : ( // 열쇠가 막혔으면 열쇠 판이 맡는다 (plan-notice-pages 정할 것 9)
       <p className="home-card__error" role="alert">
         읽지 못했다{reason && ` — ${reason}`}{' '}
         <button type="button" className="link" aria-label={`${c.title} 다시 읽기`} onClick={state.retry}>

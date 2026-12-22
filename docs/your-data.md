@@ -8,7 +8,7 @@ Everything you save is in one hidden folder in your home folder, **`~/.madeleine
 
 | Place | What | May I edit it by hand? |
 |---|---|---|
-| `db/` | memos, keywords, links, labels, meals, family. Notes on a book edited on screen are here too, until you write them to the file | No. These are database files |
+| `db/` | memos, keywords, links, labels, meals, family, session folders. Notes on a book edited on screen are here too, until you write them to the file | No. These are database files |
 | `writing/books/` | books made in the app. One folder and one `manifest.json` for each | Yes. Then press `파일에서 다시 들이기` (read the files again) on screen |
 | `sets/` | notes on characters, places and scenes, in Markdown | Yes. You can open them in Obsidian |
 | `my-documents/` | documents such as my context, in Markdown | Yes |

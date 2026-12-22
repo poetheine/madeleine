@@ -2,7 +2,8 @@
 // 한 번 주소(#k=)를 다른 요청보다 먼저 읽고 주소창에서 지운 뒤 POST /api/key/enter로 바꾼다. 받은 조각 B는 이 출처의 localStorage에, 조각 A는 API가 준 HttpOnly 쿠키에.
 // 그 뒤 이 화면의 /api 요청(fetch)에는 머리 하나(KEY_HEADER)를 더한다. 머리를 못 붙이는 SSE · WebSocket은 30초 표(?t=)를 받아 싣는다.
 // 열쇠가 없거나 401을 한 번 받으면 막힌다: 그 뒤의 /api 요청은 나가지 않고 같은 401을 돌려준다 — 끝없이 다시 묻지 않게, 나간 요청은 둘까지.
-// 조각이 없으면 첫 /api 요청 하나만 머리 없이 내보내고 나머지는 그 답을 기다린다: 401이면 막고, 아니면(지어낸 응답으로 /api를 가로채는 화면 시험) 그대로 둔다
+// 조각이 없으면 첫 /api 요청 하나만 머리 없이 내보내고 나머지는 그 답을 기다린다: 401이면 막고, 아니면(지어낸 응답으로 /api를 가로채는 화면 시험) 그대로 둔다.
+// 조각이 있어도 아직 맞는다는 답을 받지 못한 조각이면 같다: 첫 요청 하나만 머리를 붙여 내보내고(401이면 다른 탭의 새 조각으로 한 번 더) 나머지는 그 끝을 기다린다 — 무른 열쇠에 요청이 몰려 나가지 않게
 import { browserKey } from '@madeleine/browser-keys'
 
 export const KEY_HEADER = 'x-madeleine-key' // 서버의 gate/key.ts와 같은 이름
@@ -120,6 +121,9 @@ export function createKeyClient(env: KeyEnv) {
 
   // 조각 없이 내보낸 첫 요청의 답: 참이면 막혔다
   let probe: Promise<boolean> | null = null
+  // 맞는다는 답(401이 아님)을 받은 조각 · 아직 답을 받지 못한 조각으로 나가 있는 첫 요청
+  let confirmed: string | null = null
+  let trying: Promise<void> | null = null
 
   async function keyedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
     if (!isApi(input)) return env.fetch(input, init)
@@ -139,14 +143,31 @@ export function createKeyClient(env: KeyEnv) {
         throw e
       }
     }
+    while (piece !== confirmed && trying) await trying
+    if (blocked || !piece) return refused()
+    if (piece === confirmed) return sendKeyed(input, init, piece)
+    let done: () => void = () => undefined
+    trying = new Promise((settle) => (done = settle))
+    try {
+      return await sendKeyed(input, init, piece)
+    } finally {
+      trying = null
+      done()
+    }
+  }
+
+  // 머리를 붙여 보낸다. 401이면 다른 탭이 둔 새 조각으로 한 번만 다시, 그래도 401이면 막는다
+  async function sendKeyed(input: RequestInfo | URL, init: RequestInit | undefined, used: string): Promise<Response> {
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
     const send = (p: string) => {
       headers.set(KEY_HEADER, p)
       return env.fetch(input, { ...init, headers })
     }
-    const used = piece
     const r = await send(used)
-    if (r.status !== 401) return r
+    if (r.status !== 401) {
+      if (piece === used) confirmed = used
+      return r
+    }
     // 다른 탭이 새 한 번 주소로 들어와 쿠키 조각 A를 바꿨으면 이 탭의 B는 맞지 않는다 → 저장소(또는 그사이 바뀐 메모리)의 새 B로 한 번만 다시
     const next = stored() ?? piece
     const again = next && next !== used && !(input instanceof Request && input.body) && !(init?.body instanceof ReadableStream)
@@ -157,6 +178,7 @@ export function createKeyClient(env: KeyEnv) {
     piece = next
     const r2 = await send(next)
     if (r2.status === 401) block('revoked', next)
+    else if (piece === next) confirmed = next
     return r2
   }
 
@@ -202,6 +224,9 @@ export function installKey(onMissing: (why: KeyMissing) => void): KeyClient {
   installed = client
   return client
 }
+
+// 이 창의 열쇠가 막혔나 (401을 받았다). 참이면 열쇠 판이 화면을 덮고 있다 — 화면 조각은 실패 글을 보이지 않는다 (docs/plan/plan-notice-pages.md 정할 것 9)
+export const keyBlocked = (): boolean => installed?.blocked() ?? false
 
 export async function keyTicketUrl(url: string): Promise<string | null> {
   return installed ? installed.ticketUrl(url) : url

@@ -2,6 +2,8 @@
    요소 규칙(* · body · button, *는 가짜 요소까지)과 화면이 함께 쓰는 조각(.page · .card · .muted · .data-table …). 셸 칸 규칙은 shell.css에.
    2단계(남의 페이지에 붙기)에서 전역 규칙이 새지 않게 셸 칸과 파일을 가른다. 읽는 차례: tokens.css → shell.css → 이 파일 → 앱 CSS — 이 파일이 셸 뒤다: 조각(.muted · .error …)이 셸 칸 클래스와 한 요소에 붙으면 조각이 이기던 옛 styles.css 차례 그대로 (예: 옆 패널의 .side-panel__title.error).
    apps/core/src/app/styles.css에서 옮김 (값 · 차례 그대로). 모양 값은 tokens.css의 이름으로만 */
+/* 안내 쪽의 한 모양 (notice.css, #209) — 이 파일을 읽는 앱과 문서 쪽이 함께 받는다. @import는 맨 앞이어야 한다 */
+@import './notice.css';
 *, ::before, ::after { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font-size: var(--font-base); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

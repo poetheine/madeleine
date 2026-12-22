@@ -138,6 +138,12 @@
   --svc-log-h: 220px; /* 로그 칸 높이 (넘치면 칸 안에서 밀기) */
   --svc-dialog-w: 520px; /* 확인 창 최대 폭 */
 
+  /* 안내 쪽 (plan-notice-pages.md 6절, 이슈 #209 — 시안의 --plan-notice-*에서 이름만 바꿈): 열쇠 판 · 없는 주소 · 없는 화면 · 멈춤 · 서버 · 문서 404 */
+  --notice-w: 46rem; /* 상자의 폭 — 왼쪽 맞춤 한 단 */
+  --notice-icon: 48px; /* 아이콘 원 */
+  --notice-glyph: 24px; /* 원 안의 아이콘 (24 격자 그대로) */
+  --notice-top: 18vh; /* 위 여백 — 가운데보다 조금 위 */
+
   /* 집중 모드의 배경 영상 (spec-focus-background) */
   --focus-bg-opacity: 0.6; /* 영상의 진하기 */
   --focus-bg-base: light-dark(#ffffff, #000000); /* 영상 뒤 바탕: 밝은 영상에 맞춰 밝은 화면은 흰색 (어두운 화면은 검정 — 눈부시지 않게) */
