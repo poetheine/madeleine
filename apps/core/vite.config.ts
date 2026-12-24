@@ -1,4 +1,5 @@
 import '../core-api/src/gate/first-port.ts' // 맨 먼저 — site.ts의 번호가 여기서 정해진다
+import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { readEnv } from '@madeleine/db/env'
@@ -34,6 +35,42 @@ const watchPlans: Plugin = {
   },
 }
 
+// 시안 공간의 두 쪽은 시안을 틀(iframe)에 연다 (docs/plan/plan-layout-board.md 12-2). 개발 서버의 시안 하나 주소(/cns/dev/plan/<슬러그>)와 그 위에 펴는 문서 쪽(/docs/… 의 HTML 답, 12-5)만 같은 출처의 틀을 받고, 나머지는 아래 serve.headers의 'none' 그대로다
+// Vite가 답을 쓰면서 server.headers를 다시 걸므로 답의 머리가 나가는 순간에 덮는다
+const PLAN_ONE = /^\/cns\/dev\/plan\/[A-Za-z0-9][\w-]*\/?(?:\?|$)/
+const DOC_PAGE = /^\/docs\/(?:(?:[A-Za-z0-9][\w-]*\/)*[A-Za-z0-9][\w-]*)?(?:\?|$)/ // 문서의 꼴은 apps/dev/src/plan-links.ts isDoc과 같다
+const planFrames: Plugin = {
+  name: 'core:plan-frames',
+  configureServer: ({ middlewares }) => {
+    if (!existsSync(fileURLToPath(new URL(PLAN_DIR, import.meta.url)))) return
+    middlewares.use((req, res, next) => {
+      const doc = DOC_PAGE.test(req.url ?? '')
+      if (doc || PLAN_ONE.test(req.url ?? '')) {
+        const write = res.writeHead
+        res.writeHead = ((...args: Parameters<typeof write>) => {
+          if (!doc || /^text\/html\b/.test(String(res.getHeader('Content-Type')))) {
+            res.setHeader('Content-Security-Policy', "frame-ancestors 'self'")
+            res.setHeader('X-Frame-Options', 'SAMEORIGIN')
+          }
+          return write.apply(res, args)
+        }) as typeof write
+      }
+      next()
+    })
+  },
+}
+
+// 시안 목록의 이슈 고리가 쓸 저장소 이름(<계정>/<저장소>). 소스에 적지 않고 이 폴더의 git 원격에서 읽는다 — 이름만 꺼내고 주소의 나머지는 버린다. 모르면 빈 글이고 고리 없이 번호만 보인다
+const planRepo = () => {
+  if (!existsSync(fileURLToPath(new URL(PLAN_DIR, import.meta.url)))) return ''
+  try {
+    const url = execFileSync('git', ['config', '--get', 'remote.origin.url'], { cwd: fileURLToPath(new URL('.', import.meta.url)), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 })
+    return /github\.com[:/]([\w-]+\/[\w.-]+?)(?:\.git)?\s*$/.exec(url)?.[1] ?? ''
+  } catch {
+    return ''
+  }
+}
+
 // 사이트 둘 (docs/spec/spec-two-sites.md). 포트는 core-api/src/ports.ts 한 곳에, 고르는 값은 MADELEINE_SITE (안 적으면 개발 사이트)
 // - 쓰는 사이트: 빌드한 화면 43712 (scripts/site.mjs가 띄운다) → API 43713
 // - 개발 사이트: 개발 서버 43722 → API 43723
@@ -61,12 +98,12 @@ export default defineConfig(async ({ command, mode, isPreview }) => {
     // Vite 기본값은 이 PC의 모든 포트에 CORS를 열어 다른 포트의 화면이 이 사이트의 /api를 읽을 수 있다 → 닫는다
     cors: false,
     proxy: { '/api': { target: `http://127.0.0.1:${site.api}`, ws: true } }, // ws: 웹 터미널 /api/term (docs/spec/spec-agent-space-live.md 1단계)
-    // 남의 사이트가 이 화면을 틀(iframe)에 끼워 클릭을 끌어내지 못하게 (docs/security/security-two-sites.md 5절 6). 앱 · 시안 어디에도 틀을 쓰지 않는다
+    // 남의 사이트가 이 화면을 틀(iframe)에 끼워 클릭을 끌어내지 못하게 (docs/security/security-two-sites.md 5절 6). 틀을 쓰는 곳은 개발 서버의 시안 공간 하나다 (위의 planFrames)
     // Referrer-Policy: 바깥으로 나가는 요청에 이 화면의 주소를 싣지 않는다 — 한 번 주소의 #k=는 원래 실리지 않지만 한 겹 더 (docs/security/security-local-key.md KEY5)
     headers: { 'Content-Security-Policy': "frame-ancestors 'none'", 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' },
   }
   return {
-    plugins: [react(), upgradeGuard, ...docs, ...(command === 'serve' && !isPreview ? [watchPlans] : [])],
+    plugins: [react(), upgradeGuard, ...(command === 'serve' && !isPreview ? [watchPlans, planFrames] : []), ...docs], // planFrames가 문서 쪽보다 앞: 문서 쪽이 답을 맡기 전에 머리를 덮을 자리를 건다
     // FSD 층을 '@/shared/...'처럼 부른다 (tsconfig.json의 paths와 같게)
     // '@schemas/...' = 저장소 맨 위 schemas/ (껍데기 · 페이지 스키마, spec-parent-data.md 4절)
     resolve: {
@@ -79,7 +116,7 @@ export default defineConfig(async ({ command, mode, isPreview }) => {
     // tokens.css의 light-dark()를 그대로 남긴다 — 낮춰 쓰면 :root에서 값이 굳어, 한 덩이만 어둡게(color-scheme: dark) 하는 것이 듣지 않는다 (집중 모드의 메모 카드)
     // outDir: 손으로 하는 빌드(pnpm core:build)는 따로. 쓰는 사이트의 dist/site는 scripts/site.mjs만 갈아 끼운다 (dist/를 통째로 비우면 안 된다)
     build: { outDir: 'dist/check', cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5'] },
-    define: { __MADELEINE_SITE__: JSON.stringify(site.id), ...(globalThis.__MADELEINE_PORT__ && { __MADELEINE_PORT__: String(globalThis.__MADELEINE_PORT__) }), 'import.meta.env.UI_BASE': JSON.stringify(UI_BASE), 'import.meta.env.PRODUCT_NAME': JSON.stringify(PRODUCT_NAME) /* index.html의 제목 */ },
+    define: { __MADELEINE_SITE__: JSON.stringify(site.id), ...(globalThis.__MADELEINE_PORT__ && { __MADELEINE_PORT__: String(globalThis.__MADELEINE_PORT__) }), 'import.meta.env.UI_BASE': JSON.stringify(UI_BASE), 'import.meta.env.PRODUCT_NAME': JSON.stringify(PRODUCT_NAME) /* index.html의 제목 */, ...(command === 'serve' && !isPreview && { 'import.meta.env.PLAN_REPO': JSON.stringify(planRepo()) }) },
     // dist/: 쓰는 사이트를 빌드할 때 개발 사이트의 화면이 새로 고쳐지지 않게
     // fs.allow: 개발 서버가 파일로 내주는 자리를 화면이 쓰는 곳만 (기본은 저장소 전체 — scratches/의 개인 자료까지). fs.deny는 적으면 기본 목록(.env 등)을 잃으므로 건드리지 않는다
     // ../gliam: core가 싣는 앱 꾸러미(@madeleine/gliam)의 화면 소스. 빠뜨리면 빌드는 되고 개발 서버만 403을 준다 (docs/plan/plan-gliam-app.md 7절 2)

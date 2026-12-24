@@ -82,13 +82,15 @@ export const HOME_SOURCE_KINDS = ['table', 'file', 'spec', 'external', 'shortcut
 export type HomeSourceKind = (typeof HOME_SOURCE_KINDS)[number]
 // 거름 하나 (줄을 채울 때 — 단위 2): today = 오늘 · week = 이번 주 (날짜 · 때 필드) · empty = 필드가 빔 (빈 목록도) · yes = 참/거짓 필드가 참 ·
 // label = value에 적은 이름의 레이블이 붙음 (labelIds에서만 — docs/plan/plan-persona-home-next.md 새 4) ·
-// keyword = value에 적은 키워드(keyword:12)에 붙은 링크 (portal.links의 id에서만 — 새 9-10). 이름이 아니라 번호인 까닭: 이름은 바뀌고, 그 이름을 다른 키워드가 물려받을 수 있다. 번호는 다시 쓰이지 않는다
-export const HOME_FILTERS = ['today', 'week', 'empty', 'yes', 'label', 'keyword'] as const
+// keyword = value에 적은 키워드(keyword:12)에 붙은 링크 (portal.links의 id에서만 — 새 9-10). 이름이 아니라 번호인 까닭: 이름은 바뀌고, 그 이름을 다른 키워드가 물려받을 수 있다. 번호는 다시 쓰이지 않는다 ·
+// situation = 이 홈의 상황에 담긴 것 (situationIds에서만, 값은 적지 않는다 — docs/spec/spec-situations.md 4-3). 페르소나의 홈에는 쓰지 못한다
+export const HOME_FILTERS = ['today', 'week', 'empty', 'yes', 'label', 'keyword', 'situation'] as const
 export const isKeywordRef = (v: unknown): boolean => typeof v === 'string' && /^keyword:[1-9][0-9]{0,9}$/.test(v) && Number(v.slice(8)) <= 2147483647 // 번호의 끝 = DB의 정수 칸 (packages/db/src/cue.ts REF_ID_MAX)
 export type HomeFilter = { field: string; is: (typeof HOME_FILTERS)[number]; value?: string }
 export type HomeSource = {
   kind: HomeSourceKind
   ref: string // 사람이 읽는 출처 글 (화면에서 출처 글의 title)
+  of?: string // table: 이 자료의 페르소나. 상황의 홈에서만, 그 상황의 draws 안의 것만 (docs/spec/spec-situations.md 5-4절 — 판정은 packages/db/src/home-bind.ts)
   table?: string // table: DATA_TABLES의 이름 (schema:check가 확인) · file: 앱이 읽을 줄 아는 파일의 이름 (home-cards.ts ISSUE_TURNS · LOCAL_SERVICES — 없으면 안내 카드) · spec: 명세에 적힌 표 이름 (아직 없음)
   order?: string[] // 줄 차례 (source.order와 같은 약속, '-'면 큰 것부터)
   filter?: HomeFilter[] // 모두 맞는 줄만
@@ -157,7 +159,7 @@ const CELL_KEYS = ['key', 'label', 'type', 'options', 'placeholder', 'rows', 'sp
 const HOME_KEYS = ['$schema', 'id', 'persona', 'route', 'title', 'view', 'sections', 'layout', 'note'] as const satisfies readonly (keyof HomePageSchema)[]
 const NOT_HOME_KEYS = ['source', 'cells', 'summary', 'expand', 'group', 'nutrition']
 export const SECTION_KEYS = ['id', 'title', 'weight', 'source', 'icon', 'color', 'empty', 'activity', 'area', 'note'] as const satisfies readonly (keyof HomeSection)[]
-export const SECTION_SOURCE_KEYS = ['kind', 'ref', 'table', 'order', 'filter', 'row', 'show', 'to', 'doc', 'from'] as const satisfies readonly (keyof HomeSource)[]
+export const SECTION_SOURCE_KEYS = ['kind', 'ref', 'of', 'table', 'order', 'filter', 'row', 'show', 'to', 'doc', 'from'] as const satisfies readonly (keyof HomeSource)[]
 export const SECTION_ROW_KEYS = ['label', 'text', 'meta', 'counts'] as const satisfies readonly (keyof HomeRowShow)[]
 export const SECTION_COUNT_KEYS = ['label', 'table', 'by', 'except', 'alive'] as const satisfies readonly (keyof HomeCount)[]
 
@@ -266,6 +268,10 @@ export function checkHomeSection(s: unknown): string[] {
   errors.push(...unknownKeys('source', src, SECTION_SOURCE_KEYS))
   if (!(HOME_SOURCE_KINDS as readonly unknown[]).includes(src.kind)) bad('source.kind', `${quote(src.kind)}은 없는 값 — ${hint(src.kind, HOME_SOURCE_KINDS)}`)
   if (typeof src.ref !== 'string' || src.ref === '') bad('source.ref', '사람이 읽는 출처 글이 필요하다')
+  if (src.of !== undefined) {
+    if (typeof src.of !== 'string' || !src.of) bad('source.of', '페르소나 id가 필요하다 ("writer")')
+    else if (src.kind !== 'table') bad('source.of', '표를 읽는 카드(kind "table")에만 쓴다')
+  }
   if (src.table !== undefined && typeof src.table !== 'string') bad('source.table', '글자여야 한다')
   if (src.kind === 'table' && src.table === undefined) bad('source.table', 'kind가 "table"이면 자료 이름이 필요하다')
   if (src.order !== undefined && !strings(src.order)) bad('source.order', '칸 이름의 목록이어야 한다 — 앞에 -를 붙이면 최근 · 큰 것부터')

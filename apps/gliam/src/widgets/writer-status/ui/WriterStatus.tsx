@@ -12,7 +12,7 @@ export function WriterStatus() {
         <span aria-hidden>✎</span> 작가
       </span>
       <span className="status-bar__item status-bar__muted" title={root ?? undefined}>
-        {root ? `writing: ${root}` : none ? 'writing: 아직 없음' : 'writing: 읽는 중'}
+        {root ? `writing: ${root}` : none ? 'writing: 아직 없음' : state.status === 'error' ? 'writing: 읽지 못함' : 'writing: 읽는 중'}
       </span>
     </>
   )

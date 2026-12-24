@@ -3,7 +3,10 @@
 .doc-from { margin-left: auto; flex: none; display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
 .doc-from .btn { margin-right: calc(-1 * var(--space-2)); }
 @container (max-width: 259px) { .home-card .doc-edited { display: none; } }
+.doc-note { flex: none; margin: 0 var(--space-4) var(--space-1); font-size: var(--font-xs); line-height: 18px; color: var(--error); }
+.doc-note:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-small); }
 .doc-body { flex: 1; min-height: 0; overflow: clip; margin: 0 var(--space-4) var(--space-2); font-size: var(--font-sm); }
+.doc-body:has(.rich-text__li--check) { margin-bottom: calc(var(--space-2) - var(--space-1)); padding-bottom: var(--space-1); } /* 맨 아랫줄 상자의 눌리는 넓이가 잘리지 않게. 글의 자리는 그대로다 */
 .doc-body[data-from='end'][data-more] { display: flex; flex-direction: column; justify-content: flex-end; }
 .doc-body__text { flex: none; }
 .doc-body .rich-text { line-height: 20px; }
@@ -12,5 +15,6 @@
 .doc-body .rich-text__h { font-size: var(--font-sm); }
 .doc-body .rich-text__pre { max-height: none; overflow: hidden; }
 .doc-body .rich-text__table-wrap { overflow: hidden; }
+.doc-body :is(li, vaadin-checkbox):has(> input[inert]) > label { cursor: auto; }
 .doc-blank { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); padding: 0 var(--space-4); font-size: var(--font-sm); line-height: 20px; color: var(--muted); }
 .doc-blank p { margin: 0; }

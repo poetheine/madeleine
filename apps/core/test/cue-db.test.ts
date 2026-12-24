@@ -362,7 +362,7 @@ describe.each(LABS)('$name — 0014 · 권한 · 데이터 길 (덩이 2 받아�
     await updateRow(owner.db, PAGES, 'portal.shortcuts', Number(s.id), { labelIds: [lid] })
     await updateRow(owner.db, PAGES, 'portal.place_notes', Number(p.id), { labelIds: [lid] })
     expect(await statusOf(() => updateRow(owner.db, PAGES, 'portal.place_notes', Number(p.id), { labelIds: [9999] }))).toBe(400)
-    expect((await labelUsage(owner.db))[String(lid)]).toEqual({ keywords: 0, links: 0, shortcuts: 1, placeNotes: 1 })
+    expect((await labelUsage(owner.db))[String(lid)]).toEqual({ keywords: 0, links: 0, shortcuts: 1, placeNotes: 1, library: 0 })
   })
 
   it('공용 휴지통은 자리 메모를 내고, 받은 것 · 서비스 표는 내지 않는다 — code 계정으로도 돈다', async () => {
@@ -424,7 +424,7 @@ describe.each(LABS)('$name — 0014 · 권한 · 데이터 길 (덩이 2 받아�
     ])
       await owner.sql.unsafe(s)
     const cols = await owner.sql`select column_name from information_schema.columns where table_schema = 'portal' and table_name = 'links' order by ordinal_position`
-    expect(cols.map((c) => c.column_name)).toEqual(['id', 'url', 'label', 'origin', 'fetched_at', 'created_at', 'deleted_at', 'label_ids'])
+    expect(cols.map((c) => c.column_name)).toEqual(['id', 'url', 'label', 'origin', 'fetched_at', 'created_at', 'deleted_at', 'label_ids', 'situation_ids']) // 끝의 하나는 뒤에 더한 칸 (0021)
     const [t] = await owner.sql`select to_regclass('portal.place_notes') as p, to_regclass('portal.shortcuts') as s, to_regclass('portal.place_notes_id_seq') as q`
     expect(t).toEqual({ p: null, s: null, q: null })
     // 코드가 마이그레이션보다 먼저 온 때와 같은 꼴: 링크 읽기 · 휴지통 · 레이블 셈이 그대로 돈다

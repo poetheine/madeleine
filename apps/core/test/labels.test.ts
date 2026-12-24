@@ -239,6 +239,7 @@ describe('usage — 붙은 수 (countUsage)', () => {
   it('키워드 · 링크를 따로 · 한 줄에 같은 id가 두 번이어도 한 번 · 휴지통 레이블 id도 센다', () => {
     expect(countUsage([[1, 2], [1], [], [1, 1]], [[2], [9]])).toEqual({ '1': { keywords: 3, links: 0 }, '2': { keywords: 1, links: 1 }, '9': { keywords: 0, links: 1 } })
     expect(countUsage([], [])).toEqual({})
+    expect(countUsage([[1]], [], { library: [[1], [1, 2]] })).toEqual({ '1': { keywords: 1, links: 0, library: 2 }, '2': { keywords: 0, links: 0, library: 1 } })
   })
 })
 

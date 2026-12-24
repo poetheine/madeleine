@@ -57,3 +57,4 @@ const r = spawnSync(pgDump, ['--format=custom', `--file=${file}`], {
 if (r.status !== 0) process.exit(r.status ?? 1)
 lockBackupFile(file) // 덤프 0600 (S19) — 맥 · 리눅스에서 실패하면 오류로 멈춘다
 console.log(`백업: ${file}`)
+console.log('상황의 이름 · 홈 · 문서는 자료 폴더에 있다. 따로 복사한다')

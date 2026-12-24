@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { PGlite } from '../../../packages/db/node_modules/@electric-sql/pglite/dist/index.js'
 import { sql } from '../../../packages/db/node_modules/drizzle-orm/index.js'
 import { addRoles, dbOf } from '../../../packages/db/src/embedded'
-import type { BookPlaces } from '../../../packages/db/src/book-places'
+import { SHELF_NAME, type BookPlaces } from '../../../packages/db/src/book-places'
 import { Hono } from '../../../packages/gate/node_modules/hono/dist/index.js'
 import { mergeJson } from '@madeleine/db/json-merge'
 import { mountBooks } from '../api/books'
@@ -75,7 +75,7 @@ const rows = async () => ((await lived.owner.db.execute(sql`select b.id, b.posit
 beforeEach(async () => void (await lived.owner.db.execute(sql`truncate writer.books cascade`)))
 
 describe('원고 폴더에는 한 글자도 쓰지 않는다 (FB1 · FB21)', () => {
-  it('모든 단추를 성공과 실패로 눌러도 원고 폴더의 이름 · 바이트 · 고친 때 · 권한이 그대로다. 만든 것은 책장에', async () => {
+  it('모든 단추를 성공과 실패로 눌러도 원고 폴더의 이름 · 바이트 · 고친 때 · 권한이 그대로다. 만든 것은 Spring에', async () => {
     const w = world()
     const before = snap(w.given)
     const mode = statSync(w.mine).mode
@@ -136,7 +136,7 @@ describe('들이기는 다른 책을 지우지 않는다 (FB11)', () => {
     put(list, text)
     expect((await w.ask('GET', '')).json.books.map((b: any) => [b.id, b.pendingEdits, b.hasManifest])).toEqual([['g1', 1, true], ['g2', 1, true], ['s1', 1, true], ['s2', 1, true]])
     put(list, '[ 틀림')
-    expect([(await w.ask('POST', '/g1/import')).json.detail.startsWith('앱의 책장의 책 목록을 읽지 못해'), (await w.ask('GET', '')).json.books.length]).toEqual([true, 2])
+    expect([(await w.ask('POST', '/g1/import')).json.detail.startsWith(`${SHELF_NAME}의 책 목록을 읽지 못해`), (await w.ask('GET', '')).json.books.length]).toEqual([true, 2])
   })
 })
 
@@ -151,16 +151,16 @@ describe('두 자리의 같은 이름 (FB18 · FB19)', () => {
     const book = (await w.ask('GET', '')).json.books.find((b: any) => b.id === 's1')
     expect([book.place, book.clash, book.fresh]).toEqual(['shelf', false, true])
   })
-  it('책장의 책을 들이고 고친 뒤 원고 폴더에 같은 id가 생기면: 들이기와 고치기가 멈추고, 빼면 앞의 상태로', async () => {
+  it('Spring의 책을 들이고 고친 뒤 원고 폴더에 같은 id가 생기면: 들이기와 고치기가 멈추고, 빼면 앞의 상태로', async () => {
     const w = world()
     shelfOf(join(w.mine, 'writing'), { same: ['x'] })
     await w.ask('POST', '/same/import')
-    await w.ask('PATCH', '/same/posts/x', { description: '책장의 고침' })
+    await w.ask('PATCH', '/same/posts/x', { description: 'Spring의 고침' })
     const list = join(w.given, 'books/books.json')
     const was = readFileSync(list, 'utf8')
     put(list, [line('same')])
     // 값이 파일과 같아도 멈춘다
-    put(join(w.given, 'books/same/m.json'), { groups: [{ slug: 'one', include: true, posts: [{ ...post('x'), description: '책장의 고침' }] }] })
+    put(join(w.given, 'books/same/m.json'), { groups: [{ slug: 'one', include: true, posts: [{ ...post('x'), description: 'Spring의 고침' }] }] })
     const seen = (await w.ask('GET', '')).json.books
     expect(seen.map((b: any) => [b.id, b.place, b.clash, b.fresh])).toEqual([['same', 'given', true, false]])
     const held = await w.ask('POST', '/same/import')
@@ -181,6 +181,22 @@ describe('두 자리의 같은 이름 (FB18 · FB19)', () => {
     mkdirSync(join(w.given, 'books/둘'))
     expect((await w.ask('POST', '', { title: '둘' })).json.id).toBe('둘-2')
     expect(existsSync(join(w.given, 'books/둘-2'))).toBe(false)
+  })
+})
+
+// 견주는 규칙 자체는 apps/core/test/post-memo.test.ts
+describe('읽었던 메모를 함께 보내는 고치기 (이슈 #177)', () => {
+  it('그사이 고쳐졌으면 409에 지금 메모(now)를 싣는다. 책이 겹친 409에는 없다', async () => {
+    const w = world()
+    await w.ask('POST', '/g1/import')
+    expect(await w.ask('PATCH', '/g1/posts/g1-a', { description: '다른 데서' })).toEqual({ status: 200, json: { changed: 1 } })
+    const no = await w.ask('PATCH', '/g1/posts/g1-a', { description: '내 글', was: { description: null } })
+    expect([no.status, no.json.now, typeof no.json.detail]).toEqual([409, { description: '다른 데서' }, 'string'])
+    expect(await w.ask('PATCH', '/g1/posts/g1-a', { description: '내 글', was: { description: '다른 데서' } })).toEqual({ status: 200, json: { changed: 1 } })
+    shelfOf(join(w.mine, 'writing'), { g1: ['g1-a', 'x'] })
+    writeFileSync(join(w.given, 'books/g1/m.json'), JSON.stringify(manifest('g1-a', 'y')))
+    const clash = await w.ask('PATCH', '/g1/posts/g1-a', { description: '또', was: { description: '내 글' } })
+    expect([clash.status, 'now' in clash.json]).toEqual([409, false])
   })
 })
 

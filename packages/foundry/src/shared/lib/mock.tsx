@@ -70,6 +70,9 @@ function subscribe(cb: () => void) {
 // React 밖(라우터 구독)에서 지금 값을 읽을 때 — features/capture-view의 주소창 바꿔 쓰기. 시안 공간의 늘 켬과는 상관없는 앱 전체 값
 export const captureSeedNow = () => current()
 
+// React 밖에서 켜지는 순간을 안다 — 화면이 내려간 뒤에도 남아 있는 일(보내지 않은 누름)을 버리게. 돌려주는 것 = 그만 보기
+export const watchCapture = (turnedOn: () => void) => subscribe(() => current() !== null && turnedOn())
+
 let tabOnly = false // 켰는데 기억하지 못했다 (저장소가 막힌 문맥)
 function setCapture(seed: number | null) {
   now = seed

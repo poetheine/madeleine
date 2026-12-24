@@ -1,11 +1,13 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { useBooks } from '../../../entities/book'
 import { getSet, mergeInterviews, sceneAt, SetCards, setsOfBook, unknownBooks, useSets, useShowSet, type Interview, type SetDetail } from '../../../entities/character-set'
 import { useFetch } from '@madeleine/foundry/api'
 import { PUBLIC, USER_FOLDER } from '@madeleine/db/user-folder'
 import { bookPath, setPath } from '../../../shared/lens'
-import { Loadable } from '@madeleine/foundry/ui'
+import { Loadable, Opened, ReadFailed, Reads } from '@madeleine/foundry/ui'
+import { ViewLinks } from '../../../shared/ui/ViewLinks'
+import { CardsView } from './CardsView'
 import { HotseatView } from './HotseatView'
 import { MatrixView } from './MatrixView'
 import { RelationsView } from './RelationsView'
@@ -14,12 +16,13 @@ import { StageView } from './StageView'
 import './set.css'
 
 // 세트 (이슈 #85 걸음 1 · 2 · 3, docs/plan/plan-character-set.md 11-1 · 11-4절): 작가 페르소나 /set. 쓰기는 둘 — 핫시팅 인터뷰 노트 새로 만들기 · 카드 노트의 앞머리 칸 고치기(인물 시트 · 장면 · 사실). 모델 없음.
-// 주소: /set = 세트 목록 · /set/<이름> = 무대(기본) · /matrix = 표 · /sheet = 인물 시트 · /hotseat = 핫시팅 기록 · /relations = 관계도.
+// 주소: /set = 세트 목록 · /set/<이름> = 무대(기본) · /matrix = 표 · /sheet = 인물 시트 · /hotseat = 핫시팅 기록 · /relations = 관계도 · /cards = 장면 카드 (이슈 #177).
 // 책 안의 주소 /books/<책>/set/… 도 같은 화면이다 (이슈 #162 걸음 1, docs/plan/plan-writing-environment.md 4-1절) — 안의 고리는 들어온 쪽을 지킨다 (bookId를 넘긴다).
 // 고른 장면 · 인물은 ?scene=<순서>&who=<인물 id> (보기를 바꿔도 이어지고, 주소를 나눌 수 있게)
 const VIEWS = [
   { key: '', label: '무대' },
   { key: 'matrix', label: '표' },
+  { key: 'cards', label: '카드' },
   { key: 'sheet', label: '인물 시트' },
   { key: 'hotseat', label: '핫시팅' },
   { key: 'relations', label: '관계도' },
@@ -35,9 +38,20 @@ export function SetPage() {
 }
 
 // 책 안 (이슈 #162 걸음 1): 책 목록에 있는 책인지 먼저 본다. 목록을 못 읽었으면 그냥 연다 (책 화면과 같게)
-function InBook({ bookId, name, view }: { bookId: string; name?: string; view: string }) {
+type Inside = { bookId: string; name?: string; view: string }
+function InBook(props: Inside) {
+  return (
+    <Opened visit={`${props.bookId}/${props.name ?? ''}`} states={[useBooks().state]}>
+      <Bound {...props} />
+    </Opened>
+  )
+}
+
+function Bound({ bookId, name, view }: Inside) {
   const { state } = useBooks()
-  if (state.status === 'loading')
+  const asked = useRef(false) // 다시 읽는 동안에는 보던 화면을 내리지 않는다
+  if (state.status !== 'loading') asked.current = true
+  if (state.status === 'loading' && !asked.current)
     return (
       <div className="page">
         <p className="muted">불러오는 중…</p>
@@ -59,10 +73,17 @@ function InBook({ bookId, name, view }: { bookId: string; name?: string; view: s
 function BookSets({ bookId }: { bookId: string }) {
   const { state, reload } = useSets()
   const title = useBookTitle()(bookId)
-  const books = useBooks().state
+  const list = useBooks()
+  const books = list.state
   const open = books.status === 'ready' && !books.data.closed
+  const again = () => (list.reload(), reload())
   const mine = state.status === 'ready' ? setsOfBook(state.data.sets, bookId) : []
-  if (mine.length === 1) return <SetScreen key={mine[0].name} name={mine[0].name} view="" bookId={bookId} />
+  if (mine.length === 1)
+    return (
+      <Opened visit={bookId} states={[state]}>
+        <SetScreen key={mine[0].name} name={mine[0].name} view="" bookId={bookId} />
+      </Opened>
+    )
   return (
     <div className="page set-page">
       <header className="page__head">
@@ -71,31 +92,34 @@ function BookSets({ bookId }: { bookId: string }) {
           <span className="page__sub">{title}</span>
         </h2>
         <div className="page__actions">
-          <button type="button" onClick={reload}>
+          <button type="button" onClick={again}>
             새로 보기
           </button>
         </div>
       </header>
       <p className="set-rule muted">{RULE}</p>
-      <Loadable state={state}>
-        {() =>
-          mine.length ? (
-            <SetCards sets={mine} label="이 책의 세트" hrefOf={(name) => setPath(bookId, name)} />
-          ) : (
-            <div className="set-empty">
-              <p>이 책에 묶인 세트가 없다.</p>
-              {open && (
+      <Reads states={[books, state]}>
+        <ReadFailed state={books} what="책 목록을" />
+        <Loadable state={state} what="세트 목록을">
+          {() =>
+            mine.length ? (
+              <SetCards sets={mine} label="이 책의 세트" hrefOf={(name) => setPath(bookId, name)} />
+            ) : (
+              <div className="set-empty">
+                <p>이 책에 묶인 세트가 없다.</p>
+                {open && (
+                  <p>
+                    <Link to={bookPath(bookId)}>책 화면</Link>의 “이 책의 세트 만들기”로 새로 만든다.
+                  </p>
+                )}
                 <p>
-                  <Link to={bookPath(bookId)}>책 화면</Link>의 “이 책의 세트 만들기”로 새로 만든다.
+                  세트 노트(<code>type: set</code>) Frontmatter에 <code>books: [{bookId}]</code>를 적고 “새로 보기”를 누르면 여기에 보인다. <Link to={setPath()}>세트 전체 목록</Link>
                 </p>
-              )}
-              <p>
-                세트 노트(<code>type: set</code>) Frontmatter에 <code>books: [{bookId}]</code>를 적고 “새로 보기”를 누르면 여기에 보인다. <Link to={setPath()}>세트 전체 목록</Link>
-              </p>
-            </div>
-          )
-        }
-      </Loadable>
+              </div>
+            )
+          }
+        </Loadable>
+      </Reads>
     </div>
   )
 }
@@ -155,21 +179,27 @@ function Empty({ broken }: { broken: boolean }) {
 // reload = "새로 보기" (처음부터 다시 그림)
 function SetScreen({ name, view, bookId }: { name: string; view: string; bookId?: string }) {
   const { state, reload } = useFetch(() => getSet(name), [name])
+  const list = useBooks()
+  const books = list.state
   const [fresh, setFresh] = useState<SetDetail | null>(null)
   const refresh = useCallback(async () => setFresh(await getSet(name)), [name])
   const full = () => {
     setFresh(null)
+    if (bookId !== undefined) list.reload()
     reload()
   }
   return (
     <div className="page set-page">
-      <Loadable state={state}>
-        {(data) => {
-          const detail = fresh ?? data
-          if (bookId !== undefined && !detail.set.books.includes(bookId)) return <NotBound name={detail.name} title={detail.set.title} />
-          return <SetBody detail={detail} view={view} bookId={bookId} reload={full} refresh={refresh} />
-        }}
-      </Loadable>
+      <Reads states={bookId === undefined ? [state] : [books, state]}>
+        {bookId !== undefined && <ReadFailed state={books} what="책 목록을" />}
+        <Loadable state={state} what="세트를">
+          {(data) => {
+            const detail = fresh ?? data
+            if (bookId !== undefined && !detail.set.books.includes(bookId)) return <NotBound name={detail.name} title={detail.set.title} />
+            return <SetBody detail={detail} view={view} bookId={bookId} reload={full} refresh={refresh} />
+          }}
+        </Loadable>
+      </Reads>
     </div>
   )
 }
@@ -215,7 +245,10 @@ function SetBody({ detail, view, bookId, reload, refresh }: { detail: SetDetail;
   const scene = sceneAt(set.scenes, params.get('scene'))
   const whoParam = params.get('who') ?? ''
   const who = set.characters.some((c) => c.id === whoParam) ? whoParam : (scene?.present[0] ?? set.characters[0]?.id ?? '')
-  const select = (order: number, id: string) => setParams({ scene: String(order), who: id }, { replace: true })
+  const by = params.get('by') // 카드의 묶기. 장면을 골라도 남는다
+  const select = (order: number, id: string) => setParams({ ...(by && { by }), scene: String(order), who: id }, { replace: true, flushSync: view === 'cards' })
+  // 카드는 고른 장면이 있을 때만 곁 칸을 연다 → 주소에 적힌 것만 고른 것으로 친다
+  const chosen = set.scenes.find((s) => String(s.order) === params.get('scene'))
   const query = scene ? `?scene=${scene.order}&who=${encodeURIComponent(who)}` : ''
 
   const pickScene = (order: number) => {
@@ -235,14 +268,8 @@ function SetBody({ detail, view, bookId, reload, refresh }: { detail: SetDetail;
           </span>
         </h2>
         <div className="page__actions">
-          <nav className="set-views" aria-label="세트 보기">
-            {VIEWS.map((v) => (
-              // 고른 보기는 주소가 아니라 view로 — 세트가 하나뿐인 책의 /books/<책>/set도 무대다
-              <Link key={v.key} to={`${setPath(bookId, detail.name, v.key)}${query}`} className="set-views__tab" aria-current={v.key === view ? 'page' : undefined}>
-                {v.label}
-              </Link>
-            ))}
-          </nav>
+          {/* 고른 보기는 주소가 아니라 view로 — 세트가 하나뿐인 책의 /books/<책>/set도 무대다 */}
+          <ViewLinks label="세트 보기" views={VIEWS.map((v) => ({ label: v.label, on: v.key === view, link: { to: `${setPath(bookId, detail.name, v.key)}${v.key === 'cards' && !chosen ? '' : query}` } }))} />
           <button type="button" onClick={reload}>
             새로 보기
           </button>
@@ -262,7 +289,8 @@ function SetBody({ detail, view, bookId, reload, refresh }: { detail: SetDetail;
           </ul>
         </details>
       )}
-      {!ready && <p className="muted">장면이나 인물 노트가 아직 없다 — 볼트에 type: scene · character 노트를 더하면 보인다 (노트 {detail.notes}개 읽음)</p>}
+      {view === 'cards' && set.scenes.length > 0 && <CardsView set={set} name={detail.name} bookId={bookId} scene={chosen} onScene={pickScene} />}
+      {!ready && !(view === 'cards' && set.scenes.length > 0) && <p className="muted">장면이나 인물 노트가 아직 없다 — 볼트에 type: scene · character 노트를 더하면 보인다 (노트 {detail.notes}개 읽음)</p>}
       {ready && scene && view === '' && <StageView set={set} scene={scene} who={who} onScene={pickScene} onWho={(id) => select(scene.order, id)} edit={edit} />}
       {ready && scene && view === 'matrix' && <MatrixView set={set} who={who} order={scene.order} onCell={(id, order) => select(order, id)} />}
       {ready && scene && view === 'sheet' && <SheetView set={set} who={who} onWho={(id) => select(scene.order, id)} edit={edit} />}

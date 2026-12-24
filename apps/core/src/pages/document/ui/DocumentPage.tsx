@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router'
-import { DOC_WHY, DOCS_BACKUPS, DOCS_FOLDER, DocText, editedText, isDocName, type DocView } from '@/entities/document'
+import { DOC_WHY, DOCS_BACKUPS, DOCS_FOLDER, DocText, editedText, isDocName, type DocView, type LoadCheckbox } from '@/entities/document'
 import { SITE } from '@/shared/config'
 import { WHY } from '@/shared/draft'
 import { TextField, type TextFieldHandle } from '@/widgets/input-module'
@@ -10,11 +10,11 @@ import './document-page.css'
 
 // 문서 하나의 화면 `/<앱>/<Lens>/document/<이름>` (docs/spec/spec-document-card.md 5절): 왼쪽에 글 칸, 오른쪽에 미리 보기. 고치는 곳은 여기뿐이다.
 // 갈무리 보기에서는 덮개가 서고 이 화면은 그리지 않는다 (app/capture-ready.ts). 글이나 문서의 이름을 탭 제목에 넣지 않는다
-export function DocumentPage() {
+export function DocumentPage({ checkbox }: { checkbox?: LoadCheckbox }) {
   const { name = '' } = useParams()
   if (!isDocName(name)) return <Plain text="그런 이름의 문서는 없다. 이름은 영문 소문자 · 숫자 · - 만, 64자까지다" />
   if (SITE.id !== 'author') return <Plain text="이 사이트는 문서를 열지 않는다. 쓰는 사이트에서 연다" />
-  return <Document key={name} name={name} />
+  return <Document key={name} name={name} checkbox={checkbox} />
 }
 
 const Plain = ({ text }: { text: string }) => (
@@ -31,7 +31,7 @@ const Plain = ({ text }: { text: string }) => (
 const SIDE_BY_SIDE = 900 // 이보다 좁게 받으면 둘을 오간다
 const whenText = (iso: string) => new Date(iso).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
-function Document({ name }: { name: string }) {
+function Document({ name, checkbox }: { name: string; checkbox?: LoadCheckbox }) {
   const { doc, failed, reload, changed, dirty, unkept, note, busy, onText, save, keep, openFile, dropAside, discard, discardAll } = useDocument(name)
   const field = useRef<TextFieldHandle>(null)
   const { mark, asked } = useLeaveGuard(() => {}) // 나가도 글은 이 브라우저에 남는다
@@ -93,7 +93,7 @@ function Document({ name }: { name: string }) {
           </span>
         </details>
       ))}
-      <Sides text={doc.text} onText={onText} field={field} />
+      <Sides checkbox={checkbox} text={doc.text} onText={onText} field={field} />
       <details className="document__about">
         <summary>이 글이 있는 곳</summary>
         <p>
@@ -117,7 +117,7 @@ const Closed = ({ text, onAgain }: { text: string; onAgain: () => void }) => (
   </div>
 )
 
-function Sides({ text, onText, field }: { text: string; onText: (t: string) => void; field: React.RefObject<TextFieldHandle | null> }) {
+function Sides({ text, onText, checkbox, field }: { text: string; onText: (t: string) => void; checkbox?: LoadCheckbox; field: React.RefObject<TextFieldHandle | null> }) {
   const box = useRef<HTMLDivElement>(null)
   const [wide, setWide] = useState(true)
   const [side, setSide] = useState<'write' | 'look'>('write')
@@ -143,11 +143,11 @@ function Sides({ text, onText, field }: { text: string; onText: (t: string) => v
       )}
       <div className="document__split" data-wide={wide || undefined}>
         <div className="document__write" hidden={!wide && side !== 'write'}>
-          <TextField ref={field} id="document-text" name="document-text" labelledBy="document-title" placeholder={'지금 무엇을 왜 하고 있나\n\n돌아오면 먼저 할 것'} text={text} onText={onText} />
+          <TextField ref={field} id="document-text" name="document-text" labelledBy="document-title" placeholder={'지금 무엇을 왜 하고 있나\n\n돌아오면 먼저 할 것\n- [ ] 할 일 하나'} text={text} onText={onText} />
         </div>
         {(wide || side === 'look') && (
           <div className="document__look" role="region" aria-label="미리 보기" tabIndex={0}>
-            <DocText text={later} />
+            <DocText text={later} checkbox={checkbox} />
           </div>
         )}
       </div>

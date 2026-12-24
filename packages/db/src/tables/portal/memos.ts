@@ -17,6 +17,7 @@ export const memos = portal.table(
     rev: integer('rev').notNull().default(1), // 고치거나 되살릴 때마다 하나씩. 먼저 고친 것이 있는지 가린다
     origin: text('origin').notNull().default('hand'), // 내가 친 글 · 받은 글. 화면이 정하지 않는다
     labelIds: integer('label_ids').array().notNull().default([]), // 붙은 레이블 id (portal.labels)
+    situationIds: text('situation_ids').array().notNull().default([]), // 담긴 상황 id. 파일이 없는 id도 남아 있을 수 있다. 화면의 칸이 아니다 (security-situations.md SI3)
     made: text('made').array().notNull().default([]), // 여기서 만든 것 (link:40)
     homeAt: timestamp('home_at', { withTimezone: true }), // 홈에 둔 때
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(), // 브라우저가 적은 때

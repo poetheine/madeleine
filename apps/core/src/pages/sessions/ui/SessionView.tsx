@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { MessageFlow, type RenderPart } from '@/widgets/message-flow'
 import { useFollowTail, type FollowState } from '../lib/useFollowTail'
 import { usePlace } from '../lib/usePlace'
 import { useSessionWindow } from '../lib/useSessionWindow'
 import { toFlow, type FlowCache, type PartInfo } from '../model/flow'
+import type { SessionLive } from '../model/live'
 import type { SessionInfo } from '../model/types'
 import { MAX_LINES, type Mode } from '../model/window'
 import { FoldedPart } from './FoldedPart'
@@ -46,7 +47,8 @@ function useAnnounce(added: number, load: number) {
   return text
 }
 
-export function SessionView({ session, mode, onMode, live }: { session: SessionInfo; mode: Mode; onMode: (m: Mode) => void; live: boolean }) {
+// Dock = 본문 끝의 판 (model/live) · nameOf = 목록에 있는 세션의 이름
+export function SessionView({ session, mode, onMode, live, Dock, nameOf, onSession }: { session: SessionInfo; mode: Mode; onMode: (m: Mode) => void; live: boolean; Dock: SessionLive['Dock']; nameOf: (id: string) => string | null; onSession: (id: string) => void }) {
   const sentinel = useRef<HTMLDivElement>(null)
   const flowBox = useRef<HTMLDivElement>(null)
   const endMark = useRef<HTMLDivElement>(null)
@@ -55,6 +57,23 @@ export function SessionView({ session, mode, onMode, live }: { session: SessionI
   const place = usePlace(flowBox, win)
   protect.current = place.protect
   const follow = useFollowTail({ live, stamp: `${session.mtime}/${session.size}`, next: win?.next ?? null, end: win?.end ?? null, readQuiet })
+  // 판의 높이를 알린다: "새 글"이 판 위에 서고, 초점이 간 단추가 판에 가리지 않는다. 쪽의 scroll-padding-bottom에는 넣지 않는다 — 글 칸을 칠 때마다 읽던 자리가 밀린다 (spec-message-input 6-5절)
+  const dock = useRef<HTMLDivElement>(null)
+  const { stay } = place
+  useLayoutEffect(() => {
+    const el = dock.current
+    if (!el) return
+    const root = document.documentElement
+    const sizes = new ResizeObserver(() => {
+      root.style.setProperty('--sessions-dock-h', `${el.querySelector('[data-docked]') ? el.offsetHeight : 0}px`)
+      stay()
+    })
+    sizes.observe(el)
+    return () => {
+      sizes.disconnect()
+      root.style.removeProperty('--sessions-dock-h')
+    }
+  }, [stay])
   const announce = useAnnounce(win?.added ?? 0, win?.load ?? 0)
 
   const cache = useRef<FlowCache | undefined>(undefined)
@@ -190,6 +209,9 @@ export function SessionView({ session, mode, onMode, live }: { session: SessionI
           <span className="muted sessions__follow-state">{FOLLOW_LABEL[follow.state]}</span>
         </div>
       )}
+      <div ref={dock} className="sessions__dock">
+        <Dock session={session} writing={live} nameOf={nameOf} onSession={onSession} onSent={follow.expect} />
+      </div>
     </article>
     </KeepPlace>
   )

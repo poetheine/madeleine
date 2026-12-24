@@ -2,10 +2,10 @@
 // (docs/plan/plan-top-header.md 4절 · plan-input-assist.md 15절의 6 ~ 8). 돌리는 길은 related.test.ts와 같다. 키워드 · 주소는 목업이다
 import { SEARCH_TEMPLATES } from '../src/entities/keyword/model/search'
 import { searchUrl } from '../src/entities/keyword/model/match'
+import { docUrl } from '../src/entities/keyword/api/docs'
 import { docHref, googleFor, holdForBoard, sendText, takeForBoard } from '../src/entities/keyword/model/send'
 import type { DocSearch, Keyword } from '../src/entities/keyword/model/types'
 import type { PersonaDef } from '@madeleine/foundry/persona'
-import { DOCS_PORT } from '../../core-api/src/site'
 import { docQuery, firstAt, modeOf, resultOf, type Sources } from '../src/widgets/global-search/model/rows'
 import { findScreens, screensOf } from '../src/widgets/global-search/model/screens'
 
@@ -47,20 +47,21 @@ describe('우리 문서', () => {
     for (const t of ['벡터', ' %벡터', '>벡터', '?벡터', '%', '%ㅋㅋㅋ']) expect(docQuery(t, false)).toBe(null)
   })
   it('읽는 중 · 실패 · 없음 · 결과 · 바깥을 가리키는 답', () => {
-    const data = (site: string, hits: object[]) => ({ state: 'ready' as const, data: { site, hits, total: { lines: 5, files: 1 }, terms: [], scanned: 1, ms: 1 } as unknown as DocSearch })
+    const data = (hits: object[]) => ({ state: 'ready' as const, data: { hits, total: { lines: 5, files: 1 }, terms: [], scanned: 1, ms: 1 } as unknown as DocSearch })
     const hit = { path: 'plan/plan-x.md', heading: '2. 견줌', line: 7, snippet: '벡터를 견줌', group: 'plan', term: '벡터' }
     expect(rowsOf('%벡터').say).toBe('우리 문서에서 찾는 중…')
     expect(rowsOf('%벡', {}).say).toBe('우리 문서는 2자부터 찾는다 (지금 1자)')
     expect(rowsOf('%벡터', { docs: { state: 'error', why: '서버 답 500' } }).say).toBe('우리 문서에서 찾지 못함 — 서버 답 500')
-    expect(rowsOf('%벡터', { docs: data(`http://localhost:${DOCS_PORT}/`, []) }).say).toBe('우리 문서에 「벡터」 없음')
-    const r = rowsOf('%벡터', { docs: data(`http://localhost:${DOCS_PORT}/`, [hit]) })
-    expect([r.rows[0].title, r.rows[0].why, r.rows[0].goal]).toEqual(['plan-x', '2. 견줌 · 7줄 — 벡터를 견줌', { kind: 'docs', to: `http://localhost:${DOCS_PORT}/plan/plan-x` }])
+    expect(rowsOf('%벡터', { docs: data([]) }).say).toBe('우리 문서에 「벡터」 없음')
+    const r = rowsOf('%벡터', { docs: data([hit]) })
+    expect([r.rows[0].title, r.rows[0].why, r.rows[0].goal]).toEqual(['plan-x', '2. 견줌 · 7줄 — 벡터를 견줌', { kind: 'docs', to: '/docs/plan/plan-x' }])
     expect([r.say, firstAt(r)]).toEqual(['문서 1 · 5줄 가운데 1줄', 0])
-    expect(rowsOf('%벡터', { docs: data('https://evil.example/', [hit]) }).rows.length).toBe(0)
+    expect(rowsOf('%벡터', { docs: data([{ ...hit, path: '../x.md' }]) }).rows.length).toBe(0)
   })
-  it('주소는 이 맥의 문서 사이트만', () => {
-    for (const good of [`http://localhost:${DOCS_PORT}/plan/a`, `https://127.0.0.1:${DOCS_PORT}/`]) expect(docHref(good)).toBe(good)
-    for (const bad of [`http://localhost:${DOCS_PORT - 1}/`, 'http://localhost/', `https://evil.example:${DOCS_PORT}/`, `http://localhost:${DOCS_PORT}` + '@evil.example/', 'http://u:' + `p@localhost:${DOCS_PORT}/`, 'javascript:alert(1)', `file://localhost:${DOCS_PORT}/x`, `//localhost:${DOCS_PORT}/`, '']) expect(docHref(bad)).toBe(null)
+  it('주소는 이 사이트의 /docs/ 아래만', () => {
+    expect(['README.md', 'hold-queue.md', 'plan/a b.md'].map(docUrl)).toEqual(['/docs/', '/docs/hold-queue', '/docs/plan/a%20b'])
+    for (const good of ['/docs/', '/docs/plan/a']) expect(docHref(good)).toBe(good)
+    for (const bad of ['/docs/../api/x', '/docs/%2e%2e/api/x', '/docs', '/api/docs/', '//evil.example/docs/', '/\\evil.example/docs/', 'https://evil.example/docs/', 'http://localhost:43714/plan/a', 'javascript:alert(1)', 'docs/a', '']) expect(docHref(bad)).toBe(null)
   })
 })
 

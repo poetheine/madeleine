@@ -8,11 +8,12 @@ Everything you save is in one hidden folder in your home folder, **`~/.madeleine
 
 | Place | What | May I edit it by hand? |
 |---|---|---|
-| `db/` | memos, keywords, links, labels, meals, family, session folders. Notes on a book edited on screen are here too, until you write them to the file | No. These are database files |
+| `db/` | memos, keywords, links, labels, the [bookshelf](./bookshelf.md), meals, family, session folders, and which situation holds what. Notes on a book edited on screen are here too, until you write them to the file | No. These are database files |
 | `writing/books/` | books made in the app. One folder and one `manifest.json` for each | Yes. Then press `파일에서 다시 들이기` (read the files again) on screen |
 | `sets/` | notes on characters, places and scenes, in Markdown | Yes. You can open them in Obsidian |
 | `my-documents/` | documents such as my context, in Markdown | Yes |
 | `home/` | the home cards you changed, in JSON | Yes. See [Home cards](./home-cards.md) |
+| `situations/` | the [situations](./situations.md) you made: a name, a badge, and whether each is put away or deleted, in JSON. One file for each. A situation you delete on screen stays here, so you can bring it back | Yes. Its home is `home/<id>.json` and its document is `my-documents/<id>.md` |
 | `keys/` | the one-time key's records, as hashes. Not in backups | No. Use `pnpm open` or `pnpm key --reset` |
 | `config.json` | the port, your manuscript folder, the docs language and session records, optional | Yes. Start the app again afterwards |
 
@@ -23,9 +24,11 @@ The app keeps earlier versions in the same folder.
 | Place | When | How many |
 |---|---|---|
 | `db-backups/` | just before a new version changes the shape of the database | up to the last three changes |
-| `my-documents-backups/` | just before a document is saved | 10 for each document |
-| `home/.backups/` | just before the home is saved on screen | 20 for each persona |
+| `my-documents-backups/` | just before a document is saved. Ticking a to-do on a card does not add one | 10 for each document |
+| `home/.backups/` | just before the home is saved on screen | 20 for each persona or situation |
 | `writing-backups/` | just before `고친 것을 파일에 적기` (write edits to the file) | 10 for each book |
+
+When you go back with `pnpm restore`, the database from before that is kept in a folder named `db.before-restore-<time>`. It is not deleted by itself. Delete it when you no longer need it.
 
 Text you deleted stays in these files for a while. If you do not want that, delete those files yourself.
 

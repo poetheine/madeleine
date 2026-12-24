@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getJson, putJson } from '../api'
-import { usePersona, usePersonas, type PersonaDef } from './model'
+import { useOwnPersona, usePersonas, type PersonaDef } from './model'
 
 // 내 페르소나 고름 (docs/spec/spec-persona-admin.md): 배지 메뉴에 보일 것 · 순서. DB portal.personas (API /api/portal/personas)
 // 줄이 없는 페르소나 = 켬, 정의 순서 뒤. API에 닿지 못하면 모두 보인다 (메뉴가 비지 않게)
@@ -10,7 +10,8 @@ export type PersonaPref = { id: string; enabled: boolean; position: number; isDe
 type PrefsState = { prefs: PersonaPref[] | null; error: string | null; save: (next: PersonaPref[]) => Promise<void>; reload: () => void }
 const PrefsContext = createContext<PrefsState>({ prefs: null, error: null, save: async () => undefined, reload: () => undefined })
 
-export function PersonaPrefsProvider({ children }: { children: ReactNode }) {
+// off = 읽지 않는다 — 페르소나를 쓰지 않는 페이지(떠 있는 앱의 투명 창)는 열쇠가 없어 401만 남는다
+export function PersonaPrefsProvider({ children, off = false }: { children: ReactNode; off?: boolean }) {
   const [prefs, setPrefs] = useState<PersonaPref[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const reload = useCallback(() => {
@@ -22,7 +23,9 @@ export function PersonaPrefsProvider({ children }: { children: ReactNode }) {
       (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
     )
   }, [])
-  useEffect(reload, [reload])
+  useEffect(() => {
+    if (!off) reload()
+  }, [off, reload])
   const save = useCallback(async (next: PersonaPref[]) => {
     setPrefs(await putJson<PersonaPref[]>('/api/portal/personas', next))
   }, [])
@@ -55,7 +58,7 @@ export function defaultPersona(list: PersonaDef[], prefs: PersonaPref[] | null):
 // 배지 메뉴에 보일 것: 켠 것 + 지금 보고 있는 것(꺼져 있어도, hidden 표시)
 export function useMenuPersonas(): { persona: PersonaDef; hidden: boolean; isDefault: boolean }[] {
   const list = usePersonas()
-  const current = usePersona()
+  const current = useOwnPersona()
   const { prefs } = usePersonaPrefs()
   return orderedPersonas(list, prefs)
     .filter((x) => x.enabled || x.persona.id === current.id)

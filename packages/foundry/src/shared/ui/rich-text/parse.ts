@@ -7,8 +7,10 @@ export type TableAlign = 'left' | 'center' | 'right' | null
 
 // 겹친 목록 (이슈 #52 · spec-conversation-viewers 14-4): 단마다 제 목록 — 번호인지 점인지 · 시작 번호를 단마다 따로 가진다.
 // 하위 목록은 부모 항목의 lists에 든다 (한 항목 아래 종류가 바뀌면 하위 목록이 둘 이상)
+// check = 할 일 상자의 줄 (켠 화면만, docs/spec/spec-document-checkbox.md 2절). line = 글의 몇째 줄 (0부터). text에는 [ ]가 그대로 있다
 export interface RichListItem {
   text: string
+  check?: { line: number; done: boolean }
   lists: RichList[]
 }
 export interface RichList {
@@ -110,10 +112,43 @@ function widthOf(indent: string) {
 // 겹침은 4단까지 (더 깊은 줄은 4단째의 형제로)
 const MAX_LIST_LEVELS = 4
 
+// 목록 표시 바로 뒤의 [ ] · [x] · [X]. 그 뒤는 빈칸이거나 줄의 끝 — [x](주소)는 고리다
+export const CHECK_BOX = /^\[([ xX])\](?=\s|$)/
+
+// 들여 쓴 ```이 열려 있는 줄들. 목록 아래의 코드는 덩이로 읽지 않으므로, 그 안의 [ ]가 상자가 되지 않게 따로 센다.
+// 목록 안에서 연 것은 그 항목보다 덜 들여 쓴 줄에서도 끝난다
+// 탭은 여기서만 4칸 자리까지로 센다 (마크다운의 규칙). 2칸으로 세면 `1. ```js` 다음의 탭 줄이 항목 밖이 되어 코드가 끝난 것으로 보인다
+function columnOf(lead: string): number {
+  let at = 0
+  for (const ch of lead) at += ch === '\t' ? 4 - (at % 4) : 1
+  return at
+}
+function fencedLines(lines: string[]): boolean[] {
+  let open: { size: number; inside: number; deepest: number } | null = null // deepest = 닫는 줄이 들여 쓸 수 있는 너비
+  let items: number[] = [] // 열린 항목들의 글이 서는 너비, 바깥 → 안
+  return lines.map((line) => {
+    if (line.trim() === '') return open !== null
+    const width = columnOf(/^\s*/.exec(line)![0])
+    if (open && width >= open.inside) {
+      const end = /^\s*(`{3,})\s*$/.exec(line)
+      if (end && end[1].length >= open.size && width <= open.deepest) open = null
+      return true
+    }
+    open = null
+    items = items.filter((at) => at <= width)
+    const lead = /^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+)*/.exec(line)![0]
+    if (lead.trim() !== '') items.push(columnOf(lead))
+    const ticks = /^`{3,}/.exec(line.slice(lead.length))
+    const inside = items.at(-1) ?? 0
+    if (ticks && !line.includes('`', lead.length + ticks[0].length)) open = { size: ticks[0].length, inside, deepest: Math.max(inside + 3, width) }
+    return false
+  })
+}
+
 // 목록 블록 하나를 읽는다. lines[i]는 목록 항목 줄. 돌려주는 next = 목록 다음 줄 번호
 // 단 가르기: 앞 단보다 빈칸 2개 이상 더 들여 쓰면 앞 항목의 하위 단 ("- " 아래 2칸, "1. " 아래 3칸 모두 한 단).
 // 덜 들여 쓰면 그 너비에 맞는 바깥 단으로 돌아간다. 맨 바깥 단에서 종류(번호 / 점)가 바뀌면 새 목록 블록
-function parseList(lines: string[], i: number): { list: RichList; next: number } {
+function parseList(lines: string[], i: number, fenced: boolean[] | null): { list: RichList; next: number } {
   const first = LIST_ITEM.exec(lines[i])!
   const newList = (marker: string): RichList => {
     const ordered = /\d/.test(marker)
@@ -149,6 +184,8 @@ function parseList(lines: string[], i: number): { list: RichList; next: number }
         stack[stack.length - 1] = top
       }
       last = { text: m[3], lists: [] }
+      const box = fenced && !fenced[i] && CHECK_BOX.exec(m[3])
+      if (box) last.check = { line: i, done: box[1] !== ' ' }
       top.list.items.push(last)
       i++
       continue
@@ -192,8 +229,9 @@ export function columnsOf(table: { head: string[]; rows: string[][] }): number {
   return cols
 }
 
-export function parseRichText(src: string): RichBlock[] {
+export function parseRichText(src: string, checks = false): RichBlock[] {
   const lines = src.replace(/\r\n?/g, '\n').split('\n')
+  const fenced = checks ? fencedLines(lines) : null
   const blocks: RichBlock[] = []
   let i = 0
   let elements = 0
@@ -260,7 +298,7 @@ export function parseRichText(src: string): RichBlock[] {
       continue
     }
     if (LIST_ITEM.test(line)) {
-      const { list, next } = parseList(lines, i)
+      const { list, next } = parseList(lines, i, fenced)
       blocks.push(list)
       i = next
       continue
@@ -273,6 +311,19 @@ export function parseRichText(src: string): RichBlock[] {
   }
   if (i > from) full()
   return blocks
+}
+
+// 할 일 상자가 있는 줄들 (0부터). 글 전체로 부른다 — 자른 글로 정하면 코드 안의 줄이 상자가 될 수 있다 (docs/security/security-documents.md DC27)
+export function checkLines(src: string): Set<number> {
+  const out = new Set<number>()
+  const walk = (list: RichList) => {
+    for (const { check, lists } of list.items) {
+      if (check) out.add(check.line)
+      lists.forEach(walk)
+    }
+  }
+  for (const b of parseRichText(src, true)) if (b.type === 'list') walk(b)
+  return out
 }
 
 // 글 속 조각: `코드` · **굵게** · [글](주소) (링크는 켤 때만). 나머지는 글자 그대로 (18절 4 · 5)

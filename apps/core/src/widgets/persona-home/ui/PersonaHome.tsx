@@ -1,4 +1,5 @@
 import type { HomeView } from '@schemas/home-cards'
+import { looksLikeSituation } from '@schemas/situation-schema'
 import type { ReactNode } from 'react'
 import { useMock } from '@madeleine/foundry/lib'
 import { HomeBoard, type BoardProps } from './HomeBoard'
@@ -24,7 +25,7 @@ export function PersonaHome({ page, rest, subtitle, offAreas = [], sample, ...bo
   // 풀린 감춤 · 없어진 카드는 "확인할 카드"가 하나씩 말한다
   const notes = page?.notes?.filter((m) => !m.includes('화면 밖에서')) ?? []
   return (
-    <div className="page home" data-view="home" data-persona={persona}>
+    <div className="page home" data-view="home" data-persona={looksLikeSituation(persona) ? 'situation' : persona}>{/* 상황의 id는 문서에 적지 않는다 (SI9) */}
       <HomeBoard
         {...board}
         header={

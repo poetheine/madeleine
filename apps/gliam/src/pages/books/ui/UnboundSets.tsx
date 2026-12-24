@@ -1,19 +1,19 @@
 import { Link } from 'react-router'
 import { useBooks } from '../../../entities/book'
-import { SetCards, unboundSets, unknownBooks, useSets } from '../../../entities/character-set'
+import { SetCards, unboundSets, unknownBooks, type useSets } from '../../../entities/character-set'
 import { useMock } from '@madeleine/foundry/lib'
 import { CaptureHidden, Loadable } from '@madeleine/foundry/ui'
 import { setPath } from '../../../shared/lens'
 
 // 책 목록 아래: 아직 어느 책에도 묶이지 않은 세트 (이슈 #162 걸음 1, docs/plan/plan-writing-environment.md 4-3절). 모르는 책 id만 적은 세트도 여기.
 // 갈무리 보기에서는 세트 이름을 가릴 줄 모르므로 묻지도 그리지도 않는다
-export function UnboundSets() {
-  return useMock().on ? <CaptureHidden what="세트 목록" /> : <Unbound />
+type Sets = Pick<ReturnType<typeof useSets>, 'state'>
+export function UnboundSets({ state }: Sets) {
+  return useMock().on ? <CaptureHidden what="세트 목록" /> : <Unbound state={state} />
 }
 
-function Unbound() {
+function Unbound({ state }: Sets) {
   const books = useBooks().state
-  const { state } = useSets()
   if (books.status === 'loading' || state.status === 'loading') return null
   if (state.status === 'ready' && state.data.from === 'none' && !state.data.sets.length) return null // 세트를 쓰지 않는 사람에게는 칸도 없다
   // 책 목록을 못 읽으면 어느 것이 묶였는지 모른다 → 모두 보인다 (세트로 가는 길은 남게)

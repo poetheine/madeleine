@@ -26,6 +26,7 @@ export {
   mockVersion,
   rngFor,
   useMock,
+  watchCapture,
   type Rng,
 } from './mock'
 
@@ -33,4 +34,4 @@ export { TermsProvider, useTerms, withoutRefs } from './terms'
 export { HAS_PRIMEUI } from './has-primeui'
 export { useRect, type Edge } from './useRect'
 export { viewTop } from './viewTop'
-export { captureAddress, captureUrl, errorReason, HIDDEN_TEXT, isCaptureShortcut, isPublicGroup, isPublicPost, isTypingTarget, MASK } from './capture'
+export { captureAddress, captureUrl, errorReason, HIDDEN_TEXT, isCaptureShortcut, isPublicGroup, isPublicPost, isTypingTarget, MASK, situationCover } from './capture'

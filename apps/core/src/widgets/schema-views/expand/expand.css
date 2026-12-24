@@ -11,7 +11,9 @@
 .kb-board :is(a, button, input, select, textarea):not(.btn, [data-ui-lib] *):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* 찾기 칸 */
+.kb-scope { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); } /* 상황 안에서만 (heldScope.tsx) */
 .kb-find { max-width: calc((100% - var(--space-4)) / 2); /* 목록 열과 같은 폭 */ margin-bottom: var(--space-3); }
+.kb-find > .sit-checks { margin-top: var(--space-2); }
 .kb-find__label { display: block; margin-bottom: var(--space-1); font-size: var(--font-xs); font-weight: 600; }
 .kb-find__input { width: 100%; box-sizing: border-box; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--panel); color: var(--text); font: inherit; font-size: var(--font-md); }
 .kb-find__field { position: relative; }
@@ -20,6 +22,18 @@
 .kb-find__clear:hover { color: var(--text); background: var(--fill-hover-clear, var(--line)); }
 .kb-find__clear:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .kb-find__sum { margin: var(--space-1) 0 0; color: var(--muted); font-size: var(--font-xs); }
+/* 상황에 담기 (picking.tsx): 고른 줄의 네모 · 고르는 동안의 옆 칸 */
+.kb-rows[data-picking] { user-select: none; }
+.kb-row--picked > .kb-row__head { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.kb-check { display: inline-block; box-sizing: border-box; width: 1em; height: 1em; border: 1px solid var(--muted); border-radius: var(--radius-small); background: var(--panel); color: var(--panel); font-size: var(--font-xs); line-height: 1; text-align: center; vertical-align: -0.1em; }
+.kb-row--picked .kb-check { border-color: var(--accent); background: var(--accent); }
+.lb-row__name .kb-check { margin-right: var(--space-2); }
+.kb-pick { display: flex; flex-direction: column; gap: var(--space-2); }
+.kb-pick__n { margin: 0; font-size: var(--font-md); }
+.kb-pick__to { font-size: var(--font-xs); }
+.kb-pick__to select { max-width: 100%; height: var(--control-h-sm); padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--panel); color: var(--text); font: inherit; }
+.kb-pick__acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.kb-pick__said { margin: 0 0 var(--space-2); font-size: var(--font-xs); overflow-wrap: anywhere; }
 .kb-find__foot { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-2); } /* 링크 화면: 요약 줄 오른쪽에 [+ 새로] (FindBox end) */
 .kb-find__foot > .btn { flex: none; margin-bottom: calc(-1 * var(--space-1)); } /* 단추가 요약 줄보다 높아도 덩어리 높이는 키워드 화면과 같게 — 아래 여백으로 넘친다 */
 .kb-notice { margin: var(--space-2) 0 0; padding: var(--space-2); border: 1px solid var(--warn-line); background: var(--warn-bg); border-radius: var(--radius-small); font-size: var(--font-xs); }
@@ -233,6 +247,9 @@ a.kb-item__main:hover { text-decoration: underline; }
   .kb-body { grid-template-columns: minmax(0, 1fr); }
   .kb-find { max-width: none; }
   .kb-detail { position: static; max-height: none; overflow: visible; }
+  .kb-detail:has(.kb-pick) { position: sticky; bottom: calc(var(--app-bottom) + var(--space-2)); z-index: 2; } /* 고르는 동안 담는 자리가 목록 아래로 달아나지 않게 */
+  .kb-pick__keys { display: none; }
+  .sit-held__name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* 배지만 — 이름은 화면 읽기에 */
   .kb-body[data-boxed] { height: auto; } /* 쌓이면 목록 칸을 가두지 않는다 — 옆 칸이 아래에 있어 문서가 스크롤 */
   .kb-body[data-boxed] > .kb-main { height: auto; }
   .kb-body[data-boxed] > .kb-detail { max-height: none; }

@@ -1,4 +1,6 @@
 export { getDashboard } from './api/getDashboard'
+export { postFinder } from './model/find'
 export { mockDashboard } from './model/mock'
 export { postRows, summarize, type Cell, type Group, type ItemsSummary, type PostProgress } from './model/progress'
-export { troubleOf, type Dashboard, type DashboardAnswer, type DashItem, type DashPost, type Gate, type GateTurn, type PostStep, type Step } from './model/types'
+export { badWords, troubleOf, type Choice, type ChoiceState, type Dashboard, type DashboardAnswer, type DashItem, type DashPost, type Gate, type GateTurn, type Part, type PostRef, type PostStep, type Step } from './model/types'
+export { showUnseen, UNSEEN } from './model/unseen'

@@ -137,17 +137,19 @@ export function missingNotice(here: DocsLocale, locales: readonly DocsLocale[] =
   }
 }
 
-// 지은 판의 404.html은 한 장(뿌리 언어로 미리 그림)이라 쪽의 언어 열쇠가 늘 뿌리다 → 브라우저에서는 주소의 앞머리로 언어를 고른다.
+// 지은 판의 404.html은 한 장(뿌리 언어로 미리 그림)이라 쪽의 언어 열쇠가 늘 뿌리다 → 없는 문서에서는 주소의 앞머리로 언어를 고른다 (안내 · 언어 바꾸기 · 활동 막대 · 옆 패널 · 도움말 모두).
 // 미리 그린 글과 처음 그린 글이 같게, 주소는 그린 뒤에 읽는다
+export function localeAt(path: string, locales: readonly DocsLocale[] = LOCALES, base: (path: string) => string = withBase): DocsLocale {
+  return locales.find((l) => l.dir && `${path}/`.startsWith(base(`/${l.dir}/`))) ?? locales[0]
+}
 const noPath = () => () => {}
-function Missing({ fallback }: { fallback: DocsLocale }) {
+function useLocale(localeIndex: string, missing: boolean): DocsLocale {
   const path = useSyncExternalStore(
     noPath,
     () => window.location.pathname,
     () => null,
   )
-  const here = (path && LOCALES.find((l) => l.dir && path.startsWith(withBase(`/${l.dir}/`)))) || (path ? LOCALES[0] : fallback)
-  return <NoticeView key={keyOf(here)} notice={missingNotice(here)} />
+  return missing && path ? localeAt(path) : localeOf(localeIndex)
 }
 
 // 옆 패널 몸 = 기본 테마의 사이드바 묶음 (명세 11-3 3). VPSidebar(틀 — fixed 자리 · 열고 닫기 · useLayout)는 쓰지 않고
@@ -208,12 +210,14 @@ export default function Layout() {
 }
 
 function DocsLayout() {
-  const { theme, page, frontmatter, localeIndex } = useData<{ sidebar?: DocGroup[] }>()
-  const locale = localeOf(localeIndex)
+  const { site, theme, page, frontmatter, localeIndex } = useData<{ sidebar?: DocGroup[] }>()
+  const locale = useLocale(localeIndex, page.isNotFound === true)
+  // 없는 문서에서 고른 언어가 쪽의 언어 열쇠와 다르면 문서 목록도 그 언어의 것으로
+  const groups = (keyOf(locale) === localeIndex ? undefined : (site.locales[keyOf(locale)]?.themeConfig as { sidebar?: DocGroup[] } | undefined)?.sidebar) ?? theme.sidebar ?? []
   const w = locale.words
   const route = useRoute()
   const persona = useTabPersona(route.query)
-  const side: ShellSide = { label: w.side, body: <DocsSide groups={theme.sidebar ?? []} />, width: SIDE_WIDTH }
+  const side: ShellSide = { label: w.side, body: <DocsSide groups={groups} />, width: SIDE_WIDTH }
   // 목차 aside는 절 제목(h2 · h3)이 있는 쪽에만 (기본 테마 useLayout의 hasAside와 같은 뜻 — page.headers가 비면 없음)
   const hasOutline = !page.isNotFound && (page.headers?.length ?? 0) > 0
   // 포크 문제: 다른 쪽의 절로 가는 SPA 이동(검색 결과 · `/docs/x#절` 고리)에서 라우터는 새 쪽을 상태에 넣자마자 절을 찾는다
@@ -256,7 +260,7 @@ function DocsLayout() {
           {page.isNotFound ? (
             // article이 아닌 칸: 본문 글의 고리 · 제목 모양(docs.css의 article 규칙)을 입지 않는다
             <div className="docs-missing">
-              <Missing fallback={locale} />
+              <NoticeView key={keyOf(locale)} notice={missingNotice(locale)} />
             </div>
           ) : frontmatter.signals ? (
             <article>

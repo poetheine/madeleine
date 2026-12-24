@@ -6,7 +6,7 @@ import { messagesFrom, withBase, type PersonaDef, type ScopeItem } from '@madele
 import { PUBLIC } from '@madeleine/db/user-folder'
 import { lazy } from 'react'
 import { BooksProvider } from './entities/book'
-import { BookPage } from './pages/book'
+import { BookPage, PostCardsPage } from './pages/book'
 import { BookMainPage } from './pages/book-main'
 import { BooksPage } from './pages/books'
 import { BrunchPage } from './pages/brunch'
@@ -42,6 +42,7 @@ const writer: PersonaDef = withBase({
     { to: '/today', label: '오늘', icon: 'home', ready: true, end: true },
     // to 없음 = 고른 작업 공간의 첫 화면. 세트는 책 안에 있다 (이슈 #162 걸음 1, docs/plan/plan-writing-environment.md 4-2절) — 책 밖의 세트 주소에서도 여기가 밝다
     { label: '책', icon: 'book', ready: true, also: ['/set'] },
+    { to: '/library', label: '책장', icon: 'books', ready: true },
     { to: '/manuscript', label: '원고', icon: 'file-edit', ready: false },
     { to: '/preview', label: '미리보기', icon: 'eye', ready: false },
     { to: '/team', label: '팀 보기', icon: 'sitemap', ready: false },
@@ -77,6 +78,7 @@ export default {
     { id: 'book', path: '<앱>/<Lens>/books/:bookId', name: '책', element: <BookMainPage />, captureReady: true, via: ['옆 패널', '책 목록'], source: `${PAGES}/book-main` },
     // 책의 글 목록 (이슈 #162 걸음 2, docs/plan/plan-writing-environment.md 4-1절): 걸음 2 전의 책 화면이 그대로 옮겨 왔다
     { id: 'book-posts', path: '<앱>/<Lens>/books/:bookId/posts', name: '책의 글 목록', element: <BookPage />, captureReady: true, via: ['옆 패널 (책 안)', '책', '글'], source: `${PAGES}/book` },
+    { id: 'book-post-cards', path: '<앱>/<Lens>/books/:bookId/posts/cards', name: '책의 글 카드', element: <PostCardsPage />, captureReady: true, via: ['책의 글 목록'], source: `${PAGES}/book` },
     // 글 화면: <앞머리>/books/<책>/posts/<출처>/<번호>
     { id: 'post', path: '<앱>/<Lens>/books/:bookId/posts/:source/:id', name: '글', element: <PostPage />, captureReady: true, via: ['책', '책의 글 목록', '묶음'], source: `${PAGES}/post` },
     // 작업 공간 Brunch (깊이 2): 같은 매니페스트를 발행처 쪽에서
@@ -90,6 +92,8 @@ export default {
     // "오늘" = 페르소나 홈 (schemas/pages/writer/home.json, docs/plan/plan-persona-home.md 13-3절). 정의의 pages를 켜지 않는다 — 휴지통이 "자기 것만"으로 바뀐다
     // 정의 파일이 그리는 화면은 core의 페이지라 조립 뒤의 tools로 받는다 (foundry PageTools)
     { id: 'writer-home', path: '<앱>/<Lens>/today', name: '작가 홈', element: ({ SchemaPage, EmptyPage }) => <SchemaPage persona="writer" route="" fallback={<EmptyPage title="오늘" app="작가" />} />, captureReady: true },
+    // 읽은 책의 목록 (이슈 #211). captureReady를 적지 않는다 — 갈무리 보기에서는 그리지도 읽지도 않고 덮개가 선다 (docs/security/security-bookshelf.md BS5)
+    { id: 'library', path: '<앱>/<Lens>/library', name: '책장', element: ({ SchemaPage, EmptyPage }) => <SchemaPage persona="writer" route="library" fallback={<EmptyPage title="책장" app="작가" />} /> },
   ],
   pieces: {
     // 홈의 바로가기가 고를 수 있는 화면의 이름 (CODE_SCREENS의 작가 화면 — 나머지는 활동 · 공통 화면에서). Lens 데이터라 '/…'는 앞머리 뒤 (resolveActivity)
@@ -97,6 +101,7 @@ export default {
       { to: '/books', label: '책 목록' },
       { to: '/brunch', label: '브런치' },
       { to: '/set', label: '세트' },
+      { to: '/library', label: '책장' },
     ],
     // 시안 공간의 더미 껍데기가 빌리는 작가 Lens와 읽지 않는 책 목록 (6-4절) — 개발 서버에서만
     ...(PlanShellBooks && { planShell: { lens: WRITER_LENS.id, Provider: PlanShellBooks } }),

@@ -54,7 +54,7 @@ const makeSample = (dir: string, io?: Io, at?: At) => make.makeSample(around(dir
 const makeBook = (dir: string, title: string, at?: At) => make.makeBook(around(dir, at), title)
 const makeSet = (dir: string, id: string, name: string, at?: At) => make.makeSet(around(dir, at), id, name)
 
-describe('FB1 쓰는 자리는 책장 하나', () => {
+describe('FB1 쓰는 자리는 Spring 하나', () => {
   const given = (top: string) => {
     const dir = join(top, 'writing')
     mkdirSync(join(dir, 'books/g'), { recursive: true })
@@ -63,11 +63,11 @@ describe('FB1 쓰는 자리는 책장 하나', () => {
     return dir
   }
   const overlapping: [string, (dir: string, top: string) => string][] = [
-    ['책장과 같음', (dir) => (mkdirSync(join(dir, 'writing/books'), { recursive: true }), writeFileSync(join(dir, 'writing/books/books.json'), '[]'), join(dir, 'writing'))],
-    ['책장 안', (dir) => given(join(dir, 'writing/in'))],
+    ['Spring과 같음', (dir) => (mkdirSync(join(dir, 'writing/books'), { recursive: true }), writeFileSync(join(dir, 'writing/books/books.json'), '[]'), join(dir, 'writing'))],
+    ['Spring 안', (dir) => given(join(dir, 'writing/in'))],
     ['자료 폴더를 품음', (_, top) => (mkdirSync(join(top, 'books')), writeFileSync(join(top, 'books/books.json'), '[]'), top)],
-    ['책장으로 가는 고리', (dir, top) => (given(dir), symlinkSync(join(dir, 'writing'), join(top, 'link')), join(top, 'link'))],
-    ['원고 폴더로 가는 책장의 고리', (dir, top) => { const g = given(join(top, 'outside')); symlinkSync(g, join(dir, 'writing')); return g }],
+    ['Spring으로 가는 고리', (dir, top) => (given(dir), symlinkSync(join(dir, 'writing'), join(top, 'link')), join(top, 'link'))],
+    ['원고 폴더로 가는 Spring의 고리', (dir, top) => { const g = given(join(top, 'outside')); symlinkSync(g, join(dir, 'writing')); return g }],
   ]
   it.each(overlapping)('%s: 409, 바뀐 파일 0', (_, lay) => {
     const dir = fresh()
@@ -93,7 +93,7 @@ describe('FB1 쓰는 자리는 책장 하나', () => {
 })
 
 describe('FB2 세트의 막이는 두 자리를 다 본다', () => {
-  it('책장 안 · 원고 폴더 안 · 둘을 품은 폴더 · 그리로 가는 고리: 읽기 · 인터뷰 · 고치기가 403. 책장이 아직 없어도. sets/<이름>은 지난다', () => {
+  it('Spring 안 · 원고 폴더 안 · 둘을 품은 폴더 · 그리로 가는 고리: 읽기 · 인터뷰 · 고치기가 403. Spring이 아직 없어도. sets/<이름>은 지난다', () => {
     const dir = fresh()
     const top = dirname(dir)
     const roots = manuscriptRoots(bookPlacesOf(join(top, 'no-home'), { MADELEINE_DATA_DIR: dir, MADELEINE_WRITING_ROOT: join(top, 'given') }, { own: true }))
@@ -104,7 +104,7 @@ describe('FB2 세트의 막이는 두 자리를 다 본다', () => {
       const json = 'application/json'
       return [getSet(file, roots, 's').status, postInterview(file, roots, 's', JSON.stringify({ character: 'a', scene: 1, entries: [{ question: 'q', answer: 'a' }] }), json, true).status, patchSetNote(file, roots, 's', JSON.stringify({ path: '세트.md', base: { mtimeMs: 1, size: 1 }, fields: { title: 'x' } }), json, true).status]
     }
-    expect(try3(join(dir, 'writing/books/x'))).toEqual([403, 403, 403]) // 책장이 없을 때
+    expect(try3(join(dir, 'writing/books/x'))).toEqual([403, 403, 403]) // Spring이 없을 때
     mkdirSync(join(dir, 'writing/books/x'), { recursive: true })
     mkdirSync(join(top, 'given/x'), { recursive: true })
     symlinkSync(join(dir, 'writing/books/x'), join(top, 'to-shelf'))

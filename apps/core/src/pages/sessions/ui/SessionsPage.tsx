@@ -8,12 +8,12 @@ import { isLive } from '../lib/follow'
 import { RootWord } from '../lib/rootWord'
 import { useDesk } from '../lib/useDesk'
 import { useSessionList } from '../lib/useSessionList'
-import { findAsked, folderPath, keepFolder, keptFolder, readSessionPath, sameAsk, sessionPath } from '../model/address'
+import { findAsked, folderPath, keepFolder, keptFolder, readSessionPath, sameAsk, sessionPath, type SessionAsk } from '../model/address'
 import { listView, placeAll } from '../model/desk-view'
-import type { SessionInfo } from '../model/types'
+import { NO_LIVE, type SessionLive } from '../model/live'
 import type { Mode } from '../model/window'
 import { ManageTab } from './ManageTab'
-import type { PersonaLite } from './parts'
+import { titleOf, type PersonaLite } from './parts'
 import { SessionCaptureView } from './SessionCaptureView'
 import { SessionList } from './SessionList'
 import { SessionNotes } from './SessionNotes'
@@ -24,7 +24,7 @@ import './sessions.css'
 
 // 세션 기록 보기 (㉯, docs/spec/spec-conversation-viewers.md 7절 — 이슈 #40).
 // 어느 페르소나에서도 여는 화면이고(/sessions · /parent/sessions …), 목록은 그 페르소나의 폴더에 든 세션만 보인다 (이슈 #139, plan-persona-sessions 5절).
-// Claude Code 세션 기록을 우리 API(127.0.0.1)로 쪽 단위로 읽어 보여 준다. 기록은 보기만 — 고치기 · 지우기 · 이어 열기 · 찾기 없음.
+// Claude Code 세션 기록을 우리 API(127.0.0.1)로 쪽 단위로 읽어 보여 준다. 기록은 보기만 — 고치기 · 지우기 · 찾기 없음. 이어 열고 보내는 판은 끼워 받는다 (model/live, 이슈 #59 걸음 2).
 // 열면 끝에서부터, 쓰는 중인 세션은 새 줄이 저절로 이어 보인다 (17절 — 이슈 #59 걸음 1).
 // 고른 것은 주소가 쥔다: 세션 하나 <바탕>/sessions/<등록 이름>/<세션 id> (이슈 #86) · 폴더 하나 <바탕>/sessions/<폴더 id> (이슈 #139) — model/address.
 // 관리 탭(?tab=manage, 이슈 #138)은 어느 페르소나에서 열어도 모든 폴더 · 저장소 · 세션이다 — ManageTab.
@@ -48,7 +48,7 @@ const TABS = [
 ] as const
 type Tab = (typeof TABS)[number]['key']
 
-export function SessionsPage({ folders: editionFolders = true, rootWord = '저장소', open = null }: { folders?: boolean; rootWord?: string; open?: readonly string[] | null }) {
+export function SessionsPage({ folders: editionFolders = true, rootWord = '저장소', open = null, live: given = NO_LIVE }: { folders?: boolean; rootWord?: string; open?: readonly string[] | null; live?: SessionLive }) {
   const { roots, setup, error, loading, now, reload } = useSessionList()
   const heard = roots !== null || error !== null // 목록의 답을 한 번 들었다
   const hasFolders = editionFolders && !setup.off && !setup.noClaude
@@ -128,19 +128,43 @@ export function SessionsPage({ folders: editionFolders = true, rootWord = '저�
     else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom
   }, [key, listed])
 
-  const select = (s: SessionInfo) => {
+  const mine = given.useMine(seed !== null)
+  const live = seed !== null ? NO_LIVE : given // 갈무리 보기에서는 판도 목록의 상태도 그리지 않는다
+  // 본문 자리의 새 세션. term은 갈무리 보기를 껐다 켠 뒤 다시 붙을 번호다. 세션이나 폴더를 고르면 · 탭을 옮기면 걷는다. 터미널은 살아 있고 목록에서 다시 연다
+  const [fresh, setFresh] = useState<{ n: number; term: string | null } | null>(null)
+  const place = `${pathname}?${tab}`
+  useEffect(() => setFresh(null), [place])
+  const making = seed === null && fresh !== null
+  const openFresh = (term: string | null) => {
+    setFresh((f) => ({ n: (f?.n ?? 0) + 1, term }))
+    toMain()
+  }
+  const listedIds = useMemo(() => new Set(view?.live.flatMap((g) => g.rows.map((s) => s.id))), [view])
+  const goSession = (id: string) => {
+    const s = roots?.flatMap((r) => r.sessions).find((one) => one.id === id)
+    if (s) select(s)
+  }
+  const nameOf = (id: string) => {
+    const s = roots?.flatMap((r) => r.sessions).find((one) => one.id === id)
+    return s ? titleOf(s) : null
+  }
+
+  const select = (s: SessionAsk) => {
     const next = { root: s.root, id: s.id }
     if (!sameAsk(ask, next)) {
       clicked.current = true
       navigate({ pathname: sessionPath(base, next), search }, { state: keepFolder(view?.only?.id ?? null) }) // 이력에 쌓는다 — 뒤로 가기 = 앞서 보던 세션. 같은 세션이면 쌓지 않는다
     }
+    setFresh(null)
+    toMain()
+  }
+  const toMain = () =>
     requestAnimationFrame(() => {
       const el = main.current
       if (!el) return
       const top = el.getBoundingClientRect().top
       if (top < viewTop() || top > window.innerHeight * 0.6) el.scrollIntoView({ block: 'start' })
     })
-  }
 
   // 탭: 관리는 늘 <바탕>/sessions?tab=manage, 목록으로 돌아오면 보던 세션 · 폴더로. 그 밖의 쿼리는 그대로
   const lastList = useRef<{ base: string; pathname: string; state: unknown }>({ base, pathname: listPath, state: null })
@@ -180,7 +204,7 @@ export function SessionsPage({ folders: editionFolders = true, rootWord = '저�
           <header className="page__head">
             <h2>
               세션 기록
-              <span className="page__sub">{tab === 'manage' ? `모든 페르소나의 폴더 · ${rootWord} · 세션` : `Claude Code · ${persona.label} · 보기만`}</span>
+              <span className="page__sub">{tab === 'manage' ? `모든 페르소나의 폴더 · ${rootWord} · 세션` : `Claude Code · ${persona.label}${making || (selected && mine(selected.id)) ? '' : ' · 보기만'}`}</span>
             </h2>
           </header>
 
@@ -219,6 +243,7 @@ export function SessionsPage({ folders: editionFolders = true, rootWord = '저�
             <div className="sessions__body">
               <section className="sessions__side" aria-label="세션 목록">
                 <div className="sessions__side-head">
+                  <live.Head onNew={() => openFresh(null)} />
                   <button type="button" onClick={reloadAll} disabled={loading}>
                     새로 보기
                   </button>
@@ -227,22 +252,27 @@ export function SessionsPage({ folders: editionFolders = true, rootWord = '저�
                   {!view && !error && <p className="muted">읽는 중…</p>}
                   {listError}
                   {folders.status === 'ok' && folders.stale && <p className="muted sessions__empty">폴더를 다시 읽지 못했다. 앞서 읽은 것을 보인다.</p>}
+                  <live.Loose listed={listedIds} nameOf={nameOf} onSession={goSession} onOpen={openFresh} />
                   {view &&
                     (roots?.length === 0 ? (
                       <p className="muted">등록된 폴더가 없다.</p>
                     ) : (
-                      <SessionList view={view} now={now} selected={selected} persona={persona} personas={personas} onSelect={select} onFolder={(id) => navigate({ pathname: id !== null ? folderPath(base, id) : ask ? pathname : listPath, search })} onManage={() => openTab('manage')} fromConfig={setup.from === 'config'} />
+                      <SessionList view={view} now={now} selected={making ? null : selected} Row={live.Row} persona={persona} personas={personas} onSelect={select} onFolder={(id) => navigate({ pathname: id !== null ? folderPath(base, id) : ask ? pathname : listPath, search })} onManage={() => openTab('manage')} fromConfig={setup.from === 'config'} />
                     ))}
                 </ScrollArea>
               </section>
               <div className="sessions__main" ref={main}>
-                {placed && (
+                {placed && !making && (
                   <SessionNotes row={placed} folderName={desk?.folders.find((f) => f.id === placed.folder)?.name ?? null} persona={persona} personas={personas} onPersona={(p) => goPersona(`${sessionPath(p.base, placed)}${search}`)} onManage={() => openTab('manage')} />
                 )}
-                {selected && seed !== null ? (
+                {making ? (
+                  <article className="sessions__view">
+                    <live.Fresh key={fresh.n} term={fresh.term} onTerm={(term) => setFresh((f) => f && { ...f, term })} nameOf={nameOf} onSession={goSession} onSent={() => window.setTimeout(reload, 1500)} />
+                  </article>
+                ) : selected && seed !== null ? (
                   <SessionCaptureView session={selected} seed={seed} />
                 ) : selected ? (
-                  <SessionView key={key} session={selected} mode={mode} onMode={setMode} live={isLive(selected, now)} />
+                  <SessionView key={key} session={selected} mode={mode} onMode={setMode} live={isLive(selected, now)} Dock={live.Dock} nameOf={nameOf} onSession={goSession} />
                 ) : (
                   <>
                     {asked.state === 'missing' && (

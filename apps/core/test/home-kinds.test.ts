@@ -79,14 +79,25 @@ describe('구분 제목 — 자료 없는 글 한 줄', () => {
 })
 
 describe('작가 홈의 링크 · 키워드 — 공통 화면 둘을 빌린다', () => {
-  it('열린 것은 작가에게 링크 · 키워드 둘뿐. 부모와 CEO의 자료는 그대로', () => {
-    expect(HOME_BORROWS).toEqual({ writer: { '/links': 'ceo.links', '/keywords': 'ceo.keywords' } })
+  it('열린 것은 작가와 Director에게 링크 · 키워드 둘뿐. 부모와 CEO의 자료는 그대로', () => {
+    expect(HOME_BORROWS).toEqual({ writer: { '/links': 'ceo.links', '/keywords': 'ceo.keywords' }, director: { links: 'ceo.links', keywords: 'ceo.keywords' } })
     const of = (p: string) => tablesOf(bindContext(p, pages)).sort()
     expect(of('writer')).toEqual(['portal.keywords', 'portal.links', 'writer.books', 'writer.edits', 'writer.posts'])
     expect(of('ceo')).toEqual(['portal.keywords', 'portal.links'])
+    expect(of('director')).toEqual(['portal.keywords', 'portal.links'])
     expect(of('parent').some((t) => t === 'portal.links' || t === 'portal.keywords')).toBe(false)
     expect(homePages('writer', pages).map((p) => [p.persona, p.route, p.source.table])).toEqual([['writer', '/links', 'portal.links'], ['writer', '/keywords', 'portal.keywords']])
     for (const p of ['ceo', 'parent']) expect(homePages(p, pages)).toEqual(pages.filter((x) => x.persona === p))
+  })
+  // docs/spec/spec-bookshelf.md 4절 — 책장의 화면은 있지만 카드로는 아직 잇지 않는다
+  it('책장은 고를 것에도 홈의 답에도 나오지 않고, 가리키는 카드는 까닭', async () => {
+    expect(pages.filter((p) => p.source.table === 'portal.library').map((p) => p.id)).toEqual(['writer.library'])
+    for (const p of ['writer', 'ceo', 'parent', 's-aaaaaa']) expect(tablesOf(bindContext(p, pages)).includes('portal.library')).toBe(false)
+    expect(JSON.stringify(kindChoices('writer', pages))).not.toMatch(/portal\.library|책장/)
+    expect(why({ id: 'shelf', title: '책', source: { kind: 'table', table: 'portal.library', show: 'count' } }, 'writer')).toContain('이을 수 있는 자료가 아니다')
+    const without = pages.filter((p) => p.source.table !== 'portal.library')
+    const cards = parseHome(Buffer.from(JSON.stringify({ persona: 'writer', cards: [links()] })), 'writer')
+    expect(layer(baseOf('writer'), pages, cards)).toEqual(layer(baseOf('writer'), without, cards))
   })
   it('가족 자료는 작가 · CEO 홈에서 잇지도 세지도 못한다', () => {
     const family = [...new Set(pages.filter((p) => p.persona === 'parent').map((p) => p.source.table))]
@@ -208,9 +219,9 @@ describe('지금의 키워드 이름 — 서버가 그릴 때마다 읽는다', 
     expect([now.check!.state, now.source.filter![0].value, now.keyword!.id, now.pendingKeyword]).toEqual(['waiting', 'keyword:12', 12, { id: 13, term: '가마' }])
     expect([(await show('part')).title, (await show('part')).check!.state]).toEqual(['다음 달', 'changed'])
   })
-  it('빌린 화면은 작가의 답에만 따로 실린다 — pages는 전과 같다', async () => {
+  it('빌린 화면은 작가의 답에만 따로 실린다 — pages는 제 화면만', async () => {
     const w = await home('writer')
-    expect([w.pages, (w.borrowed as Any[]).map((p) => p.route), w.homes]).toEqual([[], ['/links', '/keywords'], [baseOf('writer')]])
+    expect([(w.pages as Any[]).map((p) => p.id), (w.borrowed as Any[]).map((p) => p.route), w.homes]).toEqual([['writer.library'], ['/links', '/keywords'], [baseOf('writer')]])
     for (const p of ['ceo', 'parent']) expect(Object.hasOwn(await home(p), 'borrowed')).toBe(false)
   })
 })

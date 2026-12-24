@@ -15,6 +15,7 @@ type Props = {
   listId: string
   expanded: boolean
   activeId?: string
+  under?: ReactNode // 칸 바로 아래 (새 키워드를 담을 상황)
   filter?: ReactNode
   summary: ReactNode
   end?: ReactNode
@@ -22,7 +23,7 @@ type Props = {
   pick: string
 }
 
-export function FindBox({ id, label, placeholder, value, inputRef, onChange, onKeyDown, listId, expanded, activeId, filter, summary, end, notice, pick }: Props) {
+export function FindBox({ id, label, placeholder, value, inputRef, onChange, onKeyDown, listId, expanded, activeId, under, filter, summary, end, notice, pick }: Props) {
   // 지우기 단추: 글이 있을 때만, 누르면 비우고 칸으로 초점
   const own = useRef<HTMLInputElement | null>(null)
   const setRef = (el: HTMLInputElement | null) => {
@@ -68,6 +69,7 @@ export function FindBox({ id, label, placeholder, value, inputRef, onChange, onK
           </button>
         )}
       </div>
+      {under}
       {filter}
       {end ? (
         <div className="kb-find__foot">

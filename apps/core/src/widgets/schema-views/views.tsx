@@ -3,10 +3,11 @@ import { useState } from 'react'
 import { getRows, getSingle, type Row } from '@/entities/page-data'
 import { useFetch } from '@madeleine/foundry/api'
 import { useMock } from '@madeleine/foundry/lib'
-import { Loadable } from '@madeleine/foundry/ui'
+import { Loadable, ReadFailed, Reads } from '@madeleine/foundry/ui'
 import { KeywordBoard } from './expand/KeywordBoard'
+import { LibraryBoard } from './expand/LibraryBoard'
 import { LinkBoard } from './expand/LinkBoard'
-import { display, mockRow, useResolvedCells, type ResolvedCell } from './lib'
+import { display, mockRow, useCellsRead, type ResolvedCell } from './lib'
 import { NutritionLine, sumAmounts, useNutrition } from './nutrition'
 import { RowEditor } from './RowEditor'
 
@@ -19,23 +20,25 @@ type ViewProps = { page: PageSchema; cells: ResolvedCell[]; mocked: boolean; see
 function FormView({ page, cells, mocked, onMessage }: ViewProps) {
   const row = useFetch(() => getSingle(page.source.table), [page.source.table])
   return (
-    <Loadable state={row.state} retry={row.reload}>
-      {(data) => (
-        <RowEditor
-          key={JSON.stringify(data)}
-          page={page}
-          cells={cells}
-          row={data}
-          mocked={mocked}
-          canDelete={false}
-          title={page.title}
-          onDone={(m) => {
-            onMessage(m)
-            row.reload()
-          }}
-        />
-      )}
-    </Loadable>
+    <Reads states={[row.state]}>
+      <Loadable state={row.state}>
+        {(data) => (
+          <RowEditor
+            key={JSON.stringify(data)}
+            page={page}
+            cells={cells}
+            row={data}
+            mocked={mocked}
+            canDelete={false}
+            title={page.title}
+            onDone={(m) => {
+              onMessage(m)
+              row.reload()
+            }}
+          />
+        )}
+      </Loadable>
+    </Reads>
   )
 }
 
@@ -54,51 +57,53 @@ function ListView({ page, cells, mocked, seed, onMessage }: ViewProps) {
     rows.reload()
   }
   return (
-    <Loadable state={rows.state} retry={rows.reload}>
-      {(data) => {
-        return (
-        <div className="schema-list">
-          <div className="schema-list__bar">
-            <span className="muted">{data.length}줄</span>
-            <span className="schema-list__tools">
-              {!mocked && (
-                <button type="button" onClick={() => setOpen('new')}>
-                  + 새로
-                </button>
-              )}
-            </span>
-          </div>
-          {open === 'new' && <RowEditor page={page} cells={cells} row={null} mocked={mocked} onDone={done} onCancel={() => setOpen(null)} />}
-          {data.length === 0 && open !== 'new' && <p className="muted">아직 없음</p>}
-          <ul className="schema-list__rows">
-            {data.map((raw) => {
-              const r = mockRow(raw, page.cells, page.source.table, seed)
-              const isOpen = open !== 'new' && open?.id === r.id
-              return (
-                <li key={r.id} className={isOpen ? 'is-open' : undefined}>
-                  <button type="button" className="schema-list__row" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : raw)}>
-                    {shown.map((k, i) => {
-                      const text = display(cellOf(k), r[k])
-                      return (
-                        <span key={k} className={i === 0 ? 'schema-list__main' : 'schema-list__sub'}>
-                          {text || (i === 0 ? '(비어 있음)' : '')}
-                        </span>
-                      )
-                    })}
-                    {page.nutrition === 'recipe' && (() => {
-                      const nu = nutrition.get(raw.id)
-                      return nu ? <NutritionLine a={nu.perServing} counted={nu.counted} total={nu.total} /> : null
-                    })()}
+    <Reads states={[rows.state]}>
+      <Loadable state={rows.state}>
+        {(data) => {
+          return (
+          <div className="schema-list">
+            <div className="schema-list__bar">
+              <span className="muted">{data.length}줄</span>
+              <span className="schema-list__tools">
+                {!mocked && (
+                  <button type="button" onClick={() => setOpen('new')}>
+                    + 새로
                   </button>
-                  {isOpen && <RowEditor page={page} cells={cells} row={raw} mocked={mocked} onDone={done} onCancel={() => setOpen(null)} />}
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-        )
-      }}
-    </Loadable>
+                )}
+              </span>
+            </div>
+            {open === 'new' && <RowEditor page={page} cells={cells} row={null} mocked={mocked} onDone={done} onCancel={() => setOpen(null)} />}
+            {data.length === 0 && open !== 'new' && <p className="muted">아직 없음</p>}
+            <ul className="schema-list__rows">
+              {data.map((raw) => {
+                const r = mockRow(raw, page.cells, page.source.table, seed)
+                const isOpen = open !== 'new' && open?.id === r.id
+                return (
+                  <li key={r.id} className={isOpen ? 'is-open' : undefined}>
+                    <button type="button" className="schema-list__row" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : raw)}>
+                      {shown.map((k, i) => {
+                        const text = display(cellOf(k), r[k])
+                        return (
+                          <span key={k} className={i === 0 ? 'schema-list__main' : 'schema-list__sub'}>
+                            {text || (i === 0 ? '(비어 있음)' : '')}
+                          </span>
+                        )
+                      })}
+                      {page.nutrition === 'recipe' && (() => {
+                        const nu = nutrition.get(raw.id)
+                        return nu ? <NutritionLine a={nu.perServing} counted={nu.counted} total={nu.total} /> : null
+                      })()}
+                    </button>
+                    {isOpen && <RowEditor page={page} cells={cells} row={raw} mocked={mocked} onDone={done} onCancel={() => setOpen(null)} />}
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+          )
+        }}
+      </Loadable>
+    </Reads>
   )
 }
 
@@ -133,116 +138,119 @@ function WeekGridView({ page, cells, mocked, seed, onMessage }: ViewProps) {
     rows.reload()
   }
   return (
-    <div className="week-grid">
-      <div className="week-grid__bar">
-        <button type="button" onClick={() => setStart(addDays(start, -7))}>
-          ← 지난주
-        </button>
-        <button type="button" onClick={() => setStart(mondayOf(new Date()))}>
-          이번 주
-        </button>
-        <button type="button" onClick={() => setStart(addDays(start, 7))}>
-          다음 주 →
-        </button>
-        <span className="muted">
-          {from} ~ {to}
-        </span>
-      </div>
-      <Loadable state={rows.state} retry={rows.reload}>
-        {(data) => {
-          return (
-          <>
-          <table className="week-grid__table">
-            <thead>
-              <tr>
-                <th scope="col" />
-                {days.map((d, i) => (
-                  <th key={i} scope="col" className={ymd(d) === today ? 'is-today' : undefined}>
-                    {DAY[i]} <span className="muted">{d.getMonth() + 1}/{d.getDate()}</span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rowCell.options.map((opt) => (
-                <tr key={String(opt.value)}>
-                  <th scope="row">{opt.label}</th>
-                  {days.map((d) => {
-                    const date = ymd(d)
-                    const here = data.filter((r) => r[colKey] === date && String(r[rowKey]) === String(opt.value))
-                    return (
-                      <td key={date} className={date === today ? 'is-today' : undefined}>
-                        {here.map((raw) => {
-                          const r = mockRow(raw, page.cells, page.source.table, seed)
-                          return (
-                            <button key={r.id} type="button" className="week-grid__item" onClick={() => setOpen({ row: raw, defaults: {} })}>
-                              {shownKeys.map((k) => {
-                                const text = display(cells.find((c) => c.key === k), r[k])
-                                return text ? (
-                                  <span key={k} className={k === shownKeys[0] ? 'week-grid__main' : 'week-grid__sub'}>
-                                    {text}
-                                  </span>
-                                ) : null
-                              })}
-                              {page.nutrition === 'meal' && recipeIdsOf(raw).length > 0 && (() => {
-                                const s = mealSum(raw)
-                                return <NutritionLine a={s} counted={s.counted} total={s.total} compact />
-                              })()}
-                            </button>
-                          )
-                        })}
-                        {!mocked && (
-                          <button
-                            type="button"
-                            className="week-grid__add"
-                            aria-label={`${DAY[(d.getDay() + 6) % 7]} ${opt.label} 새로`}
-                            onClick={() => setOpen({ row: null, defaults: { [colKey]: date, [rowKey]: opt.value } })}
-                          >
-                            +
-                          </button>
-                        )}
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
-            </tbody>
-            {page.nutrition === 'meal' && (
-              <tfoot>
+    // 못 닿아 안내가 서는 동안에도 열어 둔 고침 칸은 감추기만 한다
+    <Reads states={[rows.state]}>
+      <div className="week-grid">
+        <div className="week-grid__bar">
+          <button type="button" onClick={() => setStart(addDays(start, -7))}>
+            ← 지난주
+          </button>
+          <button type="button" onClick={() => setStart(mondayOf(new Date()))}>
+            이번 주
+          </button>
+          <button type="button" onClick={() => setStart(addDays(start, 7))}>
+            다음 주 →
+          </button>
+          <span className="muted">
+            {from} ~ {to}
+          </span>
+        </div>
+        <Loadable state={rows.state}>
+          {(data) => {
+            return (
+            <>
+            <table className="week-grid__table">
+              <thead>
                 <tr>
-                  <th scope="row">하루 합</th>
-                  {days.map((d) => {
-                    const date = ymd(d)
-                    const s = sumAmounts(data.filter((r) => r[colKey] === date).flatMap(recipeIdsOf).map((id) => nutrition.get(id)))
-                    return (
-                      <td key={date} className={date === today ? 'is-today' : undefined}>
-                        {s.total > 0 ? <NutritionLine a={s} counted={s.counted} total={s.total} label="" /> : <span className="muted">-</span>}
-                      </td>
-                    )
-                  })}
+                  <th scope="col" />
+                  {days.map((d, i) => (
+                    <th key={i} scope="col" className={ymd(d) === today ? 'is-today' : undefined}>
+                      {DAY[i]} <span className="muted">{d.getMonth() + 1}/{d.getDate()}</span>
+                    </th>
+                  ))}
                 </tr>
-              </tfoot>
-            )}
-          </table>
-          {page.nutrition === 'meal' && <p className="muted">끼니 · 하루 열량은 이은 레시피의 1인분 합 (추정). * = 계산 못 한 재료가 있음</p>}
-          </>
-          )
-        }}
-      </Loadable>
-      {open && (
-        <RowEditor
-          key={open.row ? open.row.id : JSON.stringify(open.defaults)}
-          page={page}
-          cells={cells}
-          row={open.row}
-          defaults={open.defaults}
-          mocked={mocked}
-          title={open.row ? '끼니 고치기' : `새로: ${open.defaults[colKey]} · ${display(rowCell, open.defaults[rowKey])}`}
-          onDone={done}
-          onCancel={() => setOpen(null)}
-        />
-      )}
-    </div>
+              </thead>
+              <tbody>
+                {rowCell.options.map((opt) => (
+                  <tr key={String(opt.value)}>
+                    <th scope="row">{opt.label}</th>
+                    {days.map((d) => {
+                      const date = ymd(d)
+                      const here = data.filter((r) => r[colKey] === date && String(r[rowKey]) === String(opt.value))
+                      return (
+                        <td key={date} className={date === today ? 'is-today' : undefined}>
+                          {here.map((raw) => {
+                            const r = mockRow(raw, page.cells, page.source.table, seed)
+                            return (
+                              <button key={r.id} type="button" className="week-grid__item" onClick={() => setOpen({ row: raw, defaults: {} })}>
+                                {shownKeys.map((k) => {
+                                  const text = display(cells.find((c) => c.key === k), r[k])
+                                  return text ? (
+                                    <span key={k} className={k === shownKeys[0] ? 'week-grid__main' : 'week-grid__sub'}>
+                                      {text}
+                                    </span>
+                                  ) : null
+                                })}
+                                {page.nutrition === 'meal' && recipeIdsOf(raw).length > 0 && (() => {
+                                  const s = mealSum(raw)
+                                  return <NutritionLine a={s} counted={s.counted} total={s.total} compact />
+                                })()}
+                              </button>
+                            )
+                          })}
+                          {!mocked && (
+                            <button
+                              type="button"
+                              className="week-grid__add"
+                              aria-label={`${DAY[(d.getDay() + 6) % 7]} ${opt.label} 새로`}
+                              onClick={() => setOpen({ row: null, defaults: { [colKey]: date, [rowKey]: opt.value } })}
+                            >
+                              +
+                            </button>
+                          )}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+              {page.nutrition === 'meal' && (
+                <tfoot>
+                  <tr>
+                    <th scope="row">하루 합</th>
+                    {days.map((d) => {
+                      const date = ymd(d)
+                      const s = sumAmounts(data.filter((r) => r[colKey] === date).flatMap(recipeIdsOf).map((id) => nutrition.get(id)))
+                      return (
+                        <td key={date} className={date === today ? 'is-today' : undefined}>
+                          {s.total > 0 ? <NutritionLine a={s} counted={s.counted} total={s.total} label="" /> : <span className="muted">-</span>}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+            {page.nutrition === 'meal' && <p className="muted">끼니 · 하루 열량은 이은 레시피의 1인분 합 (추정). * = 계산 못 한 재료가 있음</p>}
+            </>
+            )
+          }}
+        </Loadable>
+        {open && (
+          <RowEditor
+            key={open.row ? open.row.id : JSON.stringify(open.defaults)}
+            page={page}
+            cells={cells}
+            row={open.row}
+            defaults={open.defaults}
+            mocked={mocked}
+            title={open.row ? '끼니 고치기' : `새로: ${open.defaults[colKey]} · ${display(rowCell, open.defaults[rowKey])}`}
+            onDone={done}
+            onCancel={() => setOpen(null)}
+          />
+        )}
+      </div>
+    </Reads>
   )
 }
 
@@ -251,11 +259,16 @@ const VIEW_PARTS = { form: FormView, list: ListView, 'week-grid': WeekGridView }
 // 페이지 스키마 하나 → 화면. 뷰 이름으로 부품을 고른다
 export function SchemaView({ page, onMessage }: { page: PageSchema; onMessage: (m: string) => void }) {
   const { seed } = useMock()
-  const cells = useResolvedCells(page, seed)
+  const read = useCellsRead(page, seed)
   // list + expand(펼침 덩이): 찾기 겸 더하기 칸 · 목록 · 옆 칸 (expand/KeywordBoard.tsx). 같은 list 뷰의 한 모양 — 새 뷰가 아니다
-  // 링크 표의 list: 호스트로 묶은 목록 · 옆 칸 (expand/LinkBoard.tsx). 페이지 스키마에 이 모양을 고르는 칸이 없어 표 이름으로 고른다 (레이블 걸음 4 뒤에도 그대로 — 고를 칸을 둘지는 정하지 않았다)
-  const View = page.view !== 'list' ? VIEW_PARTS[page.view] : page.expand?.length ? KeywordBoard : page.source.table === 'portal.links' ? LinkBoard : ListView
+  // 링크 표의 list: 호스트로 묶은 목록 · 옆 칸 (expand/LinkBoard.tsx). 책 표의 list: 제목 차례의 목록 · 옆 칸 (expand/LibraryBoard.tsx). 페이지 스키마에 이 모양을 고르는 칸이 없어 표 이름으로 고른다 (레이블 걸음 4 뒤에도 그대로 — 고를 칸을 둘지는 정하지 않았다)
+  const View = page.view !== 'list' ? VIEW_PARTS[page.view] : page.expand?.length ? KeywordBoard : page.source.table === 'portal.links' ? LinkBoard : page.source.table === 'portal.library' ? LibraryBoard : ListView
   if (!View) return <p className="error">없는 뷰: {page.view}</p>
-  if (!cells) return <p className="muted">읽는 중…</p>
-  return <View page={page} cells={cells} mocked={seed !== null} seed={seed} onMessage={onMessage} />
+  if (!read) return <p className="muted">읽는 중…</p>
+  return (
+    <Reads states={[read.state]}>
+      <ReadFailed state={read.state} what="고를 것을" />
+      <View page={page} cells={read.cells} mocked={seed !== null} seed={seed} onMessage={onMessage} />
+    </Reads>
+  )
 }

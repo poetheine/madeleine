@@ -25,7 +25,7 @@ const LOOKBACK = 200 // 겹침(같은 id)을 가를 때 앞으로 되돌아보�
 const FLAGS = ['isSidechain', 'isMeta', 'isCompactSummary', 'isVisibleInTranscriptOnly', 'isApiErrorMessage'] as const
 
 // 작업 폴더 경로 → 프로젝트 폴더 이름. 이 PC에서 본 것: /Users/…/repos/blog → -Users-…-repos-blog
-const slug = (dir: string) => dir.replace(/[^A-Za-z0-9]/g, '-')
+export const slug = (dir: string) => dir.replace(/[^A-Za-z0-9]/g, '-')
 const WORKTREE = '--claude-worktrees-'
 const WORKTREE_NAME = /^[A-Za-z0-9-]+$/
 

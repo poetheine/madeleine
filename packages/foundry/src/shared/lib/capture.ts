@@ -1,6 +1,7 @@
 // 갈무리 보기의 순수한 부분 (이슈 #103, docs/plan/plan-capture-safe.md 7절 걸음 1 ~ 3 · 13절 정한 것). React · 화면을 모른다 — 시험이 바로 읽는다.
 // 켬 값 · 기억은 shared/lib/mock.tsx(MockProvider), 단추 · 표지 · 주소창은 features/capture-view
 import { browserKey } from '@madeleine/browser-keys'
+import { looksLikeSituation, SITUATION_APP } from '@schemas/situation-schema'
 
 // ── 기억 (정한 것 3: 기본 끔 · 켜면 이 브라우저에 기억 · 다른 탭도 따라옴) ──
 // 열쇠 하나, 값은 JSON {"v":1,"seed":<정수>} — 씨앗까지 기억해 새로 고쳐도 같은 가짜 값. 열쇠가 없거나 꼴이 다르면 끔
@@ -76,7 +77,15 @@ const decodeSegments = (pathname: string) =>
     })
     .join('/')
 
+// 상황 아래의 주소(/cns/<상황 id>…)는 id째 가린다 (docs/security/security-situations.md SI9). 다른 규칙보다 먼저 — 문서 주소가 앞머리를 남긴다
+export function situationCover(pathname: string): string | null {
+  const [, app, lens = ''] = decodeSegments(pathname).toLowerCase().split('/')
+  return app === SITUATION_APP && looksLikeSituation(lens) ? `/${SITUATION_APP}` : null
+}
+
 export function captureAddress(pathname: string): string | null {
+  const covered = situationCover(pathname)
+  if (covered) return covered
   const path = decodeSegments(pathname)
   for (const [re, to] of RULES) {
     const m = path.match(re)

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { dropDraft, getDocument, isKept, keepDraft, newestDraft, putDocument, type DocDraft, type DocView } from '@/entities/document'
+import { besideOf, dropDraft, getDocument, isKept, keepDraft, memoryOf, newestDraft, putDocument, type DocDraft, type DocView } from '@/entities/document'
 import { heldAt, hold, release, type Why } from '@/shared/draft'
 
 // 문서 하나를 열고 고치는 동안의 상태 (docs/spec/spec-document-card.md 5절 · docs/security/security-documents.md DC6 · DC17 ~ DC19).
@@ -33,8 +33,8 @@ export function useDocument(name: string) {
   const [busy, setBusy] = useState(false)
   // turn = 저장하거나 다른 글을 연 횟수. 그사이에 물은 "다시 읽기"의 답은 낡은 것이다
   const now = useRef({ doc: null as Doc | null, draft: null as DocDraft | null, alive: true, turn: 0, saving: false, again: false })
-  const memory = `document:${name}` // 저장소에 남기지 못한 글은 이 문서의 기억에. 덮개가 섰다 걷혀도 남고, 닫을 때 브라우저가 묻는다
-  const besideMemory = `${memory}:beside`
+  const memory = memoryOf(name) // 저장소에 남기지 못한 글은 이 문서의 기억에. 덮개가 섰다 걷혀도 남고, 닫을 때 브라우저가 묻는다
+  const besideMemory = besideOf(name)
 
   const set = useCallback((next: Doc) => {
     now.current.doc = next

@@ -1,6 +1,7 @@
 // 문서의 바이트 ↔ 화면의 글 (docs/security/security-documents.md DC8). 순수 함수다.
 // 브라우저의 글 칸은 CRLF를 LF로 바꾼다 → 화면에는 \n으로 맞춘 글을 주고, 저장할 때 원래 바이트를 보고 줄 끝과 BOM을 되살린다. 유니코드 꼴(NFC 등)은 맞추지 않는다
 import { Buffer } from 'node:buffer'
+import { CHECKS_UNKEPT, checksBetween } from '@madeleine/db/documents'
 
 const BOM = '\uFEFF'
 export const toLf = (s: string) => s.replace(/\r\n?/g, '\n')
@@ -44,13 +45,21 @@ export function bytesFor(text: string, was: Uint8Array | null): Buffer | null {
   const old = linesOf(raw.body)
   const now = text.split('\n')
   const usual = usualEnd(old.ends)
-  const from = new Set(old.ends).size > 1 ? sourceOf(old.lines, now) : []
+  // 할 일 상자만 다르면 줄은 모두 제자리다 — 같은 글의 줄끼리 짝지어 줄 끝을 옮기지 않는다 (DC30)
+  const still = checksBetween(old.lines.join('\n'), text) !== null
+  const from = new Set(old.ends).size < 2 ? [] : still ? [...now.keys()] : sourceOf(old.lines, now)
   const ends = now.slice(1).map((_, i) => old.ends[from[i] ?? -1] ?? usual)
   // 새로 이웃한 \r과 \n이 빈 줄을 사이에 두고 한 줄 끝으로 붙지 않게
   for (let i = ends.length - 2; i >= 0; i--) if (ends[i] === '\r' && now[i + 1] === '' && ends[i + 1] === '\n') ends[i] = '\n'
   const out = now.map((line, i) => line + (ends[i] ?? ''))
   const bytes = Buffer.from((raw.bom ? BOM : '') + out.join(''))
   return textOf(bytes) === text ? bytes : null
+}
+
+// 쓸 바이트와 있던 바이트의 다른 점이 할 일 상자 몇 개뿐인가 (DC31). 둘 다 UTF-8 글이라 글자로 견준 것이 바이트로 견준 것과 같다
+export function onlyFewChecks(was: Buffer, next: Buffer): boolean {
+  const n = was.length === next.length ? checksBetween(was.toString(), next.toString()) : null
+  return n !== null && n <= CHECKS_UNKEPT
 }
 
 // 줄 끝이 섞인 파일에서만: 새 글의 줄마다 옛 글의 몇째 줄에서 왔나 (모르면 빔). 앞뒤의 같은 줄을 걷고, 남은 가운데는 가장 긴 공통 줄로 짝짓는다

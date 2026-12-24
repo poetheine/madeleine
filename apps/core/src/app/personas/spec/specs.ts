@@ -1,4 +1,5 @@
 import ceoJson from '@schemas/personas/ceo.json'
+import directorJson from '@schemas/personas/director.json'
 import parentJson from '@schemas/personas/parent.json'
 import { asSpec, type PersonaSpec } from './types'
 
@@ -193,8 +194,12 @@ const parent = asSpec(parentJson, 'schemas/personas/parent.json')
 // 활동 여섯 중 키워드만 내용이 붙을 자리 (덩이 2부터 페이지 스키마 schemas/pages/ceo/). 나머지는 빈 화면
 const ceo = asSpec(ceoJson, 'schemas/personas/ceo.json')
 
+// ── Director: 스튜디오를 이끄는 자리 (#220). 세션 기록을 따로 모아 보려고 — 활동은 열리는 것만. 껍데기 JSON → schemas/personas/director.json ──
+const director = asSpec(directorJson, 'schemas/personas/director.json')
+
 export const SPECS: PersonaSpec[] = [
   ceo,
+  director,
   worker,
   teacher,
   studentSpec('elementary'),

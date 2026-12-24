@@ -1,7 +1,7 @@
 // 세션 기록 보기 (docs/spec/spec-conversation-viewers.md 7절 ㉯, 이슈 #40)
 import { usePersona, usePersonas } from '@madeleine/foundry/persona'
 import { GonePage } from '@/pages/gone'
-import { SessionsPage } from '@/pages/sessions'
+import { SessionsPage, type SessionLive } from '@/pages/sessions'
 import { EDITION } from '../edition'
 import { PAGES, type Part } from '../part'
 
@@ -9,9 +9,9 @@ import { PAGES, type Part } from '../part'
 const useHidden = () => EDITION.hide.includes(`${usePersona().base}/sessions`)
 
 // 숨긴 페르소나에서 연 주소: 세션 기록이 있는 페르소나로 가는 단추를 먼저 (docs/plan/plan-notice-pages.md 5절)
-function SessionsScreen() {
+function SessionsScreen({ live }: { live?: SessionLive }) {
   const personas = usePersonas()
-  if (!useHidden()) return <SessionsPage folders={EDITION.sessionFolders} rootWord={EDITION.sessionRootWord} open={EDITION.sessionsOpen} />
+  if (!useHidden()) return <SessionsPage folders={EDITION.sessionFolders} rootWord={EDITION.sessionRootWord} open={EDITION.sessionsOpen} live={live} />
   const there = personas.find((p) => !EDITION.hide.includes(`${p.base}/sessions`))
   return <GonePage bare={false} elsewhere={there && { label: there.label, to: `${there.base}/sessions`, what: '세션 기록', icon: 'comments' }} />
 }
@@ -24,7 +24,7 @@ export default {
       // 뒤의 칸은 화면이 읽고, 꼴이 깨지면(칸 셋 …) 화면이 /sessions로 갈아 끼운다 (pages/sessions/model/address)
       path: '<앱>/<Lens>/sessions/*',
       name: '세션 기록',
-      element: <SessionsScreen />,
+      element: ({ pieces }) => <SessionsScreen live={pieces.sessionLive} />, // 판은 웹 터미널을 가진 묶음이 끼운다 (parts/agents.tsx)
       bar: { at: 'end', icon: 'comments', title: '세션 기록 (Claude Code 세션 보기)', useShown: () => !useHidden() },
       noSide: ['<앱>/<Lens>/sessions', '<앱>/<Lens>/sessions/:folder', '<앱>/<Lens>/sessions/:root/:id'], // 칸이 둘까지일 때만 (docs/spec/spec-top-header.md 2절 1)
       captureReady: true,

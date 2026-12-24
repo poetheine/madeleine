@@ -28,6 +28,9 @@ import {
   restoreRow,
   savePersonaPrefs,
   singleRow,
+  NO_DRAWS,
+  type SituationDraws,
+  type SituationStates,
   sumOf,
   tilde,
   trashRow,
@@ -121,6 +124,10 @@ myHome() // 잘못 적은 값(상대 경로)이면 뜨지 않게
 const homeWrite: WriteDoor = { kind: 'pressed', shape: isHomeWrite, deny: ({ secFetchSite, origin }) => homeDenyReason(homePlace(), secFetchSite, origin, ORIGINS), team: 'HOME_DIR' }
 
 const opened = new Map<string, OpenPart>() // 실은 묶음
+// 지금 있는 상황 (상황의 묶음이 준다). 그 묶음이 없는 판에서는 담을 곳이 없다
+const situationsNow: SituationStates = () => [...opened.values()].find((p) => p.situations)?.situations?.() ?? new Map()
+const drawsNow = () => [...opened.values()].find((p) => p.draws)?.draws ?? NO_DRAWS
+const situationDraws: SituationDraws = { read: (id) => drawsNow().read(id), add: (...o) => drawsNow().add(...o) }
 // 묶음에 내려 주는 이 사이트의 이름. 사이트의 판정은 여기(origin.ts의 SITE) 한 곳 — 묶음은 이 값으로 제 스위치를 정한다 (작가 API의 세트 쓰기)
 const PART_SITE: PartSite = Object.freeze({
   id: SITE.id,
@@ -163,8 +170,8 @@ const COMMON: Part = {
 function mountCommon(road: Road) {
   // ── 페이지 스키마 · 데이터 (부모 페르소나부터, spec-parent-data.md 6절) ──
   // GET /pages와 페이지 스키마 읽기는 pages.ts
-  mountPages(road, myHome, readLinksOf(db), readKeywordsOf(db))
-  mountHome(road, { placeOf: homePlace, origins: ORIGINS, readLinks: readLinksOf(db) })
+  mountPages(road, myHome, readLinksOf(db), readKeywordsOf(db), situationDraws)
+  mountHome(road, { placeOf: homePlace, origins: ORIGINS, readLinks: readLinksOf(db), situations: situationsNow, draws: situationDraws })
 
   road.get('/data/:table/single', async (c) => c.json(await singleRow(db, c.req.param('table'))))
 
@@ -188,7 +195,7 @@ function mountCommon(road: Road) {
   })
 
   // 친 주소를 링크로 (capture.ts): 미리 보기 · 저장 · 되돌리기
-  mountCapture(road, db)
+  mountCapture(road, db, situationsNow)
 
   mountCount(road, db)
 
@@ -280,7 +287,7 @@ function mountCommon(road: Road) {
     return c.json(await detachLink(db, idOf(c.req.param('id')), idOf(c.req.param('klId'))))
   })
 
-  road.post('/data/:table', async (c) => c.json(await createRow(db, pagesNow().pages, c.req.param('table'), await jsonBody(c))))
+  road.post('/data/:table', async (c) => c.json(await createRow(db, pagesNow().pages, c.req.param('table'), await jsonBody(c), situationsNow)))
 
   road.patch('/data/:table/:id', async (c) => {
     const id = Number(c.req.param('id'))

@@ -36,7 +36,7 @@ export function cookieValues(header: string | undefined, name: string): string[]
 }
 
 export type KeyAsk = { method: string; path: string; cookie?: string; header?: string; auth?: string; ticket?: string }
-export type Who = { who: 'seat'; refresh: string | null } | { who: 'agent' } | { who: 'voice' } | { who: 'ticket' }
+export type Who = { who: 'seat'; refresh: string | null } | { who: 'agent' } | { who: 'voice' } | { who: 'ticket'; seat: string } // seat = 그 표를 받은 자리 (조각 A의 해시). 답 · 기록에 싣지 않는다
 
 export type KeyGate = ReturnType<typeof keyGate>
 
@@ -88,6 +88,12 @@ export function keyGate({ store, webPort, now = Date.now }: { store: KeyStore; w
     return null
   }
 
+  // 이 요청의 자리. A와 B가 다 맞을 때만
+  const seatIn = (ask: KeyAsk): string | null => {
+    if (seatOf(ask)?.who !== 'seat') return null
+    return seatOfA(cookieValues(ask.cookie, cookie)).find((s) => sameHash(hashOf(ask.header!.trim()), s.b))?.a ?? null
+  }
+
   function ticketOf(ask: KeyAsk): Who | null {
     if (ask.method !== 'GET' || !ask.ticket || !KEY_SHAPE.test(ask.ticket) || !(TICKET_PATHS as readonly string[]).includes(ask.path)) return null
     const h = hashOf(ask.ticket)
@@ -95,11 +101,12 @@ export function keyGate({ store, webPort, now = Date.now }: { store: KeyStore; w
     if (!t) return null
     tickets.delete(h) // 한 번 — 길이 틀려도 그 표는 끝난다
     if (t.path !== ask.path || t.until < now() || t.epoch !== store.book().epoch) return null
-    return seatOfA(cookieValues(ask.cookie, cookie)).some((s) => s.a === t.seat) ? { who: 'ticket' } : null
+    return seatOfA(cookieValues(ask.cookie, cookie)).some((s) => s.a === t.seat) ? { who: 'ticket', seat: t.seat } : null
   }
 
   return {
     cookie,
+    seatIn,
     // 들일 수 있으면 누구인지, 아니면 null. 틀린 값을 세거나 잠그지 않는다 (KEY17)
     check(ask: KeyAsk): Who | null {
       if (ask.auth !== undefined) return bearerOf(ask)
@@ -142,13 +149,12 @@ export function keyGate({ store, webPort, now = Date.now }: { store: KeyStore; w
     // 자리를 가진 요청만 표를 받는다 (에이전트 · 재생기는 받지 않는다)
     ticket(ask: KeyAsk, path: unknown): string | null {
       if (typeof path !== 'string' || !(TICKET_PATHS as readonly string[]).includes(path)) return null
-      if (seatOf(ask)?.who !== 'seat') return null
-      const seat = seatOfA(cookieValues(ask.cookie, cookie)).find((s) => sameHash(hashOf(ask.header!.trim()), s.b))
-      if (!seat) return null
+      const seat = seatIn(ask)
+      if (seat === null) return null
       const t = now()
       for (const [k, v] of tickets) if (v.until < t) tickets.delete(k)
       const value = newKey()
-      tickets.set(hashOf(value), { path, seat: seat.a, until: t + TICKET_MS, epoch: store.book().epoch })
+      tickets.set(hashOf(value), { path, seat, until: t + TICKET_MS, epoch: store.book().epoch })
       return value
     },
   }

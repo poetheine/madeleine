@@ -1,3 +1,4 @@
+import { PUBLIC } from '@madeleine/db/user-folder'
 import type { ReactNode, Ref } from 'react'
 import { errorReason, useMock } from '@madeleine/foundry/lib'
 import { Button, CaptureHidden } from '@madeleine/foundry/ui'
@@ -25,7 +26,7 @@ export function MadeFiles({ made, next, onClose, ref }: { made: Made; next: Reac
         </p>
       )}
       {first && <p>{next}</p>}
-      {first && <p className="muted">치우려면 앱의 책장의 books.json과 자료 폴더의 sets.json에서 그 줄을 빼고 폴더를 지운다. 이 파일들은 git과 DB 백업에 들어가지 않는다.</p>}
+      {first && <p className="muted">치우려면 {PUBLIC ? '자료 폴더의 writing/books/books.json과 sets.json' : 'Spring의 books.json과 자료 폴더의 sets.json'}에서 그 줄을 빼고 폴더를 지운다. 이 파일들은 git과 DB 백업에 들어가지 않는다.</p>}
       {!on && rest.length > 0 && (
         <details>
           <summary>함께 만든 파일 {rest.length}</summary>

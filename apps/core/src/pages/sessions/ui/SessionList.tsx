@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from 'react'
 import { MASK, mockSessionFolder, mockSessionRoot, useMock } from '@madeleine/foundry/lib'
 import { isLive } from '../lib/follow'
 import { useRootWord } from '../lib/rootWord'
+import type { SessionLive } from '../model/live'
 import type { ListView, SessionGroup, SessionRow } from '../model/desk-view'
 import type { SessionInfo } from '../model/types'
 import { Badges, Note, personaLabel, rangeText, sizeText, titleOf, type PersonaLite } from './parts'
@@ -24,6 +25,7 @@ export function SessionList({
   onSelect,
   onFolder,
   onManage,
+  Row,
   fromConfig = false,
 }: {
   view: ListView
@@ -34,6 +36,7 @@ export function SessionList({
   onSelect: (s: SessionInfo) => void
   onFolder: (id: string | null) => void
   onManage: () => void
+  Row: SessionLive['Row'] // 열어 둔 세션의 상태 (model/live). 없으면 아무것도 그리지 않는다
   fromConfig?: boolean // 받은 사람이 설정에 적은 폴더 — 빈 묶음의 글이 다르다
 }) {
   const { seed } = useMock()
@@ -78,6 +81,7 @@ export function SessionList({
                 {rangeText(s.first, s.last)}
               </span>
             </button>
+            <Row id={s.id} />
           </li>
         )
       })}

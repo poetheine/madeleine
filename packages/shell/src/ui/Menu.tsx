@@ -10,11 +10,14 @@ export type MenuEntry =
   | { kind: 'item'; key: string; body: ReactNode; disabled?: boolean; current?: boolean; onSelect?: () => void } // current = 지금 것 (체크 표시)
   | { kind: 'check'; key: string; body: ReactNode; checked: boolean; onSelect: () => void }
   | { kind: 'separator'; key: string }
+  | { kind: 'group'; key: string; label: string; entries: MenuEntry[] } // 이름이 있는 묶음 — 묶음 안에 묶음은 두지 않는다
 
 type MenuProps = {
   heading: string // 머리 글 = 메뉴의 이름
   button: { className: string; label: string; title?: string; style?: CSSProperties; face: ReactNode }
   entries: MenuEntry[]
+  bare?: true // 머리 글을 그리지 않는다 (묶음마다 제 이름이 있을 때)
+  onOpen?: () => void
   side?: 'bottom' | 'right' // 펼치는 쪽. 자리가 모자라면 위나 아래로
 }
 
@@ -27,7 +30,7 @@ const clamp = (v: number, max: number) => Math.max(EDGE, Math.min(v, max - EDGE)
 const nameOf = (item: Element) =>
   [...item.childNodes].map((n) => (n instanceof Element && n.ariaHidden === 'true' ? '' : n.textContent)).join('').trim().toLowerCase()
 
-export function Menu({ heading, button, entries, side = 'bottom' }: MenuProps) {
+export function Menu({ heading, button, entries, bare, onOpen, side = 'bottom' }: MenuProps) {
   const id = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -66,6 +69,7 @@ export function Menu({ heading, button, entries, side = 'bottom' }: MenuProps) {
     box.current?.showPopover()
     place()
     box.current?.focus({ preventScroll: true })
+    onOpen?.()
   }
   const unmountAfterMove = async () => {
     await Promise.allSettled((box.current?.getAnimations() ?? []).map((a) => a.finished))
@@ -95,6 +99,40 @@ export function Menu({ heading, button, entries, side = 'bottom' }: MenuProps) {
   const pick = (run?: () => void) => () => {
     hide()
     run?.()
+  }
+
+  const draw = (e: MenuEntry): ReactNode => {
+    if (e.kind === 'separator') return <hr key={e.key} />
+    if (e.kind === 'group')
+      return (
+        <div key={e.key} role="group" aria-labelledby={`${id}-${e.key}`}>
+          <div className="shell-menu__head" id={`${id}-${e.key}`}>
+            {e.label}
+          </div>
+          {e.entries.map(draw)}
+        </div>
+      )
+    const on = e.kind === 'check' ? e.checked : e.current
+    return (
+      <button
+        key={e.key}
+        type="button"
+        role={e.kind === 'check' ? 'menuitemcheckbox' : 'menuitem'}
+        aria-checked={e.kind === 'check' ? e.checked : undefined}
+        aria-current={(e.kind === 'item' && e.current) || undefined}
+        aria-disabled={(e.kind === 'item' && e.disabled) || undefined}
+        tabIndex={-1}
+        className="shell-menu__item"
+        onClick={e.kind === 'item' && e.disabled ? undefined : pick(e.onSelect)}
+      >
+        {e.body}
+        {on && (
+          <span className="shell-menu__check">
+            <Icon name="check" />
+          </span>
+        )}
+      </button>
+    )
   }
 
   return (
@@ -128,31 +166,8 @@ export function Menu({ heading, button, entries, side = 'bottom' }: MenuProps) {
           onMouseMove={onMouseMove}
           onMouseDown={(e) => e.preventDefault()} // 막힌 줄 · 머리 글을 눌러도 초점이 옮겨 가지 않게
         >
-          <div className="shell-menu__head">{heading}</div>
-          {entries.map((e) => {
-            if (e.kind === 'separator') return <hr key={e.key} />
-            const on = e.kind === 'check' ? e.checked : e.current
-            return (
-              <button
-                key={e.key}
-                type="button"
-                role={e.kind === 'check' ? 'menuitemcheckbox' : 'menuitem'}
-                aria-checked={e.kind === 'check' ? e.checked : undefined}
-                aria-current={(e.kind === 'item' && e.current) || undefined}
-                aria-disabled={(e.kind === 'item' && e.disabled) || undefined}
-                tabIndex={-1}
-                className="shell-menu__item"
-                onClick={e.kind === 'item' && e.disabled ? undefined : pick(e.onSelect)}
-              >
-                {e.body}
-                {on && (
-                  <span className="shell-menu__check">
-                    <Icon name="check" />
-                  </span>
-                )}
-              </button>
-            )
-          })}
+          {!bare && <div className="shell-menu__head">{heading}</div>}
+          {entries.map(draw)}
         </div>
       )}
     </>

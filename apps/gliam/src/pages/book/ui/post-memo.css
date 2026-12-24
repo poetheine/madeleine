@@ -1,0 +1,7 @@
+/* 곁 칸의 메모 (이슈 #177) */
+.post-memo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.post-memo__text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.post-memo__acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.post-memo__moved { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--warn-line); border-radius: var(--radius-small); background: var(--warn-bg); }
+.post-memo__moved blockquote { padding-left: var(--space-3); border-left: 2px solid var(--line-strong); }
+.post-memo__moved:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

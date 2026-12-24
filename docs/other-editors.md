@@ -14,7 +14,7 @@ Everything is in your [data folder](./your-data.md), `~/.madeleine`.
 | Characters, places, scenes, `sets/` | Markdown | The set page | Good | **Best.** The `[[links]]` between notes work |
 | The list of posts in a book, `writing/books/` | JSON | Only the notes on posts | **Best** | Not suited |
 | Home cards, `home/` | JSON | `고치기` (edit) on the home | **Best** | Not suited |
-| Memos, keywords, links, `db/` | Database | Only here | **Do not open** | **Do not open** |
+| Memos, keywords, links, bookshelf, `db/` | Database | Only here | **Do not open** | **Do not open** |
 
 `db/` does not hold files for people to read. Changing it with an editor or another program can damage your data.
 

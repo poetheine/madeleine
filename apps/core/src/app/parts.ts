@@ -16,7 +16,7 @@ export type PartLine = { name: string; app: AppName; prefixes: Prefix[]; file: F
 export type Line = PartLine | { always: AlwaysName; app: AppName | null }
 
 export const LIST: Line[] = [
-  { name: 'writer', app: 'gliam', prefixes: ['<앱>/<Lens>/today', '<앱>/<Lens>/books', '<앱>/<Lens>/brunch', '<앱>/<Lens>/set'], file: import.meta.glob('../../../gliam/src/part.tsx', { eager: true }) },
+  { name: 'writer', app: 'gliam', prefixes: ['<앱>/<Lens>/today', '<앱>/<Lens>/books', '<앱>/<Lens>/brunch', '<앱>/<Lens>/set', '<앱>/<Lens>/library'], file: import.meta.glob('../../../gliam/src/part.tsx', { eager: true }) },
   { name: 'trader', app: 'cns', prefixes: ['<앱>/trader'], file: import.meta.glob('./parts/trader.tsx', { eager: true }) },
   { always: 'shells', app: 'cns' },
   { always: 'entrance', app: null },
@@ -40,6 +40,7 @@ export const LIST: Line[] = [
   { name: 'relay-update', app: '*', prefixes: ['<앱>/<Lens>/relay-update'], file: import.meta.glob('./parts/relay-update.tsx', { eager: true }) },
   { name: 'search', app: '*', prefixes: [], file: import.meta.glob('./parts/search.tsx', { eager: true }) },
   { name: 'map', app: '*', prefixes: ['<앱>/<Lens>/map'], file: import.meta.glob('./parts/map.tsx', { eager: true }) },
+  { always: 'situations', app: 'cns' },
   { always: 'dev', app: 'cns' },
   { always: 'rest', app: '*' },
 ]

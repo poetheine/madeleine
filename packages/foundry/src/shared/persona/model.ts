@@ -64,6 +64,8 @@ export type PersonaDef = {
   homeReads?: Record<string, (seed: number | null) => Promise<(Record<string, unknown> & { id: number })[]>>
   // 정의가 있는 곳 (페르소나 관리 화면에 보임): 코드 폴더 · JSON 파일
   source?: string
+  // 상황의 자리에만 있다: 이 앞머리 뒤에서 여는 공통 화면의 이름. 상황 id는 페르소나 자리(메모의 주인 · 렌즈 · 고름 · 세션)에 넣지 않는다 — 그런 자리는 useOwnPersona (security-situations.md SI8)
+  situation?: { screens: readonly string[] }
 }
 
 // 메뉴 · 관리 화면에 보이는 이름 (Gliam 안의 페르소나는 이름만, 다른 앱은 "앱 · 이름")
@@ -98,9 +100,22 @@ export function personaOf(list: readonly PersonaDef[], pathname: string): Person
 const LensHoldContext = createContext<string | null>(null)
 export const LensHold = LensHoldContext.Provider
 
+// 페르소나가 아닌 Lens(상황)를 주소로 찾는 길 — 앱이 준다 (apps/core/src/app/situation.tsx). 목록(usePersonas)에는 섞이지 않는다
+const LensAtContext = createContext<(pathname: string) => PersonaDef | undefined>(() => undefined)
+export const LensAtProvider = LensAtContext.Provider
+
+// 지금 있는 곳(Lens): 페르소나이거나 상황.
 // 주소가 Lens를 가리키지 않으면 정해 둔 Lens(LensHold) → 이 탭의 지금 페르소나(tab.ts — 탭의 값 → 마지막에 고른 값) → 첫 정의.
 // 이 값을 기억에 다시 적지 않는다 (current.ts useRememberPersona)
 export function usePersona(): PersonaDef {
+  const own = useOwnPersona()
+  const lensAt = useContext(LensAtContext)
+  const { pathname } = useLocation()
+  return lensAt(pathname) ?? own
+}
+
+// 지금 페르소나: 상황 안에서는 마지막 페르소나
+export function useOwnPersona(): PersonaDef {
   const list = usePersonas()
   const hold = useContext(LensHoldContext)
   const { pathname } = useLocation()

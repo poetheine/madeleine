@@ -21,7 +21,7 @@ import type { InterviewCreated, NoteFile, NotePatched, SetDetail, SetList, SetSu
 const HOME = homedir()
 const expand = (p: string) => (p === '~' ? HOME : p.startsWith('~/') ? join(HOME, p.slice(2)) : p)
 export const SETS_FILE = join(userDir(), 'sets.json')
-// 알려진 원고 자리 둘(원고 폴더 · 앱의 책장): 책 읽기와 같은 함수가 짓는다 (docs/security/security-first-book.md FB2). 책 모듈은 들여오지 않는다 — 세트 읽기와 원고 읽기를 다른 모듈로 (기획안 4절 "저장")
+// 알려진 원고 자리 둘(원고 폴더 · Spring): 책 읽기와 같은 함수가 짓는다 (docs/security/security-first-book.md FB2). 책 모듈은 들여오지 않는다 — 세트 읽기와 원고 읽기를 다른 모듈로 (기획안 4절 "저장")
 export const MANUSCRIPT_ROOTS: string[] = manuscriptRoots(bookPlaces())
 // 세트 이름: core-api vault-search.ts의 볼트 이름과 같은 규칙 (점 · / · 빈칸 안 됨)
 export const SET_NAME_RE = /^[A-Za-z0-9_가-힣][A-Za-z0-9_가-힣-]{0,40}$/

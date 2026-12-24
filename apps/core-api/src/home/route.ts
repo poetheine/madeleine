@@ -1,5 +1,5 @@
-// 홈 카드를 저장하는 길 — POST /api/home/<페르소나>/<동작> (docs/security/security-home-cards.md HC1 ~ HC25, 이슈 #57 조각 3).
-// 쓰는 것은 이 PC의 파일 둘뿐: 내 카드 파일과 확인 사본. DB에는 쓰지 않는다 (바로가기의 링크를 읽기만).
+// 홈 카드를 저장하는 길 — POST /api/home/<페르소나나 상황 id>/<동작> (docs/security/security-home-cards.md HC1 ~ HC25, 이슈 #57 조각 3).
+// 쓰는 것은 이 PC의 파일 둘뿐: 내 카드 파일과 확인 사본. 상황의 홈에 페르소나의 카드를 놓을 때만 그 상황 파일의 draws도 (docs/security/security-situations.md SI19). DB에는 쓰지 않는다 (바로가기의 링크를 읽기만).
 // 파일 통째 JSON은 받지 않는다 — 동작만 받고, 서버가 날것 파일에서 그 자리만 바꾼 뒤 결과 전체를 읽는 쪽과 같은 함수로 검사한다.
 // 답은 no-store. 오류는 여기서 모두 잡아 까닭 낱말로 (server.ts의 onError에 닿지 않게). 터미널에는 동작과 결과 낱말만 — 카드 이름 · 선언 · 경로를 남기지 않는다 (HC14)
 import {
@@ -18,10 +18,12 @@ import {
   gridOf,
   HOME_FILE_MAX,
   HomeEditError,
+  isPersona,
   layer,
   linkIdOf,
   loadPages,
   minOf,
+  NO_DRAWS,
   NO_FILE,
   parseOps,
   printAt,
@@ -42,8 +44,10 @@ import {
   type HomeSection,
   type PageSchema,
   type ReadLinks,
+  type SituationDraws,
 } from '@madeleine/db'
 import type { Context } from 'hono'
+import { situationHome } from '../../../../schemas/situation-home.ts'
 import type { Road } from '@madeleine/gate'
 import { readCapped } from '../gate/read-capped.ts'
 import { HOME_ACTIONS, homeDenyReason, type HomeAction, type HomePlace } from './gate.ts'
@@ -57,6 +61,8 @@ type Deps = {
   placeOf: () => HomePlace | null // 요청마다 다시 (HC3)
   origins: Set<string>
   readLinks: ReadLinks
+  situations?: () => ReadonlyMap<string, unknown> // 지금 있는 상황 (지운 것 · 틀린 파일은 없다)
+  draws?: SituationDraws // 상황의 홈 카드가 읽어도 되는 페르소나
   io?: Io
   log?: (line: string) => void
 }
@@ -91,11 +97,12 @@ function parseBody(text: string, action: HomeAction): Obj {
 // 화면이 준 날것으로 다시 만들지 않으므로 틀린 카드 · 링크가 휴지통인 카드도 그대로 돌아오고, 사본도 함께 앞으로 돌아가 새로 확인되는 것이 없다. API를 다시 켜면 사라진다
 type Undo = { file: Uint8Array | null; copy: ConfirmedFile; copyChanged: boolean; filePrint: string; copyPrint: string }
 
-export function mountHome(app: Road, { placeOf, origins, readLinks, io = REAL_IO, log = console.log }: Deps) {
+export function mountHome(app: Road, { placeOf, origins, readLinks, situations = () => new Map(), draws = NO_DRAWS, io = REAL_IO, log = console.log }: Deps) {
   const undos = new Map<string, Undo>()
 
   const run = async (c: Context, action: HomeAction, place: HomePlace, base: HomePageSchema, pages: PageSchema[]): Promise<Response> => {
     const { persona } = base
+    const drawnEarly = draws.read(persona) // 페르소나의 홈이면 null
     if (!/^application\/json\s*(;|$)/i.test(c.req.header('content-type') ?? '')) return c.json({ detail: 'application/json만 받는다' }, 415)
     const text = await readCapped(c.req.raw, HOME_BODY_MAX)
     if (text === null) return c.json({ detail: `한 번에 저장할 수 있는 것은 ${HOME_BODY_MAX / 1024}KB까지다 — 한 걸음 되돌리기로 덜어 내고 끝낸 뒤 나머지를 다시 고친다` }, 413)
@@ -155,7 +162,9 @@ export function mountHome(app: Road, { placeOf, origins, readLinks, io = REAL_IO
     if (printOfFile(file) !== body.seen) throw new HomeEditError(409, WRITE_REASONS.changed)
     const confirmed = readConfirmed(place.dir, persona)
     const copy: Confirmed = confirmed.state === 'ok' ? confirmed.copy : emptyConfirmed(persona)
-    const now = layer(base, pages, file, confirmed)
+    const drawn = draws.read(persona)
+    const mayDraw = drawn?.draws ?? []
+    const now = layer(base, pages, file, confirmed, mayDraw)
     const unhidden = (now.home.hiddenCards ?? []).filter((h) => h.waiting).map((h) => h.id)
     const raw = file.state === 'ok' ? file.raw : {}
     const copyFile = confirmedPath(place.dir, persona)
@@ -168,12 +177,14 @@ export function mountHome(app: Road, { placeOf, origins, readLinks, io = REAL_IO
     }
 
     // 동작의 목록을 파일에, 그다음 사본에 (HC19). 사본을 못 써도 내 파일은 저장됐다 — 그 카드가 "기다림"이나 "확인 안 함"으로 다시 보일 뿐이다
-    const store = (list: readonly HomeOp[], prints?: typeof goPrint) => {
+    // drawing = 사람이 화면에서 놓은 카드인가 (save). 그 카드가 가리키는 페르소나만 상황의 draws에 더한다 — 파일에 숨어 있던 것 · 되돌린 것은 더하지 않는다 (SI19)
+    const store = (list: readonly HomeOp[], prints?: typeof goPrint, drawing = false) => {
       const edited = applyOps(file, base, list, unhidden)
       const next = withPlaces(confirmOps(copy, edited, base, list, prints), edited.raw)
       const out = fileText(edited.raw)
       const writes = confirmed.state !== 'bad' || confirmed.replace
-      checkEdited(base, pages, { before: file, confirmed, edited, text: out, next: writes ? { state: 'ok', copy: next } : confirmed })
+      const more = drawing && drawn ? cardsIn(edited.raw).flatMap((x) => (isObj(x) && edited.saved.includes(x.id as string) && isObj(x.source) && isPersona(x.source.of) && !mayDraw.includes(x.source.of) ? [x.source.of] : [])) : []
+      checkEdited(base, pages, { before: file, confirmed, edited, text: out, next: writes ? { state: 'ok', copy: next } : confirmed, draws: { before: mayDraw, after: [...mayDraw, ...more] } })
       // 받은 링크의 바로가기는 한 칸에 세우지 못한다 (schemas/home-cards.ts RECEIVED_MIN_W)
       const touched = new Set(list.flatMap((o) => (o.op === 'layout' ? Object.keys(o.boxes) : 'card' in o ? [o.card.id] : [])))
       const boxes = isObj(edited.raw.layout) ? edited.raw.layout : {}
@@ -186,6 +197,13 @@ export function mountHome(app: Road, { placeOf, origins, readLinks, io = REAL_IO
 
       const same = file.state === 'none' ? Object.keys(edited.raw).length === 1 : JSON.stringify(edited.raw) === JSON.stringify(rawOf(file))
       let print = printOfFile(file)
+      if (more.length) {
+        // 상황 파일이 먼저다: 여기서 끊기면 목록에 페르소나가 하나 더 있을 뿐, 보이는 것은 늘지 않는다. 카드 파일을 쓸 수 있는지를 먼저 본다
+        const folder = dirProblem(place.dir)
+        if (folder) throw new HomeEditError(409, WRITE_REASONS[folder])
+        const why = draws.add(persona, drawnEarly?.seen ?? '', more, io)
+        if (why) throw new HomeEditError(409, why)
+      }
       if (!same) {
         const why = writeHome(place, persona, out, print, io)
         if (why) throw new HomeEditError(409, WRITE_REASONS[why])
@@ -205,7 +223,7 @@ export function mountHome(app: Road, { placeOf, origins, readLinks, io = REAL_IO
       // 기다리는 카드를 고쳐 저장하면 보지 못한 넓힘까지 확인한 것이 된다 (G3)
       const waiting = opCards.find((x) => now.checks.get(x.id)?.state === 'waiting')
       if (waiting) throw new HomeEditError(409, `"${waiting.id}"은 확인을 기다리는 카드다 — 먼저 받아들이거나 되돌린다`)
-      const done = store(ops, goPrint)
+      const done = store(ops, goPrint, true)
       log(`홈 저장: save ${done.confirmed ? '됨' : '됨 · 확인 기록은 못 씀'}`)
       return c.json({ seen: done.print, confirmed: done.confirmed, undo: canUndo(place.dir, persona) })
     }
@@ -278,7 +296,11 @@ export function mountHome(app: Road, { placeOf, origins, readLinks, io = REAL_IO
       const denied = homeDenyReason(place, c.req.header('sec-fetch-site'), c.req.header('origin'), origins)
       if (denied || !place) return c.json({ detail: denied }, 403)
       const { pages, homes } = loadPages()
-      const base = homes.find((h) => h.persona === c.req.param('persona')) // 요청의 글은 견주기만 하고, 파일 이름은 이 목록에서 (HC10)
+      // 요청의 글은 견주기만 하고, 파일 이름은 이 두 목록에서 (HC10 · SI15). 페르소나가 먼저다
+      const name = c.req.param('persona')
+      const persona = homes.find((h) => h.persona === name)
+      const situation = persona || !action ? undefined : [...situations().keys()].find((id) => id === name)
+      const base = persona ?? (situation === undefined ? undefined : situationHome(situation))
       if (!action || !base) return c.json({ detail: '없는 길' }, 404)
       return await run(c, action, place, base, pages)
     } catch (e) {

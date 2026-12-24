@@ -16,6 +16,7 @@ export const keywords = portal.table(
     note: text('note').notNull().default(''), // 한 줄 메모
     lens: text('lens').array().notNull().default([]), // 보이는 페르소나 id. 비면 모두
     labelIds: integer('label_ids').array().notNull().default([]), // 붙은 레이블 id (portal.labels, 겹침 없이 작은 수부터 — 서버가 정리). 렌즈와 따로 (plan-labels.md 10절)
+    situationIds: text('situation_ids').array().notNull().default([]), // 담긴 상황 id. 파일이 없는 id도 남아 있을 수 있다. 화면의 칸이 아니다 (security-situations.md SI3)
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp('deleted_at', { withTimezone: true }), // 휴지통

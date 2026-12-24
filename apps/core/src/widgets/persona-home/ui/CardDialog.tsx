@@ -1,11 +1,12 @@
 import { CARD_SHAPES, shapeOf, spanIn, type HomeCard, type HomeKeyword } from '@schemas/home-cards'
 import { CARD_LIMITS, SHORTCUT_COLORS, SHORTCUT_PICS, type HomeFilter, type PageSchema, type ShortcutColor, type ShortcutPic } from '@schemas/page-schema'
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { getLabels, LABEL_COLOR_NAMES, normalizeName } from '@/entities/label'
 import type { KeywordRow } from '@madeleine/db/home'
 import type { ScreenChoice } from '@madeleine/foundry/part'
+import { looksLikeSituation } from '@schemas/situation-schema'
 import { Button } from '@madeleine/foundry/ui'
-import { autoTitle, draftProblems, fileOnly, filtersOf, hasLabels, isOwnRead, KEYWORD_KIND, keywordOnly, kindChoices, kindOf, labelOf, metaChoices, orderChoices, patch, startKeyword, startSource, whenChoices, whenOf, withFilter, withSource, type RawCard } from '../model/decl'
+import { autoTitle, draftProblems, fileOnly, filtersOf, hasLabels, isOwnRead, KEYWORD_KIND, keywordOnly, kindChoices, kindOf, labelOf, metaChoices, orderChoices, parseKey, patch, startKeyword, seeCard, seeOf, startSource, whenChoices, whenOf, withFilter, withSee, withSource, type Lender, type RawCard } from '../model/decl'
 import type { Spot } from '../model/grid'
 import { placeOf, type ScreenName } from './CardFace'
 import { Modal } from './Modal'
@@ -27,6 +28,7 @@ type Props = {
   onToBase?: () => void // 기본 카드로 되돌리기 (내 카드가 기본 카드 자리에 섰을 때만)
   persona: string
   pages: readonly PageSchema[]
+  lenders?: readonly Lender[] // 상황의 홈에서만: 자료를 내주는 페르소나
   links: readonly LinkChoice[] | null // null = 읽지 못했다
   keywords: readonly KeywordRow[] | null // null = 읽지 못했다
   keywordTo: (id: number) => HomeKeyword
@@ -43,8 +45,9 @@ type Props = {
 const PREVIEW = 'preview'
 const startShortcut = (to: string, title: string, color: ShortcutColor): RawCard => ({ id: PREVIEW, title, source: { kind: 'shortcut', to }, color })
 
-export function CardDialog({ open, mode, draft, before, onDraft, hidden, onShow, onToBase, persona, pages, links, keywords, keywordTo, screens, screenName, cardOf, spotOf, cols, face, onClose, onPlace }: Props) {
+export function CardDialog({ open, mode, draft, before, onDraft, hidden, onShow, onToBase, persona, pages, lenders, links, keywords, keywordTo, screens, screenName, cardOf, spotOf, cols, face, onClose, onPlace }: Props) {
   const uid = useId()
+  const situation = looksLikeSituation(persona) // 상황의 홈: 새 카드는 담긴 것에서 시작하고, 2단계가 "보일 것"이다
   const raw = draft?.raw
   const card = raw && cardOf(raw)
   const problems = card ? draftProblems(card, before) : []
@@ -65,10 +68,11 @@ export function CardDialog({ open, mode, draft, before, onDraft, hidden, onShow,
   }
 
   // 무엇을 — 여섯까지는 한 줄씩, 넘으면 묶음의 제목을 단다 (새 9-10)
-  const groups = kindChoices(persona, pages)
+  const groups = kindChoices(persona, pages, lenders)
   const start = (key: string): RawCard => {
     if (key === 'shortcut') return shortcutStart
-    const source = key === 'heading' ? ({ kind: 'heading' } as const) : key === KEYWORD_KIND ? startKeyword(keywords?.[0] ? `keyword:${keywords[0].id}` : '') : startSource(key)
+    const { of, table } = parseKey(key)
+    const source = key === 'heading' ? ({ kind: 'heading' } as const) : key === KEYWORD_KIND ? startKeyword(keywords?.[0] ? `keyword:${keywords[0].id}` : '') : startSource(table, situation, of)
     return { id: PREVIEW, title: titleFor(source), source }
   }
   const grouped = groups.reduce((n, g) => n + g.items.length, 0) > 6
@@ -134,10 +138,13 @@ export function CardDialog({ open, mode, draft, before, onDraft, hidden, onShow,
               raw={raw}
               kept={draft.kept}
               uid={uid}
+              situation={situation && raw.source.of === undefined}
+              drawn={raw.source.of !== undefined}
               pages={pages}
               keywords={keywords}
               keywordWhy={card?.keyword && 'why' in card.keyword ? card.keyword.why : undefined}
               onRaw={set}
+              onSee={(source) => set(seeCard(raw, source, before))}
               onKeyword={(filter) => {
                 const source = withFilter(raw.source, keywordOnly(raw.source), filter)
                 set({ ...raw, source, title: autoName(raw) ? titleFor(source) : raw.title })
@@ -205,8 +212,8 @@ export const spotWord = (c: HomeCard, s: Spot, cols: number) => {
   return [small, s.moved ? `비켜서는 카드 ${s.moved}` : ''].filter(Boolean).join(' · ')
 }
 
-type Steps = { raw: RawCard; kept: Draft['kept']; uid: string; pages: readonly PageSchema[]; keywords: Props['keywords']; keywordWhy?: string; onRaw: (r: RawCard, kept?: Draft['kept']) => void; onKeyword: (f: HomeFilter) => void }
-function TableSteps({ raw, kept, uid, pages, keywords, keywordWhy, onRaw, onKeyword }: Steps) {
+type Steps = { raw: RawCard; kept: Draft['kept']; uid: string; situation: boolean; drawn: boolean /* 페르소나의 자료 */; pages: readonly PageSchema[]; keywords: Props['keywords']; keywordWhy?: string; onRaw: (r: RawCard, kept?: Draft['kept']) => void; onKeyword: (f: HomeFilter) => void; onSee: (next: RawCard['source']) => void }
+function TableSteps({ raw, kept, uid, situation, drawn, pages, keywords, keywordWhy, onRaw, onKeyword, onSee }: Steps) {
   const s = raw.source
   const table = s.table ?? ''
   const own = isOwnRead(table)
@@ -219,7 +226,8 @@ function TableSteps({ raw, kept, uid, pages, keywords, keywordWhy, onRaw, onKeyw
   return (
     <>
       <fieldset>
-        <legend>2. 어떤 것만</legend>
+        <legend>{situation ? '2. 보일 것' : '2. 어떤 것만'}</legend>
+        {drawn && <p className="home-hint">상황에 담는 자료가 아니라 전부 보인다</p>}
         {own ? (
           <p className="home-hint">차례와 조건이 정해져 있다</p>
         ) : (
@@ -235,7 +243,7 @@ function TableSteps({ raw, kept, uid, pages, keywords, keywordWhy, onRaw, onKeyw
               />
             )}
             {only && (keywordWhy || keywords === null || !keywords.length) && <p className="home-hint">{keywordWhy ?? (keywords === null ? '키워드를 읽지 못했다' : '고를 키워드가 없다 — 키워드 화면에서 먼저 더한다')}</p>}
-            {hasLabels(table) && <LabelPick now={label} off={!label && full} onPick={(f) => source(withFilter(s, label, f))} />}
+            {situation ? <SeePick s={s} uid={uid} off={seeOf(s) === 'all' && full} onPick={onSee} /> : hasLabels(table) && <LabelPick now={label} off={!label && full} onPick={(f) => source(withFilter(s, label, f))} />}
             <label>
               때{' '}
               <select disabled={!when && full} value={when ? `${when.field}:${when.is}` : ''} onChange={(e) => source(withFilter(s, when, whens.find((w) => w.key === e.target.value)?.filter))}>
@@ -247,7 +255,7 @@ function TableSteps({ raw, kept, uid, pages, keywords, keywordWhy, onRaw, onKeyw
                 ))}
               </select>
             </label>
-            {full && !(label && when) && <p className="home-hint">조건은 {CARD_LIMITS.filter}개까지</p>}
+            {full && !((situation ? seeOf(s) !== 'all' : label) && when) && <p className="home-hint">조건은 {CARD_LIMITS.filter}개까지</p>}
           </>
         )}
       </fieldset>
@@ -303,7 +311,8 @@ function TableSteps({ raw, kept, uid, pages, keywords, keywordWhy, onRaw, onKeyw
   )
 }
 
-function LabelPick({ now, off, onPick }: { now?: HomeFilter; off: boolean; onPick: (f?: HomeFilter) => void }) {
+// 레이블의 이름들. null = 읽지 못했다
+function useLabelNames() {
   const [names, setNames] = useState<string[] | null>([])
   useEffect(() => {
     let alive = true
@@ -312,6 +321,49 @@ function LabelPick({ now, off, onPick }: { now?: HomeFilter; off: boolean; onPic
       alive = false
     }
   }, [])
+  return names
+}
+
+// 상황의 홈의 "보일 것": 담긴 것 · 레이블로 거른 것 · 전부 가운데 하나 (docs/spec/spec-situations.md 5-4절).
+// 파일에서 담긴 것과 레이블을 함께 적은 카드는 네 번째 줄로 보인다 — 다른 것을 고르기 전까지 그대로 둔다
+function SeePick({ s, uid, off, onPick }: { s: RawCard['source']; uid: string; off: boolean; onPick: (next: RawCard['source']) => void }) {
+  const names = useLabelNames()
+  const see = seeOf(s)
+  const value = labelOf(s)?.value ?? ''
+  const last = useRef(value) // 다른 것을 골랐다가 돌아와도 고르던 레이블에서 잇는다
+  if (value) last.current = value
+  const known = names?.find((n) => normalizeName(n) === normalizeName(value))
+  const first = last.current || names?.[0]
+  const option = (key: typeof see, text: string, about: string, pick?: () => void) => (
+    <label>
+      <input type="radio" name={`${uid}-see`} value={key} checked={see === key} disabled={see !== key && (!pick || (off && key !== 'all'))} onChange={() => pick?.()} /> {text} <small>{about}</small>
+    </label>
+  )
+  return (
+    <>
+      {option('held', '이 상황에 담긴 것', '사람이 담은 것만', () => onPick(withSee(s, 'held')))}
+      {see === 'both' && option('both', `담긴 것 가운데 레이블 「${value}」`, '파일에서 둘 다 적었다')}
+      {option('label', '레이블로 거른 것', names === null ? '레이블을 읽지 못했다' : first ? '담지 않아도 보인다' : '아직 레이블이 없다', first ? () => onPick(withSee(s, { label: first })) : undefined)}
+      {see === 'label' && (
+        <label>
+          레이블{' '}
+          <select value={known ?? value} onChange={(e) => onPick(withSee(s, { label: e.target.value }))}>
+            {!known && <option value={value}>{value}</option>}
+            {names?.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {option('all', '전부', '좁히지 않는다', () => onPick(withSee(s, 'all')))}
+    </>
+  )
+}
+
+function LabelPick({ now, off, onPick }: { now?: HomeFilter; off: boolean; onPick: (f?: HomeFilter) => void }) {
+  const names = useLabelNames()
   const value = now?.value ?? ''
   const known = names?.find((n) => normalizeName(n) === normalizeName(value))
   return (

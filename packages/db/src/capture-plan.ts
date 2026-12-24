@@ -3,11 +3,12 @@
 import { createHash } from 'node:crypto'
 import { addressesIn, withoutAddresses, type CapturePlan } from './capture-text.ts'
 import { cleanCueText, cpLength, CUE_NAME_MAX, CUE_NOTE_MAX } from './cue.ts'
+import { SITUATION_LIMITS } from '../../../schemas/situation-schema.ts'
 import { LABEL_IDS_MAX, LABEL_NAME_MAX } from './labels.ts'
 import { receivedUrl, type PlanLabel, type PlanLink } from './proposal-plan.ts'
 import { everyTagOf, matchLabel, TAGS_MAX } from './tags.ts'
 
-export type CaptureLink = PlanLink & { origin: string }
+export type CaptureLink = PlanLink & { origin: string; situationIds: readonly string[] }
 export const CAPTURE_URL_MAX = 2000 // UTF-8 바이트 — 글자 수로 세면 한글 주소가 유일 색인의 한도를 넘는다
 
 // 저장할 주소 하나. receivedUrl은 앱 주소와 빗금 하나짜리도 통과시키므로 그 앞에서 꼴을 본다
@@ -39,9 +40,9 @@ function restWithout(text: string): string {
   }
 }
 
-// link = 그 주소의 링크 (휴지통 포함, 없으면 null) · labels = 모든 레이블 (휴지통 포함)
-export function planCapture(text: string, link: CaptureLink | null, labels: readonly PlanLabel[]): CapturePlan {
-  const plan: CapturePlan = { how: null, why: null, url: null, place: '', id: null, name: '', note: '', labels: [], fresh: [], was: null, left: [], risky: false }
+// link = 그 주소의 링크 (휴지통 포함, 없으면 null) · labels = 모든 레이블 (휴지통 포함) · into = 담을 상황, 쓰는 중인 것만 (docs/security/security-situations.md SI14)
+export function planCapture(text: string, link: CaptureLink | null, labels: readonly PlanLabel[], into: readonly string[] = []): CapturePlan {
+  const plan: CapturePlan = { how: null, why: null, url: null, place: '', id: null, name: '', note: '', labels: [], fresh: [], situationIds: [], was: null, left: [], risky: false }
   const address = captureUrl(text)
   if (!address.ok) return { ...plan, why: address.why }
   plan.url = address.url
@@ -61,7 +62,7 @@ export function planCapture(text: string, link: CaptureLink | null, labels: read
   if (link) {
     plan.id = link.id
     const nameOf = (id: number) => labels.find((l) => l.id === id)
-    plan.was = { name: link.label, note: link.note, received: link.origin === 'received', labels: link.labelIds.map((id) => ({ id, name: nameOf(id)?.name ?? `${id}번`, trashed: !!nameOf(id)?.deletedAt })) }
+    plan.was = { name: link.label, note: link.note, received: link.origin === 'received', labels: link.labelIds.map((id) => ({ id, name: nameOf(id)?.name ?? `${id}번`, trashed: !!nameOf(id)?.deletedAt })), situationIds: [...link.situationIds] }
   }
   const old = !body || !link ? undefined : short ? link.label : link.note
   if (old === undefined) plan[short ? 'name' : 'note'] = body
@@ -84,9 +85,11 @@ export function planCapture(text: string, link: CaptureLink | null, labels: read
     else plan.fresh.push(tag)
   }
   if (had.size + plan.labels.length + plan.fresh.length > LABEL_IDS_MAX) return { ...plan, why: `레이블이 링크 하나에 ${LABEL_IDS_MAX}개를 넘는다` }
+  plan.situationIds = into.filter((id) => !link?.situationIds.includes(id))
+  if (plan.situationIds.length && (link?.situationIds.length ?? 0) + plan.situationIds.length > SITUATION_LIMITS.perRow) return { ...plan, why: `링크 하나는 상황 ${SITUATION_LIMITS.perRow}개까지 담긴다` }
   plan.how = !link ? 'new' : link.deletedAt ? 'restored' : 'had'
   return plan
 }
 
-// 봉인: 친 글과 계획 전체
+// 봉인: 친 글과 계획 전체 (담을 상황까지)
 export const captureSealOf = (text: string, plan: CapturePlan): string => createHash('sha256').update(JSON.stringify([text, plan])).digest('hex')

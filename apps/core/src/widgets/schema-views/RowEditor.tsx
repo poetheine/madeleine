@@ -1,6 +1,6 @@
 import { LigandLayout, stopAtRefused, type FormData, type LigandNode } from '@madeleine/ligand'
 import type { PageSchema } from '@schemas/page-schema'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRow, patchRow, trashRow, type Row } from '@/entities/page-data'
 import { ActionGap, Button, Cells, Head, NO_CELLS, useCells } from '@madeleine/foundry/ui'
 import { announceChange, changedFields, toForm, type ResolvedCell } from './lib'
@@ -20,6 +20,9 @@ export function RowEditor({
   canDelete = true,
   onDirty,
   size = 'md',
+  more,
+  foot,
+  onFailed,
 }: {
   page: PageSchema
   cells: ResolvedCell[]
@@ -32,6 +35,9 @@ export function RowEditor({
   canDelete?: boolean
   onDirty?: (dirty: boolean) => void // 저장하지 않은 것이 있나 (떠나기 전에 묻는 화면 — leave.ts). 닫히면 거짓
   size?: 'md' | 'sm' // 옆 칸 안에서는 작음
+  more?: Record<string, unknown> // 새 줄에 함께 보낼 것 (칸이 아닌 것 — 담을 상황)
+  foot?: ReactNode // 칸 아래
+  onFailed?: (e: unknown) => void
 }) {
   const root = useRef<HTMLElement>(null)
   const { cells: drawn, failed } = useCells(cells.map((c) => c.type), !mocked)
@@ -56,6 +62,7 @@ export function RowEditor({
       onDone(message)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
+      onFailed?.(e)
     } finally {
       setBusy(false)
     }
@@ -63,7 +70,7 @@ export function RowEditor({
 
   const saveRow = async () => {
     if (!row) {
-      await createRow(table, { ...(defaults ?? {}), ...value })
+      await createRow(table, { ...(defaults ?? {}), ...value, ...more })
       return '새로 적음'
     }
     const patch = changedFields(original, value, cells)
@@ -113,6 +120,7 @@ export function RowEditor({
       <Cells cells={drawn}>
         <LigandLayout nodes={nodes} value={value} mode={mocked || !drawn ? 'view' : 'edit'} onChange={setValue} />
       </Cells>
+      {foot}
       {failed && <p className="error" role="alert">{NO_CELLS}</p>}
       {error && <p className="error">저장하지 못함: {error}</p>}
     </section>

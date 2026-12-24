@@ -7,8 +7,9 @@ export type Row = Record<string, unknown> & { id: number }
 
 // pages = 표에 묶인 화면 (form · list · week-grid), homes = 페르소나 홈 (home 뷰 — 섹션 목록에 내 카드 파일을 겹친 것, 표에 묶이지 않음)
 // borrowed = 홈 카드에만 빌려 쓰는 공통 화면 (schemas/home-reads.ts HOME_BORROWS — 작가의 링크 · 키워드)
+// drawable = 상황의 홈에서만: 페르소나에서 끌어올 수 있는 화면의 선언. 자료의 줄은 없다
 export const getPages = (persona: string) =>
-  getJson<{ pages: PageSchema[]; homes?: HomeView[]; borrowed?: PageSchema[]; errors: string[] }>(`/api/pages?persona=${encodeURIComponent(persona)}`)
+  getJson<{ pages: PageSchema[]; homes?: HomeView[]; borrowed?: PageSchema[]; drawable?: PageSchema[]; errors: string[] }>(`/api/pages?persona=${encodeURIComponent(persona)}`)
 
 function addFilter(params: URLSearchParams, filter: HomeFilter[] = [], today?: string) {
   for (const f of filter) params.append('filter', [f.field, f.is, ...(f.value === undefined ? [] : [f.value])].join(':'))

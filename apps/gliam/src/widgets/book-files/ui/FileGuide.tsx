@@ -1,5 +1,5 @@
 import { PUBLIC } from '@madeleine/db/user-folder'
-import type { BookList } from '../../../entities/book'
+import { PLACE_LABELS, type BookList } from '../../../entities/book'
 import './book-files.css'
 
 const FROM = { env: '환경 변수 MADELEINE_WRITING_ROOT에서', config: '설정 파일에서', beside: '저장소 옆의 폴더로' } as const
@@ -8,7 +8,7 @@ const FROM = { env: '환경 변수 MADELEINE_WRITING_ROOT에서', config: '설�
 export function GivenHow({ settings }: { settings?: string }) {
   return settings ? (
     <>
-      내 원고 폴더가 따로 있으면 <code>{settings}</code>에 <code>{'{ "writing": "/내/원고 폴더" }'}</code>를 적고 다시 켠다. 환경 변수 <code>MADELEINE_WRITING_ROOT</code>를 주면 그것이 이긴다. 그 폴더에는 새 파일을 만들지 않고, 만든 책은 앱의 책장에 생긴다
+      내 원고 폴더가 따로 있으면 <code>{settings}</code>에 <code>{'{ "writing": "/내/원고 폴더" }'}</code>를 적고 다시 켠다. 환경 변수 <code>MADELEINE_WRITING_ROOT</code>를 주면 그것이 이긴다. 그 폴더에는 새 파일을 만들지 않고, 만든 책은 {PLACE_LABELS.shelf}에 생긴다
     </>
   ) : (
     <>
@@ -26,7 +26,7 @@ export function FileGuide({ list }: { list: BookList }) {
       <summary>파일로 고치는 법</summary>
       <ul>
         <li>
-          앱의 책장은 <code>{shelf}</code>이다. 단추로 만든 책은 늘 여기에 생긴다
+          {PUBLIC ? '앱이 만든 책이 놓이는 자리는' : 'Spring(샘)은'} <code>{shelf}</code>이다. 단추로 만든 책은 늘 여기에 생긴다
         </li>
         {given && (
           <li>
@@ -46,7 +46,7 @@ export function FileGuide({ list }: { list: BookList }) {
           책을 치우려면 <code>{shelf}/books/books.json</code>에서 그 줄을 빼고 폴더를 지운다. 세트는 자료 폴더의 <code>sets.json</code>에서 줄을 빼고 <code>sets</code> 안의 폴더를 지운다. DB에는 보이지 않는 사본이 남고, 줄을 되돌리면 다시 이어진다
         </li>
         <li>만드는 도중에 꺼지면 쓰다 만 폴더가 남을 수 있다. 앱은 지우지 않는다. 다시 누르면 된다</li>
-        <li>앱의 책장과 세트의 파일은 git과 DB 백업에 들어가지 않는다. 자료 폴더를 따로 베껴 둔다</li>
+        <li>{PUBLIC ? '앱이 만든 책' : 'Spring'}과 세트의 파일은 git과 DB 백업에 들어가지 않는다. 자료 폴더를 따로 베껴 둔다</li>
         {!PUBLIC && <li>쓰는 사이트에서 누르면 진짜 자료 폴더와 DB에 생긴다. 예시 책도 그렇다</li>}
         {PUBLIC && <li>원고 폴더를 이 앱의 폴더 안에 두면, 새 판으로 바꿀 때 함께 사라질 수 있다</li>}
         <li>이름이 점으로 시작하는 폴더는 맥의 Finder에서 ⌘⇧.을 누르면 보인다</li>

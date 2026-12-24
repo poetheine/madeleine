@@ -5,16 +5,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { Hono } from '../../core-api/node_modules/hono/dist/index.js'
-import { bytesFor, textOf } from '../../core-api/src/documents/bytes'
+import { bytesFor, onlyFewChecks, textOf } from '../../core-api/src/documents/bytes'
 import { DOC_OFF_REASON, DOC_READ_REASON, documentDenyReason, documentSetupOf, isDocumentRoute, mountDocuments } from '../../core-api/src/documents/routes'
 import { readDocument, saveDocument } from '../../core-api/src/documents/store'
 import documentsPart from '../../core-api/src/parts/documents'
-import { DOC_BODY_MAX, DOC_MAX, DOCS_BACKUPS, DOCS_FOLDER, isDocName, parseDocPut } from '../../../packages/db/src/document-rules'
+import { DOC_BODY_MAX, DOC_MAX, DOCS_BACKUPS, DOCS_FOLDER, isDocName, parseDocPut, pressCheck } from '../../../packages/db/src/document-rules'
 import { changesBetween } from '../../../packages/db/src/home-confirm'
 import { loadPages } from '../../../packages/db/src/data'
 import { layer, parseHome } from '../../../packages/db/src/home-file'
 import { touchesDocuments } from '../../../packages/db/src/document-places'
 import type { Io } from '../../../packages/db/src/safe-files'
+import { checkLines } from '../../../packages/foundry/src/shared/ui/rich-text/parse'
 import { shapeOf } from '../../../schemas/home-cards'
 import type { HomeSection } from '../../../schemas/page-schema'
 
@@ -320,6 +321,68 @@ describe('줄 끝과 BOM (DC8)', () => {
       const out = bytesFor(next, was)
       expect(out && textOf(out)).toBe(next)
     }
+  })
+})
+
+describe('할 일 상자 (DC30 · DC31)', () => {
+  const press = (text: string, ...lines: number[]) => lines.reduce((t, l) => pressCheck(t, l) ?? t, text)
+  const differ = (a: Buffer, b: Buffer) => (a.length === b.length ? a.filter((x, i) => x !== b[i]).length : -1)
+  const LINES = ['- [ ] 같은 글', '- [x] 같은 글', '  1. [X] 셋  ', '글', '', '* [ ]', '- [x](주소)', '- [ ] 같은 글']
+  const ENDS = { LF: ['\n'], CRLF: ['\r\n'], CR: ['\r'], 섞임: ['\r\n', '\n', '\n', '\r\n', '\r', '\n', '\r\n', '\n'] }
+
+  it('한 줄의 한 글자만 뒤집는다. 상자가 아니면 null', () => {
+    const text = LINES.join('\n')
+    expect([0, 1, 2, 5].map((l) => press(text, l).split('\n')[l])).toEqual(['- [x] 같은 글', '- [ ] 같은 글', '  1. [ ] 셋  ', '* [x]'])
+    for (const l of [3, 4, 6, 8, 99]) expect([l, pressCheck(text, l)]).toEqual([l, null])
+    expect(press(text, 7).split('\n').map((l, i) => l !== LINES[i])).toEqual([false, false, false, false, false, false, false, true])
+  })
+  it('화면이 상자로 보는 줄은 서버도 상자로 본다', () => {
+    for (const line of [...LINES, '+ [x]\t가', '12) [ ] 가', '- [ ]가', '[ ] 가', '-  [ ] 가', '\t- [ ] 가', '- [ ]\u00a0가', '- [] 가']) expect([line, checkLines(line).has(0)]).toEqual([line, pressCheck(line, 0) !== null])
+  })
+  it('다른 바이트의 수 = 바뀐 상자의 수, 길이 그대로: 줄 끝 · BOM · 끝 줄바꿈마다 하나 · 여럿 · 같은 글의 둘 맞바꾸기', () => {
+    for (const [name, ends] of Object.entries(ENDS))
+      for (const bom of ['', '\uFEFF'])
+        for (const last of [true, false])
+          for (const lines of [[0], [1], [2], [7], [0, 1], [1, 7], [0, 1, 2, 5, 7]]) {
+            const was = Buffer.from(bom + LINES.map((l, i) => l + (i < LINES.length - 1 || last ? ends[i % ends.length] : '')).join(''))
+            const text = textOf(was)!
+            const next = bytesFor(press(text, ...lines), was)!
+            expect([name, bom, last, lines, differ(was, next)]).toEqual([name, bom, last, lines, lines.length])
+            const back = bytesFor(press(text, ...lines, ...lines), next)!
+            expect(differ(was, back)).toBe(lines.includes(2) ? 1 : 0) // [X]는 [x]로 돌아온다
+          }
+  })
+  const kept = (raw: string, change: (text: string) => string) => {
+    const w = place({ [`${DOC}.md`]: raw })
+    const v = ready(w.mine)
+    expect(saveDocument(w.mine, DOC, { text: change(v.text), base: v.print }).state).toBe('saved')
+    return existsSync(w.backups) ? readdirSync(w.backups).length : 0
+  }
+  const todo = (n: number, end = '\n') => Array.from({ length: n }, (_, i) => `- [ ] ${i}`).join(end)
+  const all = (n: number) => (t: string) => press(t, ...Array.from({ length: n }, (_, i) => i))
+  it('상자 열 개까지만 바꾼 저장은 직전 파일을 남기지 않는다. 열하나는 남긴다', () => {
+    expect([kept(todo(10), all(10)), kept(todo(11), all(11)), kept(`\uFEFF${todo(3, '\r\n')}`, all(3)), kept(todo(3, '\r'), all(3))]).toEqual([0, 1, 0, 0])
+    const w = place({ [`${DOC}.md`]: todo(3) })
+    const save = (text: string) => saveDocument(w.mine, DOC, { text, base: ready(w.mine).print })
+    save(`${todo(3)}\n글`)
+    const before = readdirSync(w.backups)
+    for (let i = 0; i < 20; i++) save(press(ready(w.mine).text, i % 3))
+    expect(readdirSync(w.backups)).toEqual(before)
+  })
+  it('다른 것이 하나라도 다르면 남긴다: 글 한 자 · 줄 끝 · 고리 · 목록 표시 · 줄 수', () => {
+    const one = '- [ ] 가\n- [ ] 나'
+    expect(kept(one, (t) => press(t, 0).replace('나', '너'))).toBe(1)
+    expect(kept('- [ ](주소)', () => '- [x](주소)')).toBe(1)
+    expect(kept(one, (t) => press(t, 0).replace('- [ ] 나', '* [ ] 나'))).toBe(1)
+    expect(kept(one, (t) => `${press(t, 0)}\n`)).toBe(1)
+    expect(kept('글 [ ] 가', () => '글 [x] 가')).toBe(1)
+    expect(onlyFewChecks(Buffer.from('- [ ] 가\r- [ ] 나\n'), Buffer.from('- [x] 가\n- [ ] 나\n'))).toBe(false)
+  })
+  it('직전 파일의 자리를 쓸 수 없어도 상자는 바뀐다. 글의 저장은 전처럼 멈춘다', () => {
+    const w = place({ [`${DOC}.md`]: todo(1) })
+    writeFileSync(join(w.dir, DOCS_BACKUPS), 'x')
+    expect(saveDocument(w.mine, DOC, { text: '- [x] 0', base: ready(w.mine).print }).state).toBe('saved')
+    expect(stopped(() => saveDocument(w.mine, DOC, { text: '- [x] 1', base: ready(w.mine).print })).status).toBe(409)
   })
 })
 

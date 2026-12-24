@@ -2,7 +2,7 @@
 // describe · it · expect는 vitest 전역 (--globals). 돌리는 길 (저장소 맨 위에서):
 //   packages/ligand/node_modules/.bin/vitest run --globals --root apps/core/test
 // 글은 목업이다
-import { parseRichText, type RichBlock, type RichList } from '../../../packages/foundry/src/shared/ui/rich-text/parse'
+import { checkLines, parseRichText, type RichBlock, type RichList } from '../../../packages/foundry/src/shared/ui/rich-text/parse'
 
 declare const describe: (name: string, fn: () => void) => void
 declare const it: (name: string, fn: () => void) => void
@@ -71,5 +71,44 @@ describe('지금 동작 유지', () => {
   })
   it('1) 꼴 번호도 번호 목록', () => {
     expect(shape(parseRichText('1) a\n2) b'))).toEqual(['<ol><li>a</li><li>b</li></ol>'])
+  })
+})
+
+describe('할 일 상자 (docs/spec/spec-document-checkbox.md 2절)', () => {
+  const at = (...lines: string[]) => [...checkLines(lines.join('\n'))]
+  it('목록 표시 바로 뒤의 [ ] · [x] · [X]이고 그 뒤가 빈칸이거나 줄의 끝', () => {
+    for (const yes of ['- [ ] 가', '* [ ] 가', '+ [ ] 가', '1. [ ] 가', '1) [x] 가', '- [X] 가', '- [ ]', '- [ ] ', '  - [ ] 가']) expect([yes, at(yes)]).toEqual([yes, [0]])
+    for (const no of ['- [x](https://example.com)', '- [x]가', '- [] 가', '- [y] 가', '- 가 [ ] 나', '[ ] 가', '> - [ ] 가', '# - [ ] 가', '-[ ] 가', '가 - [ ] 나']) expect([no, at(no)]).toEqual([no, []])
+    expect(at('| 가 |', '|---|', '| - [ ] 나 |')).toEqual([])
+  })
+  it('하위 줄은 제 상자를 따로. 줄 번호는 빈 줄 · 이어지는 줄까지 센다', () => {
+    expect(at('제목', '', '- [ ] 가', '  이어짐', '  - [x] 나', '', '1. [ ] 다', '- 라', '- [ ] 마')).toEqual([2, 4, 6, 8])
+  })
+  it('코드 안의 것은 아니다: 덩이 · 목록 아래에 들여 쓴 것 · 빈 줄을 건넌 것 · 항목과 함께 연 것', () => {
+    expect(at('```', '- [ ] 가', '```', '- [ ] 나')).toEqual([3])
+    expect(at('- 가', '  ```', '  - [ ] 나', '  ```', '- [ ] 다')).toEqual([4])
+    expect(at('- 가', '  - 나', '', '    ```', '    글', '', '    글', '    - [ ] 다', '    ```', '  - [ ] 라')).toEqual([9])
+    expect(at('- ```js', '  - [ ] 가', '  ```', '- [ ] 나')).toEqual([3])
+    expect(at('- 가', '  ````', '  ```', '  - [ ] 나', '  ````', '- [ ] 다')).toEqual([5])
+    expect(at('```', '      ```', '- [ ] 가', '```', '- [ ] 나').includes(2)).toBe(false)
+  })
+  it('탭으로 들여 쓴 코드도 코드다. 코드가 아닌 탭 줄은 상자다', () => {
+    expect(at('1. ```js', '\t- [ ] 코드', '\t```', '2. [ ] 가')).toEqual([3])
+    expect(at('-\t```', '\t- [ ] 코드', '\t```', '-\t[ ] 가')).toEqual([3])
+    expect(at('- 가', '\t```', '\t- [ ] 코드', '\t```', '\t- [ ] 나')).toEqual([4])
+    expect(at('- 가', '\t- 나', '\t\t```', '\t\t- [ ] 코드', '\t\t```', '\t- [ ] 다', '- [ ] 라')).toEqual([5, 6])
+    expect(at('1. ```js', '\t- [ ] 닫지 않은 코드', '2. [ ] 가', '\t- [ ] 나')).toEqual([2, 3])
+    expect(at('- [ ] 가', '\t- [ ] 나', '\t\t- [x] 다', '1.\t[ ] 라', '\t이어짐', '\t- [ ] 마')).toEqual([0, 1, 2, 3, 5])
+  })
+  it('닫지 않은 코드는 그 항목이 끝나면 끝난다', () => {
+    expect(at('- 가', '  ```', '  - [ ] 나', '- [ ] 다')).toEqual([3])
+  })
+  it('한도를 넘어 글자 그대로 둔 자리의 것은 아니다', () => {
+    const boxes = at(...Array.from({ length: 30_000 }, () => '- [ ] 가'))
+    expect(boxes).toEqual([])
+  })
+  it('켜지 않으면 나눈 것이 전과 같다', () => {
+    const [list] = parseRichText('- [ ] 가\n- [x] 나') as RichList[]
+    expect(list).toEqual({ type: 'list', ordered: false, start: 1, items: [{ text: '[ ] 가', lists: [] }, { text: '[x] 나', lists: [] }] })
   })
 })

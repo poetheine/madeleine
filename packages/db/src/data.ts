@@ -11,9 +11,11 @@ import { and, asc, desc, eq, getTableColumns, gte, isNotNull, isNull, lte, sql, 
 import { getTableConfig, type PgColumn, type PgTable } from 'drizzle-orm/pg-core'
 import { checkPageSchema, isHomePage, type AnyPageSchema, type HomePageSchema, type PageSchema } from '../../../schemas/page-schema.ts'
 import { visible } from '../../../schemas/unknown-keys.ts'
+import { APP_HREF_MAX } from './app-links.ts'
 import type { Exec } from './client.ts'
 import { EditError } from './edit-error.ts'
 import { TABLE_RULES, uniqueViolation } from './keywords.ts'
+import { HOLDING_TABLES, mustBeOpen, parseSituationIds, type SituationStates } from './situation-into.ts'
 import { CODE_FIELDS, isMissingRelation, labelClash, LABEL_NAME_MAX } from './labels.ts'
 import { keywordOf, keywordRefId } from './home-pure.ts'
 import { filterWhere, LABEL_FIELD, lensWhere, parseFilters, type LabelLook } from './row-filter.ts'
@@ -113,6 +115,9 @@ function coerce(column: PgColumn, key: string, value: unknown): unknown {
   }
 }
 
+// 긴 글을 자르지 않고 거절하는 칸: 잘린 주소는 다른 곳을 열 수 있다. 표의 규칙은 자른 뒤에 돌아 원래 길이를 모르므로 여기서 본다
+const WHOLE: Record<string, string> = { 'portal.links': 'url', 'portal.library': 'noteUrl' }
+
 function pick(pages: PageSchema[], table: string, input: unknown): Record<string, unknown> {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new EditError(400, '본문은 { 필드: 값 }')
   const allowed = writableFields(pages, table)
@@ -120,6 +125,7 @@ function pick(pages: PageSchema[], table: string, input: unknown): Record<string
   const out: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(input)) {
     if (!allowed.has(key) || !columns[key]) throw new EditError(400, `${table}.${key}는 화면에서 고칠 수 없다 (페이지 스키마의 칸이 아님)`)
+    if (WHOLE[table] === key && typeof value === 'string' && value.length > APP_HREF_MAX) throw new EditError(400, `주소는 ${APP_HREF_MAX}자까지`)
     const v = coerce(columns[key], key, value)
     if (v !== SKIP) out[key] = v
   }
@@ -252,7 +258,7 @@ function isMissingColumn(e: unknown): boolean {
 }
 
 // 유일 색인에 걸린 오류를 까닭 글로 (그 밖의 오류는 그대로).
-// QUIET_ERROR_TABLES(자리 메모)는 규칙의 까닭 글(EditError) 말고는 SQLSTATE 낱말만 — drizzle 오류 글에는 넣은 값(params)이 실려
+// QUIET_ERROR_TABLES(자리 메모 · 책장)는 규칙의 까닭 글(EditError) 말고는 SQLSTATE 낱말만 — drizzle 오류 글에는 넣은 값(params)이 실려
 // 응답(onError)으로 나가던 때부터 (security-cue-store.md C14)
 async function friendly<T>(job: () => Promise<T>, table?: string): Promise<T> {
   let quiet: string | null = null
@@ -279,13 +285,22 @@ export function sqlStateOf(e: unknown): string {
   return 'unknown'
 }
 
-export async function createRow(db: Exec, pages: PageSchema[], table: string, input: unknown) {
+// states를 주면 새 링크 · 키워드가 본문의 situationIds에 담긴 채 생긴다 (한 트랜잭션). 화면의 칸이 아니라 따로 받는다 — 고치기(updateRow)는 받지 않는다
+export async function createRow(db: Exec, pages: PageSchema[], table: string, input: unknown, states?: SituationStates) {
+  let into: string[] = []
+  if (states && HOLDING_TABLES.has(table) && typeof input === 'object' && input !== null && 'situationIds' in input) {
+    const { situationIds, ...rest } = input
+    into = parseSituationIds(situationIds)
+    input = rest
+  }
   const picked = pick(pages, table, input)
   return friendly(() =>
     db.transaction(async (tx) => {
-      const values = TABLE_RULES[table] ? await TABLE_RULES[table](tx, picked, null) : picked
+      const ruled = TABLE_RULES[table] ? await TABLE_RULES[table](tx, picked, null) : picked
+      const values = into.length ? { ...ruled, situationIds: into } : ruled
       const [row] = (await tx.insert(tableOf(table)).values(values).returning()) as Record<string, unknown>[]
       await tx.insert(editLogOf(table)).values({ table, rowId: Number(row.id), field: '(new)', before: null, after: values })
+      if (states) mustBeOpen(into, states)
       return row
     }),
     table,

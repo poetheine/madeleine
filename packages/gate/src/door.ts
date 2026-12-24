@@ -3,7 +3,7 @@
 // core-api와 앱 꾸러미의 API(apps/gliam/api)가 함께 부른다. 이 꾸러미는 core-api · 앱 꾸러미를 부르지 않는다
 import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
-import type { Db, TableApp } from '@madeleine/db'
+import type { Db, SituationDraws, SituationStates, TableApp } from '@madeleine/db'
 import type { Context } from 'hono'
 
 export type Ask = { method: string; secFetchSite: string | undefined; origin: string | undefined }
@@ -18,7 +18,8 @@ type Judged = { shape: (method: string, path: string) => boolean; deny: (ask: As
 type Inside = { kind: 'inside'; what: string }
 
 // read = 보통 읽기 (Host만) · opened = 이 화면에서 연 것만
-export type ReadDoor = { kind: 'read'; head?: true } | ({ kind: 'opened' } & Judged) | Inside
+// 읽기만: team = always면 개발 사이트에서도 이 화면에서 연 것을 받는다 — 줄 것이 없을 때 거절 대신 빈 답을 주는 길 (상황의 목록). 무엇을 줄지는 길이 정한다
+export type ReadDoor = { kind: 'read'; head?: true } | ({ kind: 'opened' } & (Judged | (Omit<Judged, 'team'> & { team: 'always' }))) | Inside
 // write = 보통 쓰기 (DB 읽기 전용 검사) · pressed = 이 화면에서 누른 것만 · switched = 스위치만 본다
 export type WriteDoor = { kind: 'write' } | ({ kind: 'pressed' | 'switched' } & Judged) | Inside
 export type Door = ReadDoor | WriteDoor
@@ -59,6 +60,8 @@ export type OpenPart = {
   start?: () => unknown // 켠 뒤에 도는 일
   trash?: (secFetchSite: string | undefined, personas: string[]) => Promise<TrashEntry[]> // 공용 휴지통에 보탤 줄
   started?: (secFetchSite: string | undefined) => Promise<boolean> // 넣은 적이 있나 (첫 화면의 안내). 있다 · 없다만 — 개수나 글을 말하지 않는다
+  situations?: SituationStates // 지금 있는 상황 — 새 링크 · 키워드를 저장할 때 담을 수 있는지 공통 길이 묻는다. 이름은 건네지 않는다
+  draws?: SituationDraws // 상황의 홈 카드가 읽어도 되는 페르소나 — 홈의 공통 길이 읽고, 페르소나의 카드를 놓을 때 더한다
   socket?: (server: UpgradeServer) => void // WebSocket. 웹 터미널만
   says?: string // 켤 때의 한 줄에 보탤 말
 }

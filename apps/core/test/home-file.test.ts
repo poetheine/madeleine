@@ -118,6 +118,19 @@ describe('조각 1을 받아들이는 조건 일곱', () => {
       expect(Object.hasOwn(DATA_TABLES, table)).toBe(false)
     }
   })
+  it('페르소나의 홈에 적은 상황 거름: 그 카드만 까닭이고 읽을 자료가 없다 (security-situations.md SI3)', () => {
+    const on = (f: object) => merge(mine(links({}, { filter: [{ field: 'situationIds', is: 'situation', ...f }] }), links({ id: 'fine' })))
+    for (const [f, why] of [[{}, '상황의 홈에서만'], [{ value: 's-aaaaaa' }, 'source.filter[0].value'], [{ field: 'lens' }, '상황의 홈에서만']] as const) {
+      const r = on(f)
+      expect([r.problems.length, r.problems[0].includes(why)]).toEqual([1, true])
+      const bad = r.home.sections.filter((s) => s.problems)
+      expect(bad.map((s) => [s.id, s.source.kind, s.source.table, s.source.filter])).toEqual([['kiln-links', 'file', undefined, undefined]]) // 자료를 읽는 카드(table)가 아니게 된다
+      expect(r.home.sections.some((s) => s.id === 'fine' && !s.problems)).toBe(true)
+    }
+    const base = baseOf('ceo')
+    const card = { ...base.sections.find((s) => s.source.table === 'portal.links' || s.source.table === 'portal.keywords')! }
+    expect(bindProblems({ ...card, source: { ...card.source, filter: [{ field: 'situationIds', is: 'situation' }] } }, bindContext('ceo', pages))).toEqual([expect.stringContaining('상황의 홈에서만')])
+  })
   it('7. 기본 카드가 더해져도 내 카드가 남고, 더해진 것은 내 카드 아래에', () => {
     const base = baseOf('ceo')
     const next = { ...base, sections: [...base.sections, { ...base.sections[1], id: 'brand-new' }] }
@@ -616,6 +629,8 @@ describe('home-cards.schema.json — 코드와 어긋나면 깨진다', () => {
     expect(valid(schema, mine(links({}, { row: { text: 'name' } })))).toBe(false)
     const on = (value: unknown, field = 'id') => source({ filter: [{ field, is: 'keyword', value }] })
     expect([on('keyword:12'), on('가마'), on('keyword:0'), on(undefined), on('keyword:12', 'labelIds')]).toEqual([true, false, false, false, false])
+    const held = (f: object) => source({ filter: [{ field: 'situationIds', is: 'situation', ...f }] })
+    expect([held({}), held({ value: 's-aaaaaa' }), held({ field: 'lens' })]).toEqual([false, false, false]) // 페르소나의 홈의 안내다 — 상황 거름은 실제 검사와 같이 틀린 것
     const part = (over: object, s: object = {}) => valid(schema, mine({ id: 'a', title: 'a', source: { kind: 'heading', ...s }, ...over }))
     expect([part({}), part({ activity: 'keywords' }), part({}, { row: { text: 'label' } }), part({}, { table: 'portal.links' }), part({}, { to: 'keywords' })]).toEqual([true, false, false, false, false])
     const doc = (s: object, over: object = {}) => valid(schema, mine({ id: 'a', title: 'a', source: { kind: 'document', doc: 'my-context', ...s }, ...over }))

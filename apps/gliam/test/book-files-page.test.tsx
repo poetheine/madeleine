@@ -3,9 +3,10 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { Link, MemoryRouter, Route, Routes } from 'react-router'
+import { PUBLIC } from '@madeleine/db/user-folder'
 import { MockProvider } from '@madeleine/foundry/lib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BooksProvider } from '../src/entities/book'
+import { BooksProvider, PLACE_LABELS } from '../src/entities/book'
 import type { ManifestPost } from '../src/entities/manifest'
 import { BookMainPage } from '../src/pages/book-main'
 import { BooksPage } from '../src/pages/books'
@@ -100,9 +101,9 @@ describe('단추는 늘 보인다 (FB3)', () => {
   it('자리 · 어디서 정해졌나 · 가려진 책 · 읽지 못한 자리가 보인다', async () => {
     books = { ...books, from: 'config', settings: '~/.madeleine/config.json', places: PLACES, books: [{ ...line('a'), place: 'given', clash: true }, { ...line('b'), place: 'shelf' }] }
     const p = await draw('/books')
-    for (const text of ['원고 폴더책장의 같은 id가 가려짐', '앱의 책장', '설정에서 · 새 파일을 만들지 않는다', '~/.madeleine/config.json', '책을 치우려면', 'git과 DB 백업에 들어가지 않는다']) expect([text, p.text().includes(text)]).toEqual([text, true])
+    for (const text of [`원고 폴더${PLACE_LABELS.shelf}의 같은 id가 가려짐`, PUBLIC ? '앱이 만든 책이 놓이는 자리는' : 'Spring(샘)은', '설정에서 · 새 파일을 만들지 않는다', '~/.madeleine/config.json', '책을 치우려면', 'git과 DB 백업에 들어가지 않는다']) expect([text, p.text().includes(text)]).toEqual([text, true])
     await act(async () => root?.unmount())
-    expect((await draw('/books/a')).text()).toContain('책장의 같은 id의 책이 가려졌다')
+    expect((await draw('/books/a')).text()).toContain(`${PLACE_LABELS.shelf}의 같은 id의 책이 가려졌다`)
     await act(async () => root?.unmount())
     books = { ...books, books: [line('b')], places: [{ ...PLACES[0], state: 'bad' }, PLACES[1]] }
     const q = await draw('/books')

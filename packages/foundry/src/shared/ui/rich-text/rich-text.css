@@ -15,6 +15,19 @@
 .rich-text__list--ul[data-bullet='3'] { list-style-type: square; }
 .rich-text__li > .rich-text__list { margin-top: var(--space-1); }
 .rich-text__li + .rich-text__li { margin-top: var(--space-1); }
+/* 할 일 상자 (켠 화면만, docs/spec/spec-document-checkbox.md 5절): 보이는 상자 14px, 눌리는 넓이 24px. 줄 간격이 20 + 4px인 문서 카드에서 옆 줄의 것과 겹치지 않는다. 점은 상자가 대신하고 번호는 남는다 */
+.rich-text__li--check { position: relative; --rich-check-x: 0px; } /* 상자의 왼쪽 자리. 늦게 받는 상자(ui-vaadin의 checkbox.css)도 읽는다 */
+.rich-text__list--ul > .rich-text__li--check { list-style: none; --rich-check-x: -26px; }
+.rich-text__list--ol > .rich-text__li--check { padding-left: 26px; }
+.rich-text__check { appearance: none; position: absolute; top: calc((1lh - 20px) / 2); left: var(--rich-check-x); width: 24px; height: 24px; margin: 0; border-radius: var(--radius-small); line-height: inherit; }
+.rich-text__check::before { content: ''; position: absolute; top: 3px; left: 5px; width: 14px; height: 14px; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--panel); }
+.rich-text__check:is(:checked, [data-done])::before { border-color: var(--accent); background: var(--accent); }
+.rich-text__check:is(:checked, [data-done])::after { content: ''; position: absolute; top: 5px; left: 10px; width: 4px; height: 8px; box-sizing: border-box; border: solid var(--on-accent); border-width: 0 2px 2px 0; rotate: 45deg; }
+input.rich-text__check, .rich-text__li--check label { cursor: pointer; }
+input.rich-text__check:hover::before, .rich-text__check:has(+ label:hover)::before { border-color: var(--accent); }
+input.rich-text__check:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rich-text__done { color: var(--muted); }
+@media (forced-colors: active) { .rich-text__check:is(:checked, [data-done])::after { border-color: CanvasText; } }
 .rich-text__quote { padding: 0 var(--space-4); border-left: 3px solid var(--line); color: var(--muted); }
 .rich-text__rule { border: none; border-top: 1px solid var(--line); }
 .rich-text__code { padding: 0 var(--space-1); border-radius: var(--radius-small); background: var(--bg); border: 1px solid var(--line); font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.9em; }

@@ -1,5 +1,5 @@
 // 책과 세트를 만드는 길 셋, 고친 것을 파일에 적거나 버리는 길, 파일에서 다시 들이는 길 (docs/security/security-first-book.md 5절 · 9절 FB1 · FB3 · FB10 · FB11 · FB14). 쓰는 사이트면 어느 판에서나 열리고 개발 사이트에서는 무엇으로도 열리지 않는다.
-// 만든 것은 늘 앱의 책장에 생기고, 원고 폴더에서는 고친 값을 적을 때 그 책의 매니페스트 하나만 바꾼다. 만드는 길은 DB 앞에서 끝나고, 들이기가 멈추면 파일을 되돌리지 않고 "파일은 생겼다"로 답한다. 답에 오류 글 · 파일의 값 · 절대 경로를 싣지 않는다
+// 만든 것은 늘 Spring에 생기고, 원고 폴더에서는 고친 값을 적을 때 그 책의 매니페스트 하나만 바꾼다. 만드는 길은 DB 앞에서 끝나고, 들이기가 멈추면 파일을 되돌리지 않고 "파일은 생겼다"로 답한다. 답에 오류 글 · 파일의 값 · 절대 경로를 싣지 않는다
 import { readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { EditError, exportManifest, importBook, ImportStop, readBooksToChange, storedBookIds, type BookPlaces, type Db } from '@madeleine/db'
@@ -34,7 +34,7 @@ export function makeDoors(site: PartSite) {
 
 const apartOf = (mine: Mine, places: BookPlaces) => () => {
   const { given } = places
-  // 책장이 원고 폴더로 가는 고리면 자료 폴더와는 겹치지 않아도 책장과 겹친다
+  // Spring이 원고 폴더로 가는 고리면 자료 폴더와는 겹치지 않아도 Spring과 겹친다
   if (given !== null && (overlaps(given, mine.dir) || overlaps(given, places.shelf))) throw new MakeStop(409, '원고 폴더와 앱의 자료 폴더가 겹쳐 만들지 않았다. 원고 폴더를 자료 폴더 밖으로 옮긴다')
 }
 

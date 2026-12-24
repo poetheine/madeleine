@@ -34,8 +34,8 @@ export type Label = {
   position: number
 }
 
-// GET /api/data/portal.labels/usage → 레이블 id마다 붙은 수 (살아 있는 키워드 · 링크만 셈)
-export type LabelUsage = Record<string, { keywords: number; links: number }>
+// GET /api/data/portal.labels/usage → 레이블 id마다 붙은 수 (살아 있는 키워드 · 링크 · 책만 셈)
+export type LabelUsage = Record<string, { keywords: number; links: number; library?: number }>
 
 // 거르기: 고른 레이블을 모두 가진 줄 (none = "레이블 없음"만)
 export type LabelFilter = { ids: number[]; none: boolean }

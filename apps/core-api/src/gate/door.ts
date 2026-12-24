@@ -19,7 +19,7 @@ export function doorDenyReason(door: Door, ask: Ask): string | null {
     case 'pressed':
     case 'switched': {
       const elsewhere = door.kind === 'pressed' ? strictDenyReason(ask.secFetchSite, ask.origin, ORIGINS) !== null : door.kind === 'opened' && ask.secFetchSite !== 'same-origin'
-      const teamClosed = SITE.id === 'team' && (door.team === 'never' || readEnv(process.env, door.team) === undefined)
+      const teamClosed = SITE.id === 'team' && door.team !== 'always' && (door.team === 'never' || readEnv(process.env, door.team) === undefined)
       return door.deny(ask) ?? (elsewhere || teamClosed ? LOOSE_REASON : null)
     }
     default:

@@ -2,7 +2,8 @@
 // 글은 모두 지어낸 것이고 API도 지어낸 응답이다. 모양 · 초점이 가는 자리는 브라우저로 따로 본다
 import { JSDOM } from '../../../packages/ligand/node_modules/jsdom/lib/api.js'
 import { createHash } from 'node:crypto'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { forVaadin } from './vaadin-dom'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any
@@ -11,6 +12,7 @@ const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://127.0.0.1:4
 G.window = dom.window
 for (const k of Object.getOwnPropertyNames(dom.window)) if (!(k in globalThis)) Object.defineProperty(G, k, { configurable: true, get: () => (dom.window as Any)[k] })
 G.IS_REACT_ACT_ENVIRONMENT = true
+forVaadin(dom)
 G.__MADELEINE_SITE__ = 'author' // 쓰는 사이트의 화면
 G.ResizeObserver = class { observe() {} disconnect() {} }
 const broken = vi.hoisted(() => ({ on: false }))
@@ -28,7 +30,10 @@ const { PERSONAS } = (await import('../src/app/personas')) as Any
 const { CAPTURE_KEY } = await import('../../../packages/foundry/src/shared/lib/capture')
 const { DocumentCard } = (await import('../src/widgets/persona-home/ui/DocumentCard')) as Any
 const { DocumentPage } = (await import('../src/pages/document')) as Any
+const { DocText } = (await import('../src/entities/document')) as Any
 const { clipText } = await import('../src/entities/document/model/clip')
+const { RichText } = (await import('@madeleine/foundry/ui/rich-text')) as Any
+const { hold, release } = await import('../src/shared/draft')
 const { editedText } = await import('../src/entities/document/model/edited')
 
 const MARK = 'canary-q7z'
@@ -90,7 +95,9 @@ const toggleCapture = (on: boolean) => act(async () => {
 })
 
 const card = (id = 'a', over: object = {}, source: object = {}) => ({ id, title: '나의 맥락', weight: 'normal', empty: '-', source: { kind: 'document', ref: '-', doc: 'my-context', ...source }, ...over })
-const drawn = (c: Any, more: object = {}) => h(DocumentCard, { key: c.id, c, h: 4, screenName: String, goes: false, to: undefined, still: false, head: (x: Any) => h('h3', null, x), ...more })
+const drawnWith = (c: Any, more: object = {}) => h(DocumentCard, { key: c.id, c, h: 4, screenName: String, goes: false, to: undefined, still: false, head: (x: Any) => h('h3', null, x), ...more })
+
+const drawn = drawnWith
 
 describe('카드', () => {
   it('빈 카드는 물음 둘과 쓰기. 파일이 있으면 글 · 고친 때 · 열기', async () => {
@@ -180,6 +187,375 @@ describe('자르기 · 고친 때', () => {
     const at = (d: number, hour = 12, min = 0) => new Date(2026, 11, d, hour, min)
     const say = (a: Date, b: Date) => editedText(a.toISOString(), b.getTime())
     expect([say(at(20), at(20)), say(at(20), at(20, 12, 5)), say(at(20, 8), at(20)), say(at(19, 23), at(20, 9)), say(at(17, 23), at(20, 1)), say(at(21), at(20)), editedText('x', 0)]).toEqual(['방금 고침', '5분 전에 고침', '4시간 전에 고침', '어제 고침', '3일 전에 고침', '방금 고침', ''])
+  })
+})
+
+// 같은 약속을 두 상자로: 늦게 받는 Vaadin의 것과, 오는 동안 · 못 받았을 때 서는 브라우저의 것 (11절)
+const VAADIN = () => import('@madeleine/ui-vaadin/checkbox')
+describe.each([['브라우저', undefined], ['Vaadin', VAADIN]])('카드의 할 일 상자 — %s (docs/spec/spec-document-checkbox.md)', (kind, checkbox) => {
+  const drawn = (c: Any, more: object = {}) => drawnWith(c, { checkbox, ...more })
+  beforeAll(async () => {
+    if (!checkbox) return
+    const { container } = render(h(DocText, { text: '- [ ] 하나', checkbox })) // 한 번 받아 두면 뒤의 카드는 처음부터 Vaadin이다
+    await waitFor(() => expect(container.querySelector('vaadin-checkbox')).toBeTruthy(), { timeout: 20000 })
+    cleanup()
+  }, 30000)
+  const home = (over: object = {}, source: object = {}) => screen('/cns/ceo/home', drawn(card('a', {}, source), over))
+  const boxes = (t: Any) => ([...t.ui.container.querySelectorAll('input[type=checkbox]')] as Any[]).filter((b) => !b.closest('vaadin-checkbox[inert]')) // 보이기만 하는 것은 뺀다
+  const ticks = (t: Any) => boxes(t).map((b) => b.checked)
+  const press = (t: Any, i: number) => act(async () => void fireEvent.click(boxes(t)[i]))
+  const puts = () => calls.filter((c) => c.method === 'PUT')
+  const note = (t: Any) => t.$('[data-doc-note]')
+  const slow = () => {
+    let open = () => {}
+    gate = new Promise((r) => (open = r))
+    return () => act(async () => (gate = null, open()))
+  }
+  const long = (n: number) => Array.from({ length: n }, (_, i) => `지어낸 줄 ${i}`).join('\n')
+  const TODO = '- [ ] 하나\n- [ ] 둘\n- [x] 셋\n- [ ] 넷\n- [ ] 다섯\n- [ ] 여섯'
+
+  it('누르면 그 줄의 한 글자만 바뀌고 다시 누르면 돌아온다. 이름은 그 줄의 글이다', async () => {
+    file = '할 것\n\n- [ ] **굵게** [고리](https://example.com/a)\n- [x] 끝난 것\n1. [ ]'
+    const was = file
+    const t = await home()
+    expect(boxes(t).map((b) => [b.getAttribute('aria-label'), b.checked, /^[\w-]+$/.test(b.id), !!b.closest('vaadin-checkbox')])).toEqual([['굵게 고리', false, true, !!checkbox], ['끝난 것', true, true, !!checkbox], ['빈 할 일', false, true, !!checkbox]]) // id에 글이 실리지 않는다
+    boxes(t)[0].focus()
+    await press(t, 0)
+    expect([file, ticks(t)[0], note(t)]).toEqual([was.replace('- [ ]', '- [x]'), true, null])
+    expect(dom.window.document.activeElement).toBe(boxes(t)[0])
+    expect(puts()[0].body).toEqual({ text: file, base: printOf(was) })
+    await press(t, 0)
+    expect([file, puts().length]).toEqual([was, 2])
+  })
+  it('같은 글의 할 일 셋 가운데 둘째. 긴 글을 끝에서부터 보일 때도, 잘린 코드를 다시 열 때도', async () => {
+    const three = '- [ ] 같은 글\n- [ ] 같은 글\n- [ ] 같은 글'
+    for (const before of ['', `${long(900)}\n\n`, `\`\`\`\n${long(900)}\n\`\`\`\n`]) {
+      file = before + three
+      const t = await home({}, { from: 'end' })
+      await press(t, 1)
+      expect(file).toBe(`${before}- [ ] 같은 글\n- [x] 같은 글\n- [ ] 같은 글`)
+      cleanup()
+    }
+  })
+  it('코드 안의 것과 가운데서 잘린 줄은 눌리지 않는다 (DC27)', async () => {
+    const cut = `- [ ] 가 ${'글 '.repeat(2500)}\n`
+    for (const [text, from] of [
+      [`\`\`\`\n\`\`\`js\n${long(900)}\n- [ ] 코드\n`, 'end'],
+      ['- 가\n  ```\n  - [ ] 코드\n  ```', undefined],
+      [`- [ ] 가 ${'글'.repeat(3000)} - [ ] 나 ${'글'.repeat(3992)}`, 'end'],
+      [`- [ ] 가${'글'.repeat(3000)}\u2028- [ ] 나${'글'.repeat(3992)}`, 'end'],
+      [`- [ ] 가 ${'글'.repeat(100)}${'x'.repeat(100)}- [ ] 나${'글'.repeat(3993)}`, 'end'],
+      [cut, undefined],
+    ] as const) {
+      file = text
+      const t = await home({}, { from })
+      expect([text.slice(0, 20), t.$('[data-doc-state]').dataset.docState, boxes(t).length]).toEqual([text.slice(0, 20), 'ready', 0])
+      cleanup()
+    }
+  })
+  it('밖에서 바뀌었으면 덮지 않고 새 글과 알림. 기다리며 더 누른 것도 버린다. 초점은 알림에 (DC28)', async () => {
+    file = TODO
+    const t = await home()
+    file = `밖에서 더한 줄\n\n${TODO}`
+    const open = slow()
+    boxes(t)[0].focus()
+    for (const i of [0, 1, 3, 4]) await press(t, i)
+    expect(ticks(t)).toEqual([true, true, true, true, true, false])
+    await open()
+    expect([file, puts().length, ticks(t), t.text().includes('밖에서 더한 줄')]).toEqual([`밖에서 더한 줄\n\n${TODO}`, 1, [false, false, true, false, false, false], true])
+    expect([note(t).dataset.docNote, note(t).textContent, dom.window.document.activeElement === note(t)]).toEqual(['changed', '그사이 문서가 바뀌어 새로 읽었다. 아직 바꾸지 않았다', true])
+    await press(t, 0)
+    expect([file.includes('- [x] 하나'), note(t)]).toEqual([true, null])
+  })
+  it('409의 글이 보내려던 글과 같으면 알림 없이 저장된 것. 사라졌으면 빈 카드이고 새로 만들지 않는다', async () => {
+    file = TODO
+    const t = await home()
+    file = TODO.replace('- [ ] 하나', '- [x] 하나')
+    await press(t, 0)
+    expect([ticks(t)[0], note(t), puts().length]).toEqual([true, null, 1])
+    await press(t, 1)
+    expect(file).toContain('- [x] 둘')
+    file = null
+    await press(t, 1)
+    expect([file, t.$('[data-doc-state]').dataset.docState]).toEqual([null, 'none'])
+  })
+  it('403 · 500: 모은 것까지 되돌리고 까닭을 말한다. 저절로 다시 보내지 않는다', async () => {
+    for (const status of [403, 500]) {
+      file = TODO
+      fail = { status, body: '{"detail":"지어낸 까닭"}' }
+      const t = await home()
+      calls = []
+      const open = slow()
+      await press(t, 0)
+      await press(t, 1)
+      await open()
+      expect([status, ticks(t), note(t).textContent, calls.length]).toEqual([status, [false, false, true, false, false, false], '적지 못했다 — 지어낸 까닭', 1])
+      cleanup()
+    }
+  })
+  it('끊기거나 알 수 없는 답이면 다시 읽는다: 적혔으면 적힌 대로, 아니면 되돌리고 까닭을 (DC28)', async () => {
+    const real = G.fetch
+    for (const [wrote, cut] of [[true, true], [false, true], [true, false]]) {
+      file = TODO
+      G.fetch = async (url: string, init: Any = {}) => {
+        if (init.method !== 'PUT') return real(url, init)
+        if (wrote) await real(url, init)
+        if (cut) throw new TypeError('끊김')
+        return answer(200, '아무 글')
+      }
+      const t = await home()
+      await press(t, 0)
+      expect([wrote, cut, ticks(t)[0], file.includes('- [x] 하나'), note(t)?.dataset.docNote]).toEqual([wrote, cut, wrote, wrote, wrote ? undefined : 'failed'])
+      cleanup()
+    }
+    file = TODO
+    G.fetch = real
+    const t = await home()
+    G.fetch = async () => { throw new TypeError('끊김') }
+    await press(t, 0)
+    expect([t.$('[data-doc-state]').dataset.docState, !!t.button('다시 읽기')]).toEqual(['failed', true])
+  })
+  it('빠르게 다섯을 누르면 떠 있는 요청은 하나를 넘지 않고 다섯이 모두 남는다. 제자리로 돌아온 것은 보내지 않는다', async () => {
+    file = TODO
+    const real = G.fetch
+    let [live, most] = [0, 0]
+    G.fetch = async (url: string, init: Any = {}) => {
+      most = Math.max(most, ++live)
+      try {
+        return await real(url, init)
+      } finally {
+        live--
+      }
+    }
+    const t = await home()
+    let open = slow()
+    for (const i of [0, 1, 3, 4, 5]) await press(t, i)
+    expect([puts().length, ticks(t).every(Boolean)]).toEqual([1, true])
+    await open()
+    expect([file, puts().length, most]).toEqual([TODO.replaceAll('[ ]', '[x]'), 2, 1])
+    open = slow()
+    await press(t, 0)
+    await press(t, 1)
+    await press(t, 1)
+    await open()
+    expect([puts().length, file]).toEqual([3, TODO.replaceAll('[ ]', '[x]').replace('- [x] 하나', '- [ ] 하나')])
+  })
+  it('누르고 바로 떠나도 남은 것까지 보낸다. 돌아온 카드는 다 보낸 뒤를 읽는다. 누른 때의 문서에만 보낸다', async () => {
+    file = TODO
+    const t = await home()
+    const open = slow()
+    await press(t, 0)
+    await press(t, 1)
+    await act(async () => void t.router.navigate('/cns/ceo/document/other'))
+    const reads = calls.filter((c) => c.method === 'GET' && c.url.endsWith('my-context')).length
+    await act(async () => void t.router.navigate('/cns/ceo/home'))
+    expect(calls.filter((c) => c.method === 'GET' && c.url.endsWith('my-context')).length).toBe(reads) // 아직 묻지 않는다
+    await open()
+    await waitFor(() => expect(ticks(t).slice(0, 2)).toEqual([true, true]))
+    expect([puts().map((c) => c.url), file.startsWith('- [x] 하나\n- [x] 둘')]).toEqual([['/api/documents/my-context', '/api/documents/my-context'], true])
+  })
+  it('쓰다 만 글이 하나라도 파일과 다르면 보내지 않는다: 묵은 것 · 이 탭의 기억 · 누름과 보냄 사이 (DC29)', async () => {
+    file = TODO
+    const draft = (id: string, text: string, savedAt: string) => L.setItem(DRAFT + id, JSON.stringify({ text, base: null, savedAt }))
+    const refused = (t: Any) => [note(t)?.textContent, ticks(t)[1]]
+    const REFUSED = ['저장하지 않은 글이 있다. 문서를 열어 먼저 저장하거나 버린다', false]
+    const t = await home()
+    draft('new', TODO, '2026-12-09T00:00:00.000Z')
+    draft('old', '묵은 글', '2026-12-01T00:00:00.000Z')
+    const left = JSON.stringify({ ...L })
+    await press(t, 1)
+    expect([refused(t), puts().length, JSON.stringify({ ...L }) === left]).toEqual([REFUSED, 0, true])
+    L.clear()
+    for (const [key, value] of [['document:my-context', { text: '기억의 글' }], ['document:my-context:beside', [{ text: TODO }, { text: '옆의 글' }]]] as const) {
+      hold(key, value)
+      await press(t, 1)
+      expect([key, refused(t), puts().length]).toEqual([key, REFUSED, 0])
+      release(key)
+    }
+    const open = slow()
+    await press(t, 0)
+    await press(t, 1)
+    draft('late', '그사이의 글', '2026-12-09T00:00:00.000Z')
+    await open()
+    expect([refused(t), puts().length, ticks(t)[0], file.startsWith('- [x] 하나\n- [ ] 둘')]).toEqual([REFUSED, 1, true, true])
+  })
+  it('예시 · 홈을 고치는 중 · 문서의 미리 보기: 상자는 보이고 눌리지 않는다', async () => {
+    file = TODO
+    const seen = (t: Any) => [boxes(t).length, t.ui.container.querySelectorAll('span.rich-text__check, vaadin-checkbox[inert]').length]
+    expect(seen(await home({ sample: true }))).toEqual([0, 2])
+    cleanup()
+    const t = await home({ still: true })
+    expect([seen(t), /할 것 하나/.test(t.text()), /한 것 셋/.test(t.text())]).toEqual([[0, 6], true, true])
+    cleanup()
+    const p = await page()
+    await p.click('미리 보기')
+    expect([seen(p), p.$('#document-text').placeholder.endsWith('- [ ] 할 일 하나')]).toEqual([[0, 6], true])
+  })
+  it('누른 뒤 갈무리 보기를 켜면 모은 것을 버리고 늦은 답도 그리지 않는다 (DC32)', async () => {
+    for (const bad of [null, { status: 500, body: '{"detail":"지어낸 까닭"}' }]) {
+      file = TODO
+      fail = bad
+      calls = []
+      const t = await home()
+      const open = slow()
+      await press(t, 0)
+      await press(t, 1)
+      await toggleCapture(true)
+      await open()
+      expect([puts().length, boxes(t).length, note(t), /하나|까닭/.test(t.ui.container.innerHTML), file.includes('- [x] 둘')]).toEqual([1, 0, null, false, false])
+      await toggleCapture(false)
+      cleanup()
+    }
+  })
+  it('떠난 뒤에 켜도 버린다', async () => {
+    file = TODO
+    const t = await home()
+    const open = slow()
+    await press(t, 0)
+    await press(t, 1)
+    await act(async () => void t.router.navigate('/cns/ceo/document/other'))
+    await toggleCapture(true)
+    await open()
+    await toggleCapture(false)
+    expect([puts().length, file.includes('- [x] 둘')]).toEqual([1, false])
+  })
+  it('카드 둘: 하나의 답을 기다리는 동안 다른 것을 눌러도 차례로 모두 남는다. 같은 줄을 둘 다 눌러도 한 번이다', async () => {
+    file = TODO
+    const t = await screen('/cns/ceo/home', h(Fragment, null, drawn(card('a')), drawn(card('b'))))
+    const open = slow()
+    for (const i of [0, 7, 6, 9]) await press(t, i)
+    expect(puts().length).toBe(1)
+    await open()
+    const after = TODO.replace('[ ] 하나', '[x] 하나').replace('[ ] 둘', '[x] 둘').replace('[ ] 넷', '[x] 넷')
+    expect([file, puts().length, note(t), ticks(t).slice(0, 6), ticks(t).slice(6)]).toEqual([after, 2, null, [true, true, true, true, false, false], [true, true, true, true, false, false]])
+  })
+  it('카드 둘: 누르고 바로 떠나도 둘 다 남는다. 갈무리 보기를 켜면 기다리던 것은 버린다', async () => {
+    for (const capture of [false, true]) {
+      file = TODO
+      calls = []
+      const t = await screen('/cns/ceo/home', h(Fragment, null, drawn(card('a')), drawn(card('b'))))
+      const open = slow()
+      await press(t, 0)
+      await press(t, 7)
+      if (capture) await toggleCapture(true)
+      else await act(async () => void t.router.navigate('/cns/ceo/document/other'))
+      await open()
+      expect([capture, puts().length, file.startsWith('- [x] 하나'), file.includes('- [x] 둘')]).toEqual([capture, capture ? 1 : 2, true, !capture])
+      if (capture) await toggleCapture(false)
+      cleanup()
+    }
+  })
+  it('카드 둘: 밖에서 바뀌었으면 기다리던 것도 옮겨 얹지 않는다', async () => {
+    file = TODO
+    const t = await screen('/cns/ceo/home', h(Fragment, null, drawn(card('a')), drawn(card('b'))))
+    file = `밖에서\n\n${TODO}`
+    const open = slow()
+    await press(t, 0)
+    await press(t, 7)
+    await open()
+    expect([file, ticks(t).filter(Boolean).length, t.ui.container.querySelectorAll('[data-doc-note=changed]').length]).toEqual([`밖에서\n\n${TODO}`, 2, 2])
+  })
+  it('흐려지거나 가려진 줄의 상자는 눌리지 않는다', async () => {
+    // jsdom에는 자리가 없다 → 카드 100px에 24px 줄 여섯을 지어낸다. 흐리는 띠는 20px
+    const proto = dom.window.HTMLElement.prototype
+    const spies = [
+      vi.spyOn(proto, 'clientHeight', 'get').mockReturnValue(100),
+      vi.spyOn(proto, 'offsetHeight', 'get').mockReturnValue(144),
+      vi.spyOn(proto, 'getBoundingClientRect').mockImplementation(function (this: Any) {
+        const i = [...dom.window.document.querySelectorAll('.doc-body input')].indexOf(this)
+        const [top, bottom] = i < 0 ? [0, 100] : [i * 24 - rise, i * 24 - rise + 24]
+        return { top, bottom } as Any
+      }),
+    ]
+    let rise = 0
+    file = TODO
+    const shut = (t: Any) => boxes(t).map((b) => !!b.inert)
+    const t = await home()
+    expect(shut(t)).toEqual([false, false, false, true, true, true])
+    // 글을 누르는 것도 같은 금으로: 가려진 줄의 글 · 다 보이는 상자의 흐려진 다음 줄은 바뀌지 않는다
+    await act(async () => void fireEvent.click(labels(t)[4], { detail: 1, clientY: 50 }))
+    await act(async () => void fireEvent.click(labels(t)[2], { detail: 1, clientY: 90 }))
+    expect(puts().length).toBe(0)
+    await act(async () => void fireEvent.click(labels(t)[2], { detail: 1, clientY: 60 }))
+    expect(puts().length).toBe(1)
+    file = TODO
+    cleanup()
+    rise = 44
+    expect(shut(await home({}, { from: 'end' }))).toEqual([true, true, true, false, false, false])
+    spies.forEach((s) => s.mockRestore())
+  })
+  const labels = (t: Any) => [...t.ui.container.querySelectorAll('label')] as Any[]
+  const tap = (el: Any) => act(async () => void fireEvent.click(el, { detail: 1 }))
+  it('글을 눌러도 한 번 바뀐다 — 묶인 다음 줄까지. 고리와 긁어 고른 글은 아니고, 하위 할 일은 제 것만', async () => {
+    file = '- [ ] 하나 [고리](https://example.com/a)\n  이어지는 줄\n  - [ ] 아래 것\n- [x] 둘'
+    const was = file
+    const t = await home()
+    expect(labels(t).map((l) => [l.textContent, l.querySelectorAll('label, li, input').length])).toEqual([['하나 고리이어지는 줄', 0], ['아래 것', 0], ['둘', 0]])
+    await tap(labels(t)[0].querySelector('a'))
+    expect(puts().length).toBe(0)
+    const picked = dom.window.getSelection()!
+    picked.selectAllChildren(labels(t)[0])
+    const drag = (el: Any, by: number) => act(async () => (fireEvent.mouseDown(el, { clientX: 10 }), void fireEvent.click(el, { detail: 1, clientX: 10 + by })))
+    await drag(labels(t)[0].querySelector('span'), 40)
+    expect([puts().length, ticks(t)]).toEqual([0, [false, false, true]])
+    await drag(labels(t)[0].querySelector('span'), 1) // 고른 글이 남아 있어도 제자리에서 누르면 바뀐다
+    await drag(labels(t)[0].querySelector('span'), 0)
+    expect([file, puts().length]).toEqual([was, 2])
+    calls = []
+    picked.removeAllRanges()
+    await tap(labels(t)[0].querySelector('br').parentElement) // 이어지는 줄
+    expect([file, puts().length]).toEqual([was.replace('- [ ] 하나', '- [x] 하나'), 1])
+    await tap(labels(t)[1].querySelector('span'))
+    expect([ticks(t), puts().length]).toEqual([[true, true, true], 2])
+    await press(t, 0) // 고리 · 긁기 뒤에도 상자는 한 번에 한 번
+    expect([ticks(t), puts().length]).toEqual([[false, true, true], 3])
+  })
+  it('적지 못하면 상자가 파일의 상태로 돌아온다 — 같은 상자를 다시 눌러도', async () => {
+    file = '- [ ] 하나\n- [x] 둘'
+    const t = await home()
+    fail = { status: 500, body: '{"detail":"지어낸 까닭"}' }
+    for (const i of [0, 1, 1]) {
+      await press(t, i)
+      expect([ticks(t), boxes(t).map((b) => b.closest('vaadin-checkbox')?.checked ?? b.checked)]).toEqual([[false, true], [false, true]])
+    }
+    fail = null
+    L.setItem(`${DRAFT}x`, JSON.stringify({ text: '쓰다 만 글', base: null, savedAt: '2031-01-01T00:00:00.000Z' })) // 받아들이지 않는 누름
+    calls = []
+    await tap(labels(t)[0])
+    expect([puts().length, ticks(t), boxes(t).map((b) => b.closest('vaadin-checkbox')?.checked ?? b.checked), note(t)?.dataset.docNote]).toEqual([0, [false, true], [false, true], 'draft'])
+  })
+  it('한 줄만 흐려진 두 줄 고리: 보이는 줄을 눌러도 상자가 바뀌지 않는다', async () => {
+    // jsdom에는 자리가 없다 → 카드 100px, 상자는 다 보이는 줄(56 ~ 80), 고리는 56 ~ 96의 두 줄
+    const proto = dom.window.HTMLElement.prototype
+    const spies = [
+      vi.spyOn(proto, 'clientHeight', 'get').mockReturnValue(100),
+      vi.spyOn(proto, 'offsetHeight', 'get').mockReturnValue(144),
+      vi.spyOn(proto, 'getBoundingClientRect').mockImplementation(function (this: Any) {
+        return (this.tagName === 'INPUT' ? { top: 56, bottom: 80 } : this.tagName === 'A' ? { top: 56, bottom: 96 } : { top: 0, bottom: 100 }) as Any
+      }),
+      vi.spyOn(proto, 'getClientRects').mockReturnValue([{ left: 50, right: 200, top: 56, bottom: 76 }, { left: 0, right: 80, top: 76, bottom: 96 }] as Any),
+    ]
+    file = '- [ ] 앞 [긴 고리](https://example.com/a)'
+    const t = await home()
+    expect([boxes(t)[0].inert, t.$('label a').inert]).toEqual([false, true])
+    const at = (clientX: number, clientY: number) => act(async () => (fireEvent.mouseDown(t.$('label > span'), { clientX, clientY }), void fireEvent.click(t.$('label > span'), { detail: 1, clientX, clientY })))
+    await at(100, 60)
+    expect([puts().length, ticks(t)]).toEqual([0, [false]])
+    await at(20, 60) // 같은 줄의 고리 밖
+    expect([puts().length, ticks(t)]).toEqual([1, [true]])
+    spies.forEach((s) => s.mockRestore())
+  })
+  it('켜지 않은 화면(세션 기록)에서는 전처럼 글자다', () => {
+    const { container } = render(h(RichText, { text: TODO, links: true }))
+    expect([container.querySelectorAll('.rich-text__check, .sr-only, .rich-text__done').length, container.querySelector('li').outerHTML]).toEqual([0, '<li class="rich-text__li"><span>[ ] 하나</span></li>'])
+  })
+  it('같은 문서의 카드 둘은 함께 바뀐다', async () => {
+    file = TODO
+    const t = await screen('/cns/ceo/home', h(Fragment, null, drawn(card('a')), drawn(card('b'))))
+    await press(t, 0)
+    expect([ticks(t)[0], ticks(t)[6]]).toEqual([true, true])
+    await press(t, 7)
+    expect([file.startsWith('- [x] 하나\n- [x] 둘'), note(t)]).toEqual([true, null])
   })
 })
 

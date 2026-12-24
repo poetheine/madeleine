@@ -43,6 +43,7 @@ const fieldWord = (t: unknown, k: unknown) => (typeof t === 'string' && Object.h
 const filterWord = (t: unknown, f: Obj) => {
   if (f.is === 'label') return `${quote(f.value)} 레이블이 붙은 것`
   if (f.is === 'keyword') return `키워드 하나(${quote(f.value)})에 붙은 것`
+  if (f.is === 'situation') return '이 상황에 담긴 것'
   const is = { today: '오늘인 것', week: '이번 주인 것', empty: '빈 것', yes: '참인 것' }[String(f.is)] ?? quote(f.is)
   return `${fieldWord(t, f.field)} 칸이 ${is}`
 }
@@ -91,15 +92,16 @@ export function changesBetween(before: HomeSection, after: HomeSection): Change[
   if (s.kind !== t.kind) {
     // 자료 카드 → 안내 카드 · 구분 제목만 안전하다 (더 읽지 않는다). 안내 → 자료 · 바로가기가 낀 것은 기다린다
     const safe = s.kind === 'table' && ['file', 'spec', 'external', 'heading'].includes(String(t.kind)) && !isFileCard(t) // 이슈 사본 · 서비스 목록은 안내가 아니라 새로 읽는 자료다
-    return [...out, { say: safe ? `${tableWord(s.table)} 자료를 더는 읽지 않음` : t.kind === 'table' ? `이제 ${tableWord(t.table)} 자료를 읽음` : t.kind === 'document' ? '이제 문서를 읽음' : '카드의 종류가 바뀜', wait: !safe }, ...(safe ? others(s, t, ['kind', 'ref', ...DATA_KEYS], 'source의 ') : [])]
+    return [...out, { say: safe ? `${tableWord(s.table)} 자료를 더는 읽지 않음` : t.kind === 'table' ? `이제 ${tableWord(t.table)} 자료를 읽음` : t.kind === 'document' ? '이제 문서를 읽음' : '카드의 종류가 바뀜', wait: !safe }, ...(safe ? others(s, t, ['kind', 'ref', 'of', ...DATA_KEYS], 'source의 ') : [])]
   }
   if (s.to !== t.to) out.push({ say: `바로가기의 갈 곳이 ${quote(s.to)}에서 ${quote(t.to)}으로`, wait: true })
   if (canonical(s.doc) !== canonical(t.doc)) out.push({ say: '보이는 문서가 바뀜', wait: true })
   if (canonical(s.from) !== canonical(t.from)) out.push({ say: t.from === 'end' ? '문서를 끝에서부터 보임' : '문서를 처음부터 보임', wait: true })
-  if (s.kind !== 'table') return [...out, ...others(s, t, ['kind', 'ref', 'to', 'doc', 'from'], 'source의 ')]
+  if (canonical(s.of) !== canonical(t.of)) out.push({ say: t.of === undefined ? '페르소나의 자료가 아니라 이 상황의 자료를 읽음' : '다른 페르소나의 자료를 읽음', wait: true })
+  if (s.kind !== 'table') return [...out, ...others(s, t, ['kind', 'ref', 'of', 'to', 'doc', 'from'], 'source의 ')]
   if (s.table !== t.table) return [...out, { say: `자료가 ${tableWord(s.table)}에서 ${tableWord(t.table)}으로`, wait: true }]
   const { table } = t
-  out.push(...others(s, t, ['kind', 'ref', 'to', ...DATA_KEYS], 'source의 '))
+  out.push(...others(s, t, ['kind', 'ref', 'of', 'to', ...DATA_KEYS], 'source의 '))
   if (canonical(s.order ?? []) !== canonical(t.order ?? [])) out.push({ say: '차례가 바뀜', wait: false })
 
   // 거름: field · is · value가 한 벌. 있던 벌이 하나라도 없어지면 기다린다
@@ -136,7 +138,7 @@ export function changesBetween(before: HomeSection, after: HomeSection): Change[
 // 바뀐 글의 줄 (HC23): 해석한 선언을 같은 차례로 다시 적어 견준다 — 날 파일에 같은 칸이 두 번 있어도 쓰이는 것만 보인다
 const LINES_MAX = 40
 const LINE_MAX = 160
-const KEY_ORDER = ['id', 'title', 'weight', 'source', 'kind', 'ref', 'to', 'doc', 'from', 'table', 'filter', 'field', 'is', 'value', 'order', 'show', 'row', 'label', 'text', 'meta', 'counts', 'by', 'except', 'values', 'alive', 'icon', 'pic', 'color', 'empty', 'activity', 'area', 'note']
+const KEY_ORDER = ['id', 'title', 'weight', 'source', 'kind', 'ref', 'of', 'to', 'doc', 'from', 'table', 'filter', 'field', 'is', 'value', 'order', 'show', 'row', 'label', 'text', 'meta', 'counts', 'by', 'except', 'values', 'alive', 'icon', 'pic', 'color', 'empty', 'activity', 'area', 'note']
 function linesOf(card: unknown): string[] {
   const at = (k: string) => (KEY_ORDER.includes(k) ? KEY_ORDER.indexOf(k) : KEY_ORDER.length)
   const text = JSON.stringify(card, (_k, x: unknown) => (isObj(x) ? Object.fromEntries(Object.keys(x).sort((m, n) => at(m) - at(n) || (m < n ? -1 : 1)).map((k) => [k, x[k]])) : x), 2)
@@ -155,9 +157,12 @@ export function changedLines(before: unknown, after: unknown): string[] {
   return out.length > LINES_MAX ? [...out.slice(0, LINES_MAX).map(cut), `외 ${out.length - LINES_MAX}줄`] : out.map(cut)
 }
 
+// 견줄 앞 모습이 없는 새 카드는 바로 보인다. 페르소나의 자료를 읽는 것(source.of)만 기다린다 (docs/security/security-situations.md SI18)
+export const NEW_DRAWN = '페르소나의 자료를 읽는 새 카드'
+
 // 카드 하나의 판정. basis = 견줄 바탕(사본의 카드, 없으면 같은 id의 기본 카드 — HC21), known = 사본에 있나
 export function judge(basis: HomeSection | undefined, now: HomeSection, known: boolean, baseChanged: boolean): HomeCheck | null {
-  const changes = basis ? changesBetween(basis, now) : []
+  const changes: Change[] = basis ? changesBetween(basis, now) : now.source.of === undefined ? [] : [{ say: NEW_DRAWN, wait: true }]
   const waiting = changes.some((c) => c.wait)
   if (known && !changes.length && !baseChanged) return null
   return {

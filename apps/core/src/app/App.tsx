@@ -3,7 +3,7 @@ import { ShellFrame, WidgetBarProvider } from '@madeleine/shell'
 import { useState, type ComponentType, type ReactNode } from 'react'
 import { createBrowserRouter, Outlet, Route, Routes, useLocation } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { CaptureAddress, CaptureFocusPill, CaptureGate, CaptureShortcut, CaptureToggle, rewriteAddress } from '@madeleine/foundry/capture-view'
+import { CaptureAddress, CaptureFocusPill, CaptureGate, CaptureShortcut, CaptureToggle, coverHrefs, rewriteAddress } from '@madeleine/foundry/capture-view'
 import { MockProvider, TermsProvider } from '@madeleine/foundry/lib'
 import { CellsProvider, ServerCommandProvider } from '@madeleine/foundry/ui'
 import { FocusModeProvider, PersonaListProvider, PersonaPrefsProvider, useFocusState, usePersona, useRememberPersona } from '@madeleine/foundry/persona'
@@ -22,6 +22,7 @@ import { PersonaStatusBar } from '@/widgets/status-bar'
 import { MEMO_BAR_BUTTON_ID, MEMO_DRAWER, MEMO_DRAWER_ID, MEMO_TAB, MemoToggle } from '@/widgets/widget-bar'
 import { Alone, aloneAt } from './alone'
 import { isCaptureReady } from './capture-ready'
+import { quietPath } from './key-quiet'
 import { pageMap } from './map-slot'
 import { PERSONAS } from './personas'
 import { SideGroups } from './side-groups'
@@ -30,6 +31,10 @@ import { BUTTON, FORMS } from './ui-libraries'
 import { PRODUCT_NAME } from '@/shared/config'
 import { START_COMMAND } from '@/shared/config/notice'
 import { ScreenBoundary } from './crash'
+import { SituationsProvider } from '@/entities/situation'
+import { SituationLens, situationRoutes } from './situation'
+import { NewSituation } from '@/widgets/situation-new'
+import { BrunchAsk } from '@/widgets/brunch-ask'
 
 // 다른 화면에 끼우는 조각 (묶음의 선언 — part.ts Pieces): 셸의 바탕 · 구석 · 상태바 · 검색은 여기서, 홈은 HomePiecesProvider로, 설정 · 휴지통은 TOOLS로 내려 준다
 const PIECES = ASSEMBLY.pieces
@@ -97,11 +102,11 @@ function PersonaFrame({ children, Provider: data, inertNav }: { children?: React
             )
           }
           focus={{ focus: mode.focus, opened: mode.opened, attrs }}
-          personaKey={persona.id}
+          personaKey={persona.situation ? 'situation' : persona.id} // 상황의 id는 문서에 적지 않는다
           inertNav={inertNav}
           nav={nav}
           // 옆 패널: 머리 = 깊이 2 고르기 (이름은 정의가 줌: 작업 공간 · 거래소), 몸 = 화면이 준 묶음(선언의 side), 없으면 정의의 SideBody (docs/design/design-persona-switch.md). 폭 손잡이는 시안용 더미 껍데기에는 없다 (#198)
-          side={side ? { label: persona.scope.label, scope: { label: persona.scope.label, items: persona.scope.items, current: scope, addLabel: persona.scope.addLabel }, body: own ? <SideGroups groups={own} pathname={pathname} /> : <Body pathname={pathname} scope={scope} />, width: inertNav ? undefined : sideWidthOf(persona.id) } : null}
+          side={side ? { label: persona.scope.label, scope: { label: persona.scope.label, items: persona.scope.items, current: scope, addLabel: persona.scope.addLabel }, body: own ? <SideGroups groups={own} pathname={pathname} /> : <Body pathname={pathname} scope={scope} />, width: inertNav ? undefined : sideWidthOf(persona.situation ? 'situation' : persona.id) } : null}
           // 위 줄: 메시지 줄(왼쪽, 페르소나 문구) + 탭 줄(오른쪽)을 한 영역으로. 페이지 제목과의 자리는 나중에 한 번 맞춘다
           topBar={
             <>
@@ -120,6 +125,7 @@ function PersonaFrame({ children, Provider: data, inertNav }: { children?: React
                 <Corner key={i} off={inertNav} />
               ))}
               <CaptureFocusPill focus={mode.focus && !inertNav} />
+              {!inertNav && <NewSituation />}
             </>
           }
         >
@@ -127,7 +133,7 @@ function PersonaFrame({ children, Provider: data, inertNav }: { children?: React
           {/* 화면이 그리다 던지면 본문만 안내로 바뀐다 — 셸 · 활동 막대 · 메모는 남는다 (crash.tsx) */}
           {children ?? (
             <ScreenBoundary at={pathname} place="body">
-              <CaptureGate ready={isCaptureReady(pathname, BASES)}>
+              <CaptureGate ready={persona.situation ? isCaptureReady(pathname.replace(/\/+$/, ''), [persona.base], persona.home) : isCaptureReady(pathname, BASES)}>
                 <Outlet />
               </CaptureGate>
             </ScreenBoundary>
@@ -164,14 +170,17 @@ export const screenRoutes = () => {
 function Screens() {
   const { pathname } = useLocation()
   return (
-    <>
+    <SituationLens>
       {/* 갈무리 보기의 주소창: 켬이면 식별자가 든 주소를 촬영용 주소로 바꿔 쓴다 (features/capture-view) */}
       <CaptureAddress />
       {/* 셸 밖 화면이나 셸 자체가 던지면 화면을 덮는 안내 (crash.tsx). 셸 안 화면은 PersonaFrame 안의 경계가 먼저 받는다 */}
       <ScreenBoundary at={pathname} place="cover">
-        <Routes>{screenRoutes()}</Routes>
+        <Routes>
+          {screenRoutes()}
+          {situationRoutes(TOOLS)}
+        </Routes>
       </ScreenBoundary>
-    </>
+    </SituationLens>
   )
 }
 
@@ -179,7 +188,10 @@ function Screens() {
 // (shared/ui/leave.ts, docs/plan/plan-keyword-link-ui.md 받아들이는 조건 6). 읽기(loader)는 쓰지 않는다
 const router = createBrowserRouter([{ path: '*', element: <Screens /> }])
 // 갈무리 보기: 앱 안 이동이 이력에 넣은 실제 주소 · 켜기 전 이력 칸으로 뒤로 · 앞으로 간 주소를 그 자리에서 촬영용 주소로 덮는다 (React가 다시 그리기 전에 — features/capture-view)
-if (EDITION.capture) router.subscribe(({ location }) => rewriteAddress(location))
+if (EDITION.capture) {
+  coverHrefs(router)
+  router.subscribe(({ location }) => rewriteAddress(location))
+}
 
 // 실제 화면의 폼은 모두 한 라이브러리로 (ui-base.ts — 지금 Vaadin, #142 걸음 5). 폼은 고칠 때 쓸 칸을 다 받아서 쓴다 (CellsProvider — shared/ui/cells.tsx).
 // 바깥의 어댑터는 그 길을 안 쓰는 자리(시안의 폼)와 보기가 쓴다
@@ -191,13 +203,17 @@ export function App() {
           {/* 갈무리 보기 단축키 — 앱 어디서나 (껍데기 밖 /memo도) */}
           <CaptureShortcut />
           <PersonaListProvider value={PERSONAS}>
-            <PersonaPrefsProvider>
+            {/* 떠 있는 앱의 페이지는 페르소나가 없다 — 그 페이지에서 다른 화면으로 가는 길도 없어 처음 주소만 본다 */}
+            <PersonaPrefsProvider off={quietPath(window.location.pathname)}>
               <HomePiecesProvider value={HOME_PIECES}>
                 <DocSearchProvider value={PIECES.search.docs ?? null}>
                   <TermsProvider value={EDITION.terms}>
                     {/* 앱 서버에 닿지 못할 때의 안내가 보일 다시 켜는 명령 (foundry ServerDown) */}
                     <ServerCommandProvider value={START_COMMAND}>
-                      <RouterProvider router={router} />
+                      <SituationsProvider off={quietPath(window.location.pathname)}>
+                        <RouterProvider router={router} />
+                        <BrunchAsk />
+                      </SituationsProvider>
                     </ServerCommandProvider>
                   </TermsProvider>
                 </DocSearchProvider>

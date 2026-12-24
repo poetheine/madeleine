@@ -53,6 +53,18 @@ export const ICONS = {
     ],
     active: 'filled',
   },
+  books: {
+    from: 'lucide@1.86.0/library',
+    group: 'thing',
+    label: '꽂힌 책',
+    tags: ['책장', '서가', '읽은 책'],
+    default: [
+      ['path', { d: 'm16 6 4 14' }],
+      ['path', { d: 'M12 6v14' }],
+      ['path', { d: 'M8 8v12' }],
+      ['path', { d: 'M4 4v16' }],
+    ],
+  },
   briefcase: {
     from: 'lucide@1.86.0/briefcase-business',
     group: 'thing',

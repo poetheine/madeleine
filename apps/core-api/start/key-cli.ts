@@ -9,13 +9,16 @@ import { DbStop } from '@madeleine/db/db-stop'
 import { PUBLIC } from '@madeleine/db/user-folder'
 import { callPathOk } from '../src/gate/key.ts'
 import { addOnce, agentFile, keysDirOf, keyStore, readSecret, resetAll, type SiteId } from '../src/gate/key-store.ts'
-import { SITES } from '../src/site.ts'
+import { sayOpenOf, SITES } from '../src/site.ts'
 
 const METHODS = ['GET', 'HEAD', 'POST', 'PATCH', 'PUT', 'DELETE']
 
 export const USAGE = PUBLIC
   ? '쓰는 법: pnpm open · pnpm key --reset · pnpm api <방법> <길> [본문 JSON | -]'
   : '쓰는 법: node apps/core-api/start/key-cli.ts --author|--team open | key --reset | api <방법> <길> [본문 JSON | -]'
+
+// 웹 터미널은 받은 사람의 판에 아직 없다 (docs/spec/spec-message-input.md 6-5절 P2)
+export const terminals = (site: SiteId) => `\n  켜 둔 앱에 열려 있던 터미널도 10여 초 안에 모두 끝난다. 대화는 남아 있어 ${sayOpenOf(site) ? '세션 이력에서 다시 이어 열 수 있다' : '터미널에서 claude --resume으로 잇는다'}`
 
 const BODY_MAX = 1024 * 1024
 async function stdinText(): Promise<string> {
@@ -84,7 +87,7 @@ export async function main(argv: string[]): Promise<number> {
   }
   if (cmd === 'key' && rest.length === 1 && rest[0] === '--reset') {
     const r = resetAll(store())
-    console.log(`열쇠를 모두 물렀다: 브라우저 ${r.seats}곳${r.agent ? ' · 에이전트 열쇠는 새 값으로' : ''}${r.voice ? ' · 재생기 열쇠는 새 값으로' : ''}. 켜 둔 앱은 바로 옛 열쇠를 받지 않는다`)
+    console.log(`열쇠를 모두 물렀다: 브라우저 ${r.seats}곳${r.agent ? ' · 에이전트 열쇠는 새 값으로' : ''}${r.voice ? ' · 재생기 열쇠는 새 값으로' : ''}. 켜 둔 앱은 바로 옛 열쇠를 받지 않는다${PUBLIC ? '' : terminals(site)}`)
     return 0
   }
   if (cmd === 'api' && (rest.length === 2 || rest.length === 3)) {

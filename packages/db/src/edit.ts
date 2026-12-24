@@ -3,9 +3,9 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { Db, Exec } from './client.ts'
 import { ImportStop } from './book-check.ts'
-import { EditError } from './edit-error.ts'
+import { EditError, OvertakenError } from './edit-error.ts'
 import { edits, groups, posts } from './schema.ts'
-import type { PlaceName } from './book-places.ts'
+import { SHELF_NAME, type PlaceName } from './book-places.ts'
 import type { Json, JsonObject } from './writing.ts'
 
 export const CHECK_VALUES = [null, 'agree', 'disagree', 'hold'] as const
@@ -24,10 +24,17 @@ function onlyKeys(body: unknown, allowed: string[]): Record<string, unknown> {
 const withKey = (keys: string[], key: string) => (keys.includes(key) ? keys : [...keys, key])
 
 // 글: description · checks.facts · checks.metaphor
+// was = 부른 쪽이 읽었던 메모 (고를 수 있는 칸, #177). 주면 지금 값과 견줘 다를 때 아무것도 바꾸지 않고 409. 없음(null)과 빈 글('')은 다른 값이다.
+// 주지 않으면 견주지 않는다 (글 화면). 지금 값이 이미 보낸 값과 같으면 덮을 것이 없으니 멈추지 않는다 (답을 못 받고 다시 누른 때)
 export async function updatePost(db: Db, bookId: string, key: string, body: unknown) {
-  const patch = onlyKeys(body, ['description', 'checks'])
+  const patch = onlyKeys(body, ['description', 'checks', 'was'])
+  const was = 'was' in patch ? onlyKeys(patch.was, ['description']).description : undefined
+  if ('was' in patch) {
+    if (was !== null && typeof was !== 'string') throw new EditError(400, 'was.description은 글자 또는 null')
+    if (!('description' in patch)) throw new EditError(400, 'was는 description과 함께 보낸다')
+  }
   return db.transaction(async (tx) => {
-    const [row] = await tx.select().from(posts).where(and(eq(posts.bookId, bookId), eq(posts.key, key)))
+    const [row] = await tx.select().from(posts).where(and(eq(posts.bookId, bookId), eq(posts.key, key))).for('update') // 견주기와 쓰기 사이에 다른 고침이 끼지 않게
     if (!row) throw new EditError(404, `없는 글: ${bookId}/${key}`)
     const changes: Change[] = []
     const set: Partial<typeof posts.$inferInsert> = {}
@@ -38,6 +45,7 @@ export async function updatePost(db: Db, bookId: string, key: string, body: unkn
       if (v !== null && typeof v !== 'string') throw new EditError(400, 'description은 글자 또는 null')
       const next = typeof v === 'string' && v.trim() === '' ? null : (v as string | null)
       if (next && next.length > DESCRIPTION_MAX) throw new EditError(400, `description은 ${DESCRIPTION_MAX}자까지`)
+      if (was !== undefined && was !== row.description && next !== row.description) throw new OvertakenError({ description: row.description })
       if (next !== row.description) {
         changes.push({ target: `post:${key}`, field: 'description', before: row.description, after: next })
         set.description = next
@@ -180,5 +188,5 @@ export async function dropEdits(db: Db, bookId: string, target: string, field: s
 // 같은 id의 책이 두 자리에 있으면 DB의 고침이 누구의 것인지 모른다 → 값이 파일과 같아도 멈춘다 (docs/security/security-first-book.md FB19)
 export async function stopOnClash(tx: Exec, bookId: string) {
   const open = await tx.select({ id: edits.id }).from(edits).where(and(eq(edits.bookId, bookId), isNull(edits.settledAt)))
-  if (open.length) throw new ImportStop('clash', `같은 id의 책이 원고 폴더와 책장에 둘 있고, 화면에서 고친 것이 ${open.length}개 있어 멈췄다 (id가 겹친다). 어느 책의 고침인지 알 수 없다. 책장 목록의 id와 폴더 이름을 바꾸고 다시 들인다`)
+  if (open.length) throw new ImportStop('clash', `같은 id의 책이 원고 폴더와 ${SHELF_NAME}에 둘 있고, 화면에서 고친 것이 ${open.length}개 있어 멈췄다 (id가 겹친다). 어느 책의 고침인지 알 수 없다. ${SHELF_NAME} 목록의 id와 폴더 이름을 바꾸고 다시 들인다`)
 }

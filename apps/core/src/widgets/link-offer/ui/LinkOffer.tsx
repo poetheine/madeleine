@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react
 import { canCapture, type CapturePlan } from '@madeleine/db/capture'
 import { webPlaceOf } from '@madeleine/db/home'
 import { Button } from '@madeleine/foundry/ui'
+import { SituationChecks, useInto } from '@/entities/situation'
 import { useLinkOffer } from '../model/useLinkOffer'
 import type { Over } from '../model/useNear'
 import './link-offer.css'
@@ -25,7 +26,8 @@ const HEADS = { new: '링크로 저장할 수 있다', restored: '휴지통에 �
 
 export function LinkOffer({ toField, look, ...rest }: LinkOfferProps) {
   const box = useRef<HTMLDivElement>(null)
-  const { offer, stop, say, lost, done, busy, save, undo } = useLinkOffer({ ...rest, box })
+  const into = useInto()
+  const { offer, waits, stop, say, lost, done, busy, save, undo } = useLinkOffer({ ...rest, box, into })
   const id = useId()
   const { over } = rest
   // 누른 단추가 사라지는 일 — 초점이 본문으로 떨어지지 않게. 그사이 다른 곳으로 갔으면 따라가지 않는다
@@ -51,6 +53,9 @@ export function LinkOffer({ toField, look, ...rest }: LinkOfferProps) {
   }
   const plan = offer?.plan
   const can = plan && canCapture(plan)
+  const more = plan ? plan.labels.length + plan.fresh.length : 0
+  const held = plan?.was?.situationIds ?? [] // 이미 담겨 있는 것은 여기서 빼지 않는다
+  const adds = into.ids.filter((s) => !held.includes(s))
   const head = plan ? (plan.how ? `${HEADS[plan.how]} · ${plan.place}` : plan.why) : stop
   const shown = can ? 'offer' : done ? 'done' : over && (head || say) ? 'note' : undefined
 
@@ -70,7 +75,7 @@ export function LinkOffer({ toField, look, ...rest }: LinkOfferProps) {
   return (
     <div className="link-offer" ref={box} data-over={over ? true : undefined} data-state={shown}>
       <div className="link-offer__box">
-        {can && <Button label={plan.how === 'had' ? '레이블만 더하기' : '링크로 저장'} kind="primary" data-offer-save disabled={busy} describedBy={id} onClick={() => void press()} />}
+        {can && <Button label={plan.how !== 'had' ? (plan.situationIds.length ? '저장하고 담기' : '링크로 저장') : !plan.situationIds.length ? '레이블만 더하기' : more ? '레이블 더하고 담기' : '상황에 담기'} kind="primary" data-offer-save disabled={busy || waits} describedBy={id} onClick={() => void press()} />}
         {!can && done && (
           <div className="link-offer__acts">
             <Button label="되돌리기" data-offer-undo disabled={busy} onClick={() => void back()} />
@@ -81,8 +86,11 @@ export function LinkOffer({ toField, look, ...rest }: LinkOfferProps) {
           <div role="status">
             {say && <p>{say}</p>}
             {head && <p className="link-offer__head">{head}</p>}
+            {/* 스위치는 굴려야 보일 수 있다 → 무엇에 담기는지는 늘 보이는 여기에. 껐을 때도 한 줄이라 아래가 움직이지 않는다 */}
+            {plan?.how && into.situations.length > 0 && <p>{adds.length ? `${into.namesOf(adds)}에 담긴다` : '상황에 담지 않는다'}</p>}
           </div>
           {lost && <p className="link-offer__note">앞의 글 {lost}</p>}
+          {plan?.url && <SituationChecks legend="담을 상황" of={into.situations} has={(s) => held.includes(s) || into.ids.includes(s)} noteOf={(s) => (held.includes(s) ? '이미 담겨 있다' : s === into.here ? '지금 여기' : '')} onFlip={(s) => !held.includes(s.id) && into.flip(s.id)} />}
           {plan?.how && <Inside plan={plan} can={!!can} />}
         </div>
       </div>

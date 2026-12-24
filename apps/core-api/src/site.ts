@@ -1,6 +1,7 @@
 // 사이트 둘 (docs/spec/spec-two-sites.md). 번호는 ports.ts에. 화면(vite.config.ts · shared/config) · API · scripts/site.mjs가 같이 읽는다.
 // author = 쓰는 사이트(빌드한 화면, 감시 없음) · team = 개발 사이트(개발 서버, 감시). 고르는 값은 환경 변수 MADELEINE_SITE 하나, 안 적으면 team.
 // 값과 순수 함수만 둔다 — 브라우저 묶음에도 들어가므로 process를 쓰지 않는다
+import { PUBLIC } from '@madeleine/db/user-folder'
 import { movePorts, PORTS } from './ports.ts'
 
 export type Site = { readonly id: 'author' | 'team'; readonly web: number; readonly api: number }
@@ -31,3 +32,7 @@ export function siteOf(raw: string | undefined): Site {
 const NAMES = ['127.0.0.1', 'localhost']
 export const originsOf = (site: Site) => new Set(NAMES.map((n) => `http://${n}:${site.web}`))
 export const hostsOf = (site: Site) => new Set([site.web, site.api].flatMap((port) => NAMES.map((n) => `${n}:${port}`)))
+
+// 셸 없이 띄우는 Claude Code와 그 글 칸을 여는 사이트 (이슈 #59 걸음 2, docs/spec/spec-message-input.md 6-11절). 여는 자리는 여기 하나다.
+// 받은 사람의 판은 사이트 이름이 같아도 닫혀 있다 (docs/security/security-message-input.md 11-6절)
+export const sayOpenOf = (site: string): boolean => !PUBLIC && (site === 'team' || site === 'author')

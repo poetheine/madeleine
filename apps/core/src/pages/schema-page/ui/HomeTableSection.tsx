@@ -4,7 +4,7 @@ import type { HomeRowShow, HomeSection, PageSchema } from '@schemas/page-schema'
 import { DATA_CHANGED, type Row } from '@/entities/page-data'
 import { useFetch } from '@madeleine/foundry/api'
 import { formatKst, loremTitle, rngFor, useMock } from '@madeleine/foundry/lib'
-import { usePersona } from '@madeleine/foundry/persona'
+import { usePersona, usePersonas } from '@madeleine/foundry/persona'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { countFor, sortByOptions, type HomeRowsState } from '@/widgets/persona-home'
 import { display, mockRow, useResolvedCells } from '@/widgets/schema-views'
@@ -32,14 +32,16 @@ export function HomeTableSection({ section, page, today, fit, show: draw }: Prop
   // 보일 칸만 옵션을 푼다 (홈에 안 보이는 칸의 표는 읽지 않음)
   const cells = useResolvedCells({ cells: used } as PageSchema, seed)
   const persona = usePersona()
-  const own = persona.homeReads?.[source.table ?? '']
+  const personas = usePersonas()
+  const of = source.of // 상황의 카드가 끌어온 자료면 그 페르소나의 읽는 길과 렌즈로
+  const own = (of === undefined ? persona : personas.find((p) => p.id === of))?.homeReads?.[source.table ?? '']
   // 페르소나의 읽는 길(own)은 씨앗을 받아 이미 바뀐 글을 돌려준다 — 받은 때의 씨앗을 함께 쥐고, 지금 씨앗과 다르면(갈무리 보기를 막 켜고 끔) 다시 읽는 동안 줄을 그리지 않는다.
   // useFetch는 그린 뒤에야 "읽는 중"으로 바뀌어, 켜는 순간 앞서 받은 실제 줄이 한 번 그려졌다
   const key = JSON.stringify([source, today, own ? seed : null])
   const { state: read, reload } = useFetch(
     async () => {
       const rows = own && ((await own(seed)) as Row[])
-      return { ...(rows ? { rows, counted: [], count: rows.length } : await readSection(section, today, persona.id)), seed, at: new Date(), key }
+      return { ...(rows ? { rows, counted: [], count: rows.length } : await readSection(section, today, of ?? persona.id)), seed, at: new Date(), key }
     },
     [key],
   )

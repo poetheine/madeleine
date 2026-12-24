@@ -1,0 +1,18 @@
+/* 상황의 표시 (HeldMarks.tsx). position: relative — 안의 화면 읽기 글(.sr-only, absolute)이 목록 칸 밖으로 새지 않게 (label.css와 같음) */
+.sit-badge { flex: none; box-sizing: border-box; min-width: var(--label-chip-h); padding: 0 2px; border: 1px solid var(--text); border-radius: var(--radius-small); background: var(--panel); color: var(--text); font-size: var(--font-2xs); font-weight: 600; line-height: 1.3; text-align: center; white-space: nowrap; }
+.sit-marks { position: relative; display: inline-flex; flex-wrap: nowrap; gap: var(--space-2); margin-right: var(--space-2); vertical-align: middle; }
+.sit-held { display: inline-flex; align-items: center; gap: 4px; height: var(--label-chip-h); color: var(--text); font-size: var(--font-2xs); white-space: nowrap; }
+.sit-held__name { max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+
+/* 켜고 끄는 칸 (SituationChecks.tsx) */
+.sit-checks { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); min-width: 0; margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-box); font-size: var(--font-xs); }
+.sit-checks > legend { padding: 0 var(--space-1); font-weight: 600; }
+.sit-checks label { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--control-h-sm); overflow-wrap: anywhere; }
+.sit-checks small { color: var(--muted); }
+
+/* 이름을 적는 칸 (만드는 창 · 모든 상황) */
+.sit-field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; font-size: var(--font-xs); font-weight: 600; }
+.sit-field input { box-sizing: border-box; width: 100%; min-height: var(--control-h); padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-small); background: var(--panel); color: var(--text); font: inherit; font-size: var(--font-sm); font-weight: 400; }
+.sit-new { display: flex; flex-direction: column; gap: var(--space-3); }
+.sit-new p { margin: 0; }
+.sit-new a { color: var(--accent); }

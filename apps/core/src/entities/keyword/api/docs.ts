@@ -8,5 +8,5 @@ export const searchDocs = (terms: string[], signal?: AbortSignal) => {
   return getJson<DocSearch>(`/api/docs/search?${params}`, signal)
 }
 
-// 결과를 누르면 열 문서 사이트 주소 (VitePress cleanUrls: .md를 뗀다 · 맨 위 README.md → /)
-export const docUrl = (site: string, path: string) => site + (path === 'README.md' ? '' : path.replace(/\.md$/, ''))
+// 결과를 누르면 열 문서의 주소: 같은 사이트의 /docs/ (.md를 뗀다 · 맨 위 README.md는 첫 쪽)
+export const docUrl = (path: string) => `/docs/${path === 'README.md' ? '' : path.replace(/\.md$/, '').split('/').map(encodeURIComponent).join('/')}`

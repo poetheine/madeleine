@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "meta": { "updated": "2026-12-23", "note": "지어낸 예시. 작가가 고를 것만 있다" },
+  "posts": [
+    { "seq": 1, "order": "본문 1", "title": "등대지기의 달력", "post": 12, "key": "letter-12", "tasks": {} },
+    { "seq": 2, "order": "본문 2", "title": "바람이 바뀌는 시각", "post": 15, "key": "letter-15", "tasks": {} }
+  ],
+  "choices": [
+    {
+      "id": "Q5",
+      "title": "섬 이름의 표기",
+      "why": "세 글이 같은 섬을 다르게 적는다.",
+      "options": [{ "key": "가", "label": "붙여 쓴다" }, { "key": "나", "label": "띄어 쓴다" }],
+      "pick": "가",
+      "pickWhy": "앞 책이 그렇게 썼다.",
+      "posts": [],
+      "must": true,
+      "state": "settled",
+      "answer": { "key": "나", "label": "띄어 쓴다", "date": "2026-12-20" }
+    },
+    {
+      "id": "Q9",
+      "title": "물결 그림을 넣을까",
+      "options": [{ "key": "A", "label": "넣는다" }, { "key": "B", "label": "넣지 않는다" }],
+      "pick": null,
+      "posts": [],
+      "must": false,
+      "state": "held",
+      "answer": null
+    },
+    { "id": "Q10", "title": "다시 볼 대목", "posts": [{ "post": 15, "key": "letter-15" }], "state": "waiting", "hidden": true },
+    {
+      "id": "Q8",
+      "title": "덧붙임의 자리",
+      "why": "뒤붙이가 길어진다.",
+      "options": [{ "key": "가", "label": "글 끝에 둔다" }, { "key": "나", "label": "책 끝에 모은다" }],
+      "pick": "나",
+      "pickWhy": "읽던 흐름이 끊기지 않는다.",
+      "posts": [],
+      "must": false,
+      "state": "waiting"
+    },
+    {
+      "id": "Q7",
+      "title": "둘째 장의 순서",
+      "why": "두 글이 서로를 앞선 글이라고 부른다.",
+      "options": [
+        { "key": "가", "label": "그대로 둔다" },
+        { "key": "나", "label": "12를 15 뒤로 옮긴다" },
+        { "key": "다", "label": "15의 한 문장을 고친다" }
+      ],
+      "pick": "나",
+      "pickWhy": "글을 고치지 않고 풀린다.",
+      "posts": [{ "post": 12, "key": "letter-12" }, { "post": 15, "key": "letter-15" }],
+      "must": true,
+      "state": "waiting",
+      "answer": null
+    }
+  ]
+}

@@ -64,7 +64,8 @@ export function assembler(app: Hono<any, any, any>) {
       if (door.kind === 'inside' && !INSIDE_ROUTES.includes(route)) stop('문을 길 안에만 둘 수 있는 길이 아니다')
       if (door.kind === 'opened' || door.kind === 'pressed' || door.kind === 'switched') {
         if (typeof door.deny !== 'function' || typeof door.shape !== 'function') stop('판정이나 길의 꼴이 없다')
-        if (door.team !== 'never' && ![...part.env, ...(part.teamEnv ?? [])].includes(door.team)) stop(`개발 사이트에서 여는 변수 ${door.team}을 묶음의 환경 변수에 적지 않았다`)
+        if (door.team === 'always' && door.kind !== 'opened') stop('개발 사이트에서 늘 여는 것은 읽기뿐이다')
+        if (door.team !== 'never' && door.team !== 'always' && ![...part.env, ...(part.teamEnv ?? [])].includes(door.team)) stop(`개발 사이트에서 여는 변수 ${door.team}을 묶음의 환경 변수에 적지 않았다`)
       }
     }
   }

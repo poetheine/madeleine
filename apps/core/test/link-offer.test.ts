@@ -27,7 +27,7 @@ const { PersonaListProvider } = (await import('@madeleine/foundry/persona')) as 
 
 const ROAD = '/api/data/portal.links/capture'
 const A = 'https://mock.example/a'
-const planOf = (over: object = {}) => ({ how: 'new', why: null, url: A, place: 'mock.example', id: null, name: '', note: '', labels: [], fresh: [], was: null, left: [], risky: false, ...over })
+const planOf = (over: object = {}) => ({ how: 'new', why: null, url: A, place: 'mock.example', id: null, name: '', note: '', labels: [], fresh: [], situationIds: [], was: null, left: [], risky: false, ...over })
 const tick = (ms = 0) => act(() => new Promise((r) => setTimeout(r, ms)))
 
 type Call = { path: string; body: Any; signal?: AbortSignal; answer: (v: unknown, status?: number) => Promise<void>; drop: () => Promise<void> }

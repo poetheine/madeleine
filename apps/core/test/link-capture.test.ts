@@ -19,7 +19,7 @@ import { LABS, openLab, TAGS, type LabDb } from './db-lab'
 const label = (id: number, name: string, deletedAt: string | null = null): PlanLabel => ({ id, name, nameKey: normalizeName(name), deletedAt })
 const LABELS = [label(1, 'Clay'), label(2, 'Kiln'), label(3, '읽을거리', '2026-12-16T00:00:00Z'), label(4, '느린 아침'), label(5, '느린_아침')]
 const URL_A = 'https://mock.example/a'
-const link = (over: Partial<CaptureLink> = {}): CaptureLink => ({ id: 7, url: URL_A, label: '', note: '', labelIds: [], origin: 'hand', deletedAt: null, ...over })
+const link = (over: Partial<CaptureLink> = {}): CaptureLink => ({ id: 7, url: URL_A, label: '', note: '', labelIds: [], situationIds: [], origin: 'hand', deletedAt: null, ...over })
 const plan = (text: string, l: CaptureLink | null = null, all = LABELS) => planCapture(text, l, all)
 
 describe('주소 찾기 (LC3 · LC4)', () => {
@@ -113,7 +113,7 @@ describe('이렇게 저장된다 (LC2 · LC6 · LC8)', () => {
   it('휴지통의 링크: 친 이름이 있으면 바꾸고, 메모는 비었을 때만 채운다. 함께 살아나는 것을 담는다', () => {
     const gone = link({ label: '옛 이름', note: '옛 메모', labelIds: [1, 3], deletedAt: '2026-12-16T00:00:00Z' })
     const p = plan(`${URL_A} 새 이름`, gone)
-    expect([...pick(p), p.was]).toEqual(['restored', '새 이름', '', [], [], 0, { name: '옛 이름', note: '옛 메모', received: false, labels: [{ id: 1, name: 'Clay', trashed: false }, { id: 3, name: '읽을거리', trashed: true }] }])
+    expect([...pick(p), p.was]).toEqual(['restored', '새 이름', '', [], [], 0, { name: '옛 이름', note: '옛 메모', received: false, labels: [{ id: 1, name: 'Clay', trashed: false }, { id: 3, name: '읽을거리', trashed: true }], situationIds: [] }])
     expect(pick(plan(`${URL_A}\n하나\n둘`, gone))).toEqual(['restored', '', '', [], [], 1])
     expect(pick(plan(`${URL_A}\n하나\n둘`, { ...gone, note: '' }))).toEqual(['restored', '', '하나\n둘', [], [], 0])
   })

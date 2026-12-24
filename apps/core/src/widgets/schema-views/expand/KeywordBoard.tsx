@@ -5,14 +5,18 @@ import { getKeywordLinks, getLinks, match, renameHints, sameTerm, SEARCH_TEMPLAT
 import { filterSummary, LabelChips, labelsOfRow, type LabelFilter } from '@/entities/label'
 import { createRow, getRows, type Row } from '@/entities/page-data'
 import { formatKst } from '@madeleine/foundry/lib'
-import { usePersona } from '@madeleine/foundry/persona'
-import { ScrollArea, useLeaveGuard } from '@madeleine/foundry/ui'
+import { HeldMarks, SituationChecks, useInto } from '@/entities/situation'
+import { useOwnPersona, usePersona } from '@madeleine/foundry/persona'
+import { failedRead, stamp, useReachAgain, type FailedRead } from '@madeleine/foundry/api'
+import { ReadFailed, Reads, ScrollArea, useLeaveGuard } from '@madeleine/foundry/ui'
 import { announceChange, display, mockRow, type ResolvedCell } from '../lib'
 import { Pager, usePageSize } from '../Pager'
 import { bandText, holdOnClick, keepOrder, move, pageAfterResize, pageHolding, pageOf, pickText, rotate, topOf, type Page } from '../paging'
 import { CONVEYOR_KEYS, useConveyorBox } from './conveyor'
 import { Detail, heldBelow } from './DetailBar'
 import { countsOf, DocPreview, Expansion, SearchList, useHasDocs, type LinkData } from './Expansion'
+import { HeldScopeButtons, useHeldScope } from './heldScope'
+import { HeldIn, heldMarksOf, PickButton, PickPanel, PickSaid, usePicking } from './picking'
 import { FindBox } from './FindBox'
 import { useLabelFilter } from './labelFilter'
 import { LabelFilterRow } from './LabelFilterRow'
@@ -48,7 +52,7 @@ function viaText(q: string, m: Match): string {
 
 export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
   const base = useId().replace(/:/g, '')
-  const personaBase = usePersona().base
+  const personaBase = useOwnPersona().base // 설정으로 가는 고리에 쓴다 — 상황에는 설정이 없다
   const table = page.source.table
   const hasDocs = useHasDocs() // 검색 묶음이 없는 판에서는 문서 덩이를 그리지 않는다
   const parts = useMemo(() => EXPAND_PARTS.filter((p) => page.expand?.includes(p)), [page.expand])
@@ -63,9 +67,10 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
   // 레이블 · 거르기 · 주소 ?labels= (링크 화면과 함께 쓰는 길 — labelFilter.ts)
   const lf = useLabelFilter(wantsLabels, seed)
   const { shownLabels, filter, filtering, filterKey, fetchLabels, receive } = lf
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<FailedRead | null>(null)
   const loaded = useRef<Row[] | null>(null)
   const load = useCallback(async () => {
+    const asked = stamp()
     try {
       const [now, links, keywordLinks, lbs] = await Promise.all([
         getRows(table, { order: page.source.order }),
@@ -82,18 +87,20 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
       setLoadError(null)
       return r
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : String(e))
+      setLoadError(failedRead(e, asked))
       return null
     }
   }, [table, orderKey, wantsLinks, fetchLabels]) // eslint-disable-line react-hooks/exhaustive-deps -- order는 orderKey로 · receive는 늘 같다
   useEffect(() => {
     void load()
   }, [load])
+  useReachAgain(!!loadError?.unreachable && !rows, load)
 
   const [q, setQ] = useState('')
   const [openId, setOpenId] = useState<number | null>(null)
   const [activeKey, setActiveKey] = useState<string | null>(null)
-  const [notice, setNotice] = useState('')
+  const [noted, setNotice] = useState('')
+  const notice = mocked ? '' : noted // 갈무리 보기를 켜면 떠 있던 알림도 가린다 — 상황의 이름이 들어 있을 수 있다 (security-situations.md SI9)
   const [busy, setBusy] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const detailRef = useRef<HTMLElement>(null)
@@ -111,10 +118,20 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
     }
     return out
   }, [linkData])
-  const matches = q.trim() ? match(q, keywords, (k) => labelsById.get(k.id) ?? []) : null
+  const scope = useHeldScope(rows ?? [])
+  // 담긴 것만 볼 때도 찾기는 전체에서 — 이미 있는 키워드를 새로 더하라고 하지 않게
+  const everywhere = q.trim() ? match(q, keywords, (k) => labelsById.get(k.id) ?? []) : null
+  const matches = everywhere?.filter((m) => scope.keeps(m.keyword.id)) ?? null
   // 레이블 거르기: 찾는 말 그리고 레이블 (둘 다 맞는 줄). 거르는 곳은 화면 — 모든 줄을 이미 받아 온다 (8-3절)
-  const found = matches ? matches.map((m) => m.keyword) : keywords
+  const found = matches ? matches.map((m) => m.keyword) : keywords.filter((k) => scope.keeps(k.id))
   const visible = filtering ? found.filter((k) => lf.keeps(k.labelIds ?? [])) : found
+  const ids = visible.map((k) => k.id)
+  const nameOf = (id: number) => keywords.find((k) => k.id === id)?.term ?? `${id}번`
+  const focusList = () => document.getElementById(`${base}-list`)?.focus({ preventScroll: true })
+  const picking = usePicking({ table, rows: rows ?? [], nameOf, load, ids, opened: openId !== null, mocked, focusList })
+  const persona = usePersona()
+  const into = useInto()
+  const rowById = useMemo(() => new Map((rows ?? []).map((r) => [r.id, r])), [rows])
   const setFilter = (f: LabelFilter) => {
     lf.setFilter(f)
     // 컨베이어 (#78 정한 것 9): 거르기를 바꾸면 결과 첫 줄이 맨 위 · 1쪽
@@ -122,13 +139,18 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
     setActiveKey(null)
     setAnchor(null)
   }
+  const setAll = (to: boolean) => {
+    scope.setAll(to)
+    setPageNo(1)
+    setActiveKey(null)
+    setAnchor(null)
+  }
   const exists = q.trim() ? sameTerm(q, keywords) : undefined
   // 링크 이름과 같음은 키워드와 같음이 아니므로 더하기를 가리지 않는다
-  const showNew = !!q.trim() && !exists && !(matches && matches[0]?.rank === 0 && matches[0].via !== 'link')
+  const showNew = !picking.on && !!q.trim() && !exists && !(everywhere && everywhere[0]?.rank === 0 && everywhere[0].via !== 'link')
   // 쪽: 찾기는 늘 전체에서, 자르는 것은 맨 끝. 새 줄은 1쪽에만
   const [size, setSize] = usePageSize(table)
   const [pageNo, setPageNo] = useState(1)
-  const ids = visible.map((k) => k.id)
   const view = pageOf(visible, pageNo, size)
   const newHere = showNew && view.page === 1
   const items = (newHere ? [NEW] : []).concat(view.items.map((k) => String(k.id)))
@@ -145,7 +167,7 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
   const topKey = items[topIndex]
   const conv = rotate(items, topIndex)
   const lead = newHere ? 1 : 0 // 1쪽의 새 줄은 번호가 없다
-  useEffect(() => setAnchor(null), [view.page, size, q, filterKey])
+  useEffect(() => setAnchor(null), [view.page, size, q, filterKey, scope.only])
   const [pick, setPick] = useState('') // 고를 때마다 읽어 줄 글 (화면에는 안 보임)
   const announce = (key: string, p: Page<Keyword>, turned: boolean) => {
     if (key === NEW) return setPick(`「${q.trim()}」 새 키워드로 더하기`)
@@ -159,7 +181,7 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
   // 맨 위 줄이 바뀌면 칸을 처음으로 (휠로 내렸어도 고른 줄이 맨 위). 그 자리에서 누른 때는 맨 위 줄이 그대로라 굴린 자리를 지킨다
   useLayoutEffect(() => {
     if (boxed()) rollTop()
-  }, [topKey, view.page, size, q, filterKey, bodyH]) // eslint-disable-line react-hooks/exhaustive-deps -- 맨 위 줄 · 쪽 · 찾기 · 거르기가 바뀐 때만
+  }, [topKey, view.page, size, q, filterKey, scope.only, bodyH]) // eslint-disable-line react-hooks/exhaustive-deps -- 맨 위 줄 · 쪽 · 찾기 · 거르기가 바뀐 때만
   // 쌓인 좁은 화면: 활성 줄이 보이게 (상세의 앞뒤 단추를 누르는 중이면 그대로 — 단추가 달아나지 않게)
   useEffect(() => {
     if (!active || boxed() || heldBelow(detailRef.current)) return
@@ -194,7 +216,12 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
   const [round, setRound] = useState(0) // 버리면 하나 올려 상세를 새로 그린다
   const guard = useLeaveGuard(() => setRound((n) => n + 1))
   const { ask } = guard
-  const [said, setSaid] = useState('') // 저장 · 붙이기 알림 (상세의 머리에)
+  const [heard, setSaid] = useState('') // 저장 · 붙이기 알림 (상세의 머리에)
+  const said = mocked ? '' : heard
+  // 담는 사이 다른 줄로 옮겼으면 그 줄의 알림으로 읽히지 않게 화면 머리에 (링크 화면과 같음)
+  const openNow = useRef(openId)
+  openNow.current = openId
+  const sayOf = (k: Keyword) => (m: string) => (openNow.current === k.id ? setSaid(m) : onMessage(`${k.term}: ${m}`))
   const open = (id: number | null) => {
     setOpenId(id)
     setSaid('')
@@ -274,6 +301,7 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
       void load().then((r) => !r?.some((x) => x.id === wanted) && setWanted((w) => (w === wanted ? null : w)))
       return
     }
+    if (scope.show(rows.find((r) => r.id === wanted))) return // 담긴 것이 아니면 전부로 바꾼 뒤에
     const at = pageHolding(keywords.map((k) => k.id), wanted, size) ?? 1
     if (openId !== wanted || q || view.page !== at) {
       setPageNo(at)
@@ -288,7 +316,7 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
     if (document.activeElement === document.body) inputRef.current?.focus({ preventScroll: true })
     setActiveKey(String(wanted))
     setWanted(null)
-  }, [wanted, rows, openId, q, base, load, keywords, size, view.page])
+  }, [wanted, rows, openId, q, base, load, keywords, size, view.page, scope.only]) // eslint-disable-line react-hooks/exhaustive-deps -- scope는 고른 것만
 
   useEffect(() => {
     if (!arrived || !rows) return
@@ -302,9 +330,13 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
       open(openId === id ? null : id)
     })
   // 줄을 누르면 그 자리에서 고른다 — 맨 위 줄은 그대로, 다음 키에 굴린다 (정한 것 5)
-  const clickRow = (id: number) => {
+  const clickRow = (id: number, shift: boolean) => {
     setAnchor(holdOnClick(anchor, topKey))
     if (String(id) !== active) announce(String(id), view, false)
+    if (picking.on) {
+      setActiveKey(String(id))
+      return picking.click(id, shift)
+    }
     toggle(id)
   }
 
@@ -317,20 +349,24 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
     const term = raw.trim()
     if (!term || mocked || busy) return
     setBusy(true)
+    const ids = fromCandidate ? [] : into.ids // 후보는 담을 상황을 보이지 않는 자리라 담지 않는다
     try {
-      const row = await createRow(table, { term })
+      const row = await createRow(table, { term, ...(ids.length && { situationIds: ids }) })
       announceChange(table)
       await load()
       if (fromCandidate) {
         setNotice(`「${term}」 더함 — 후보에서 언급한 키워드로 옮았다`)
         return
       }
+      into.set(null)
+      scope.show(row)
       open(row.id)
       setPageNo(1) // 새 줄은 맨 앞
       setAnchor(null)
       setActiveKey(String(row.id))
-      setNotice(`「${term}」 더함 — 옆 칸의 고치기에서 풀어 쓴 말 · 변형을, 아래 칸에서 링크를 붙인다`)
+      setNotice(`「${term}」 더함${ids.length ? ` · ${into.namesOf(ids)}에 담음` : ''} — 옆 칸의 고치기에서 풀어 쓴 말 · 변형을, 아래 칸에서 링크를 붙인다`)
     } catch (e) {
+      if (ids.length) into.reload()
       setNotice(`더하지 못함: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setBusy(false)
@@ -340,6 +376,8 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
   // 칸 · 목록이 같은 키를 받는다. inField = 찾기 칸 (Home · End는 글자 사이를 옮기게 둔다)
   const onKey = (e: KeyboardEvent<HTMLElement>, inField: boolean) => {
     if (e.nativeEvent.isComposing) return // 한글 조합 중의 Enter · 화살표는 입력기 몫
+    if (picking.onKey(e, inField, active === undefined ? undefined : Number(active), inField && !!q)) return
+    const follows = (key: string | undefined) => key !== undefined && active !== undefined && picking.extends(e, inField) && picking.span(Number(active), Number(key))
     const k = KEYS[e.key]
     if (k && !(inField && (k === 'home' || k === 'end'))) {
       e.preventDefault()
@@ -347,12 +385,17 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
       rollTop()
       if (items.length === 0) return
       const s = move(k, activeIndex, items.length, view.page, view.pages)
-      if (s.page === view.page) moveTo(items[s.index === 'last' ? items.length - 1 : s.index])
+      if (s.page === view.page) {
+        const key = items[s.index === 'last' ? items.length - 1 : s.index]
+        moveTo(key)
+        follows(key)
+      }
       else if (k === 'pageDown' || k === 'pageUp') toPage(s.page) // 쪽 단추와 같이 — 펼친 것은 그대로
       else {
         const to = pageOf(visible, s.page, size) // 다른 쪽에는 새 줄이 없다 (1쪽의 맨 앞뿐 — 1쪽으로 갈 때는 ↑라 마지막 줄)
         const kw = s.index === 'last' ? to.items[to.items.length - 1] : to.items[s.index]
         if (kw) moveTo(String(kw.id), to)
+        follows(kw && String(kw.id))
       }
     } else if (e.key === 'Enter') {
       e.preventDefault()
@@ -395,11 +438,17 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
     }
   }
 
-  if (loadError && !rows) return <p className="error">읽지 못함: {loadError}</p>
+  if (loadError && !rows)
+    return (
+      <Reads states={[loadError]}>
+        <ReadFailed state={loadError} what="목록을" />
+      </Reads>
+    )
   if (!rows) return <p className="muted">읽는 중…</p>
 
   return (
     <div className="kb-board">
+      <HeldScopeButtons scope={scope} total={keywords.length} onPick={setAll} />
       <FindBox
         id={`${base}-q`}
         label={`${page.title} — 찾거나 더하기`}
@@ -422,8 +471,10 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
             ? `${matches ? `「${q.trim()}」 맞는 줄 가운데 ` : ''}${filterSummary(filter, shownLabels, visible.length, found.length)}${showNew ? (mocked ? ' · 목업 표시 중에는 더하지 않는다' : ' · Enter로 새로 더할 수 있음') : ''}`
             : matches
               ? `「${q.trim()}」 — 맞는 줄 ${matches.length}${showNew ? (mocked ? ' · 목업 표시 중에는 더하지 않는다' : ' · Enter로 새로 더할 수 있음') : ''}`
-              : `${keywords.length}개 · 고친 때 최근 것부터 · ↓ ↑ 고르기 · Enter 펼치기 · Esc 접기${view.pages > 1 ? ' · PageDown PageUp 쪽' : ''}`
+              : `${found.length}개 · 고친 때 최근 것부터 · ${picking.on ? '↓ ↑ 줄 옮기기 · Space 고르기 · Esc 그만두기' : '↓ ↑ 고르기 · Enter 펼치기 · Esc 접기'}${view.pages > 1 ? ' · PageDown PageUp 쪽' : ''}`
         }
+        end={picking.able && <PickButton picking={picking} onBegin={() => ask(() => (open(null), picking.begin()))} />}
+        under={showNew && !mocked && <SituationChecks legend="담을 상황" of={into.situations} has={(id) => into.ids.includes(id)} noteOf={(id) => (id === into.here ? '지금 여기' : '')} onFlip={(s) => into.flip(s.id)} />}
         notice={notice}
         pick={pick}
       />
@@ -443,6 +494,8 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
               role="listbox"
               aria-label={`${page.title} ${view.page}쪽`}
               tabIndex={0}
+              aria-multiselectable={picking.on || undefined}
+              data-picking={picking.on || undefined}
               aria-activedescendant={active ? `${base}-row-${active}` : undefined}
               onKeyDown={(e) => onKey(e, false)}
             >
@@ -467,7 +520,7 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
                     </span>
                     <span className="kb-row__term">「{q.trim()}」 새 키워드로 더하기</span>
                     {firstTag}
-                    <span className="kb-row__meta">{busy ? '더하는 중…' : 'Enter · 더하면 저절로 붙을 것을 아래에 미리 보인다'}</span>
+                    <span className="kb-row__meta">{busy ? '더하는 중…' : `Enter${into.ids.length && !mocked ? ` · ${into.namesOf(into.ids)}에 담긴다` : ''} · 더하면 저절로 붙을 것을 아래에 미리 보인다`}</span>
                   </button>
                   {hasDocs && parts.includes('docs') && (
                     <div className="kb-preview kb-preview--docs">
@@ -494,24 +547,24 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
                     key={k.id}
                     id={`${base}-row-${key}`}
                     role="option"
-                    aria-selected={active === key}
+                    aria-selected={picking.on ? picking.has(k.id) : active === key}
                     aria-posinset={g + 1}
                     aria-setsize={visible.length}
-                    className={`kb-row${active === key ? ' kb-row--active' : ''}${isOpen ? ' kb-row--open' : ''}${first ? ' kb-row--first' : ''}`}
+                    className={`kb-row${active === key ? ' kb-row--active' : ''}${isOpen ? ' kb-row--open' : ''}${first ? ' kb-row--first' : ''}${picking.has(k.id) ? ' kb-row--picked' : ''}`}
                   >
                     <button
                       type="button"
                       tabIndex={-1}
                       className="kb-row__head"
-                      aria-expanded={isOpen}
+                      aria-expanded={picking.on ? undefined : isOpen}
                       aria-controls={isOpen ? `${base}-${k.id}-exp` : undefined}
-                      onClick={() => clickRow(k.id)}
+                      onClick={(e) => clickRow(k.id, e.shiftKey)}
                     >
                       <span className="kb-row__n" aria-hidden="true">
                         {g + 1}
                       </span>
                       <span className="kb-row__caret" aria-hidden="true">
-                        {isOpen ? '▸' : ''}
+                        {picking.on ? <span className="kb-check">✓</span> : isOpen ? '▸' : ''}
                       </span>
                       <span className="kb-row__term">{k.term || '(비어 있음)'}</span>
                       {k.expansion && <span className="kb-row__exp">{k.expansion}</span>}
@@ -519,6 +572,7 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
                       {firstTag}
                       <span className="kb-row__meta">
                         {wantsLabels && <LabelChips labels={labelsOfRow(k.labelIds ?? [], shownLabels)} />}
+                        <HeldMarks of={heldMarksOf(rowById.get(k.id), picking.situations, scope.only ? persona.id : null)} />
                         {wantsLinks && `링크 ${c.links}${c.nav ? ` · 내비게이션 ${c.nav}` : ''} · `}
                         {parts.includes('search') && `검색 주소 ${SEARCH_TEMPLATES.length} · `}
                         {display(lensCell, k.lens) || '모두'} · {formatKst(k.updatedAt)}
@@ -532,7 +586,7 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
                   {bandText(view, 0)}
                 </li>
               )}
-              {visible.length === 0 && !showNew && <li className="kb-sec__note kb-rows__none">{filtering ? '맞는 줄이 없다 — 거르기를 풀거나 레이블을 바꾼다' : '맞는 줄이 없다'}</li>}
+              {visible.length === 0 && !showNew && <li className="kb-sec__note kb-rows__none">{scope.only && !q.trim() && !filtering ? '아직 담긴 것이 없다' : filtering ? '맞는 줄이 없다 — 거르기를 풀거나 레이블을 바꾼다' : '맞는 줄이 없다'}</li>}
             </ul>
             </ScrollArea>
           )}
@@ -575,12 +629,18 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
               keywords={keywords}
               labels={wantsLabels ? shownLabels : undefined}
               settingsTo={`${personaBase}/settings#labels`}
+              held={<HeldIn table={table} row={openRaw} mocked={mocked} nameOf={nameOf} load={load} onSay={sayOf(openKw)} />}
               onOpen={(id) => ask(() => goTo(id))}
               onAdd={add}
               adding={busy}
             />
+          ) : picking.on ? (
+            <PickPanel picking={picking} />
           ) : (
+            <>
+            <PickSaid picking={picking} />
             <p className="kb-sec__note">줄을 고르면 (↓ ↑ 다음 Enter, 또는 누르기) 여기에 펼쳐진다</p>
+            </>
           )}
         </Detail>
       </div>

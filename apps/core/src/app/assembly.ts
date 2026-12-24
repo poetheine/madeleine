@@ -80,6 +80,7 @@ export type Joined = {
   corners: Many<'corner'>[]
   statuses: Many<'status'>[]
   wraps: Many<'wrap'>[]
+  sessionLive: Pieces['sessionLive'] // 하나만
   planShell: Pieces['planShell'] // 시안 공간의 더미 껍데기가 빌리는 것 — 하나만
 }
 function join(all: Pieces[], problems: string[]): Joined {
@@ -98,6 +99,7 @@ function join(all: Pieces[], problems: string[]): Joined {
     corners: all.flatMap((p) => (p.corner ? [p.corner] : [])),
     statuses: all.flatMap((p) => (p.status ? [p.status] : [])),
     wraps: all.flatMap((p) => (p.wrap ? [p.wrap] : [])),
+    sessionLive: all.find((p) => p.sessionLive)?.sessionLive,
     planShell: all.find((p) => p.planShell)?.planShell,
   }
   twice('홈 카드의 꼴', j.homeCards.map((c) => c.shape))
@@ -109,6 +111,7 @@ function join(all: Pieces[], problems: string[]): Joined {
   twice('톱니의 항목', j.gearChecks.map((g) => g.key))
   if (j.backgrounds.length > 1) problems.push('셸 바탕을 두 묶음이 적었다')
   if (j.corners.length > 1) problems.push('셸 구석을 두 묶음이 적었다')
+  if (all.filter((p) => p.sessionLive).length > 1) problems.push('세션 이력의 판을 두 묶음이 적었다')
   if (all.filter((p) => p.planShell).length > 1) problems.push('시안 껍데기의 빌릴 것을 두 묶음이 적었다')
   return j
 }

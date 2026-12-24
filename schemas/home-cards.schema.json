@@ -16,6 +16,7 @@
     "persona": {
       "enum": [
         "ceo",
+        "director",
         "parent",
         "writer"
       ],
@@ -201,6 +202,10 @@
           "maxLength": 200,
           "description": "사람이 읽는 출처 글. table이면 안 적어도 된다"
         },
+        "of": {
+          "enum": ["writer", "parent"],
+          "description": "상황의 홈에서만: 이 자료의 페르소나. 표를 읽는 카드(kind table)에만 적고, 그 상황 파일의 draws에 있는 페르소나여야 한다. table · 칸 · activity는 그 페르소나의 홈과 같다. 링크 · 키워드에는 적지 않는다. 화면 밖에서 더하면 사람이 받아들일 때까지 자료를 읽지 않는다"
+        },
         "table": {
           "type": "string",
           "description": "이을 자료의 이름. 그 페르소나에 자료를 그리는 화면이 있는 것만. kind file에는 \"issue-turns\" · \"issue-turns-company\" · \"local-services\"만(ceo만)"
@@ -261,6 +266,7 @@
       },
       "dependentSchemas": {
         "to": { "properties": { "kind": { "const": "shortcut" } } },
+        "of": { "properties": { "kind": { "const": "table" } } },
         "doc": { "properties": { "kind": { "const": "document" } } },
         "from": { "properties": { "kind": { "const": "document" } } }
       },
@@ -303,9 +309,10 @@
             "empty",
             "yes",
             "label",
-            "keyword"
+            "keyword",
+            "situation"
           ],
-          "description": "today = 오늘 · week = 이번 주(월 ~ 일). 둘은 날짜 · 때 칸에서(createdAt · updatedAt · date …) · empty = 빈 것(빈 목록도. labelIds는 살아 있는 레이블이 하나도 없는 것) · yes = 참인 것 · label = value에 적은 레이블이 붙은 것(labelIds 칸에서만) · keyword = value에 적은 키워드에 붙은 링크(portal.links의 id 칸에서만, 카드 하나에 하나)"
+          "description": "today = 오늘 · week = 이번 주(월 ~ 일). 둘은 날짜 · 때 칸에서(createdAt · updatedAt · date …) · empty = 빈 것(빈 목록도. labelIds는 살아 있는 레이블이 하나도 없는 것) · yes = 참인 것 · label = value에 적은 레이블이 붙은 것(labelIds 칸에서만) · keyword = value에 적은 키워드에 붙은 링크(portal.links의 id 칸에서만, 카드 하나에 하나) · situation = 그 상황에 담긴 것(상황의 홈에서만, situationIds 칸에서만, value는 적지 않는다. 페르소나의 홈에 적으면 틀린 카드다)"
         },
         "value": {
           "type": "string",
@@ -317,7 +324,8 @@
       "allOf": [
         { "if": { "properties": { "is": { "const": "label" } } }, "then": { "required": ["value"], "properties": { "field": { "const": "labelIds" } } } },
         { "if": { "properties": { "is": { "const": "keyword" } } }, "then": { "required": ["value"], "properties": { "field": { "const": "id" }, "value": { "pattern": "^keyword:[1-9][0-9]{0,9}$" } } } },
-        { "if": { "properties": { "is": { "enum": ["today", "week", "empty", "yes"] } } }, "then": { "properties": { "value": false } } }
+        { "if": { "properties": { "is": { "enum": ["today", "week", "empty", "yes"] } } }, "then": { "properties": { "value": false } } },
+        { "if": { "properties": { "is": { "const": "situation" } } }, "then": { "properties": { "field": { "const": "situationIds" }, "value": false } } }
       ]
     },
     "row": {

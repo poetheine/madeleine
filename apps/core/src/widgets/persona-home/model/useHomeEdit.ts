@@ -14,11 +14,12 @@ type Deps = {
   sectionsOf: (v: HomeView) => HomeCard[] // 그릴 카드 (맡지 않는 영역은 빼고)
   toCard: (raw: RawCard) => HomeCard
   maxRows: (c: HomeCard) => number | undefined
+  memo: boolean // 메모 자리가 있는 판인가
   reload: () => Promise<HomeView | null> // 홈을 다시 읽는다. null = 못 읽음
 }
 export const seenOf = (v: HomeView) => v.seen ?? 'none'
 
-export function useHomeEdit({ persona, view, sectionsOf, toCard, maxRows, reload }: Deps) {
+export function useHomeEdit({ persona, view, sectionsOf, toCard, maxRows, memo, reload }: Deps) {
   const [session, setSession] = useState<Session | null>(null)
   const [busy, setBusy] = useState(false) // 답을 기다리는 동안 — 그사이 손댄 것은 답이 오면 사라지므로 화면이 듣지 않는다
   const running = useRef(false) // 그려지기 전에 또 누른 것까지 막는다
@@ -56,7 +57,7 @@ export function useHomeEdit({ persona, view, sectionsOf, toCard, maxRows, reload
     }
     return setTrouble({ reasons: ['홈을 다시 읽지 못했다'], again: true }), null
   }
-  const startOf = (b: { view: HomeView; read: HomeRead }) => begin(b.view, sectionsOf(b.view), b.read, maxRows)
+  const startOf = (b: { view: HomeView; read: HomeRead }) => begin(b.view, sectionsOf(b.view), b.read, maxRows, memo)
   // 새로 읽은 것 위에 손댄 것을 다시 얹는다. 지나온 걸음도 함께 옮긴다 — 거절된 것 하나를 되돌려 빠져나올 수 있게.
   // 돌려주는 것 = 나도 손대고 파일에서도 바뀐 것 (사람 말)
   const rejoin = async (from: HomeView, s: Session): Promise<string[] | null> => {

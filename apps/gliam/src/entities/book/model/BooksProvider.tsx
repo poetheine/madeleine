@@ -15,7 +15,7 @@ export function BooksProvider({ children, paused = false }: { children: ReactNod
   const { state, reload } = useFetch(() => (paused ? new Promise<BookList>(() => undefined) : getBooks()), [paused])
   const { seed } = useMock()
   const value = useMemo<Value>(
-    () => ({ state: seed !== null && state.status === 'ready' ? { status: 'ready', data: mockBookList(state.data, seed) } : state, reload }),
+    () => ({ state: seed !== null && state.status === 'ready' ? { ...state, data: mockBookList(state.data, seed) } : state, reload }),
     [state, reload, seed],
   )
   return <BooksContext.Provider value={value}>{children}</BooksContext.Provider>

@@ -1,22 +1,23 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { useFetch } from '@madeleine/foundry/api'
+import { keyBlocked, useFetch } from '@madeleine/foundry/api'
 import { useCaptureLink } from '@madeleine/foundry/capture-view'
 import { errorReason, formatKst, isPublicPost, MASK, useMock } from '@madeleine/foundry/lib'
 import { MockToggle } from '@madeleine/foundry/mock-toggle'
-import { CaptureHidden, DataTable, Loadable, type Column } from '@madeleine/foundry/ui'
+import { CaptureHidden, DataTable, Loadable, ReadFailed, Reads, type Column } from '@madeleine/foundry/ui'
 import { BookNotices, HowToImport, STATUS_LABELS, useBooks, type BookList } from '../../../entities/book'
 import { SetCards, setsOfBook, useSets } from '../../../entities/character-set'
-import { getDashboard, mockDashboard, troubleOf, type Dashboard, type DashboardAnswer, type DashPost } from '../../../entities/dashboard'
+import { getDashboard, mockDashboard, postFinder, troubleOf, type Dashboard, type DashboardAnswer, type DashPost, type PostRef } from '../../../entities/dashboard'
 import { getManifest, groupId, isLocked, KIND_LABELS, mockManifest, postPath, type Manifest, type ManifestGroup, type ManifestPost } from '../../../entities/manifest'
 import { BRUNCH_BOOK } from '../../../shared/config'
 import { postsPath, setPath, writerPath } from '../../../shared/lens'
 import { Closed, MadeFiles, madeOf, NewSet, useBringIn, WriteBack } from '../../../widgets/book-files'
+import { Choices } from './Choices'
 import { AuthorTurn, Checks, Facts, Gates, IssueHost, Items, Posts, Section } from './Progress'
 import './book-main.css'
 
 // 책별 메인 (이슈 #162 걸음 2, docs/plan/plan-writing-environment.md 5-1절): 다음에 할 것이 위, 그 아래 진척 · 관문 · 글 · 세트 · 재료가 된 매거진.
-// 자료 셋이 따로 온다: 책 목록(제목 · 상태) · 매니페스트(DB 사본) · 진척 파일. 하나가 없거나 틀려도 나머지는 선다. 쓰는 것은 단추 셋(파일에서 다시 들이기 · 고친 것을 파일에 적기 · 세트 만들기)뿐이다
+// 자료 넷이 따로 온다: 책 목록(제목 · 상태) · 매니페스트(DB 사본) · 진척 파일 · 세트 목록. 하나가 없거나 틀려도 나머지는 선다. 앱 서버에 닿지 못하면 안내 하나만 (foundry의 Reads). 쓰는 것은 단추 셋(파일에서 다시 들이기 · 고친 것을 파일에 적기 · 세트 만들기)뿐이다
 
 type Post = { post: ManifestPost; group: ManifestGroup }
 /** 책에 실을 글: "책에 넣음"인 묶음의 글. 고른 묶음이 하나도 없으면 매니페스트의 글 모두 */
@@ -37,15 +38,17 @@ export function BookMainPage() {
 function BookMain({ bookId }: { bookId: string }) {
   const books = useBooks()
   const { seed, on } = useMock()
+  const sets = useSets(on)
   const listing = books.state.status === 'loading'
   const book = books.state.status === 'ready' ? books.state.data.books.find((b) => b.id === bookId) : undefined
   const unknown = books.state.status === 'ready' && !book
   // 없다고 아는 것은 묻지 않는다. 목록을 읽는 동안은 기다린다 (목록을 못 읽었으면 그냥 묻는다)
   const ask = <T,>(need: boolean, load: () => Promise<T>, none: T) => (listing ? new Promise<T>(() => undefined) : need ? load() : Promise.resolve(none))
+  const booksLost = books.state.status === 'error' && !!books.state.unreachable // 책 목록이 돌아오면 아래 둘도 저절로 다시 읽는다
   const wantManifest = !unknown && (book?.hasManifest ?? true)
   const wantDashboard = !unknown && (book ? !!book.hasDashboard : true)
-  const manifest = useFetch(() => ask<Manifest | null>(wantManifest, () => getManifest(bookId), null), [bookId, listing, wantManifest])
-  const dashboard = useFetch(() => ask<DashboardAnswer>(wantDashboard, () => getDashboard(bookId), { state: 'none' }), [bookId, listing, wantDashboard])
+  const manifest = useFetch(() => ask<Manifest | null>(wantManifest, () => getManifest(bookId), null), [bookId, listing, wantManifest], booksLost)
+  const dashboard = useFetch(() => ask<DashboardAnswer>(wantDashboard, () => getDashboard(bookId), { state: 'none' }), [bookId, listing, wantDashboard], booksLost)
 
   const shownId = seed !== null ? MASK : bookId
   const real = manifest.state.status === 'ready' ? manifest.state.data : null
@@ -59,12 +62,9 @@ function BookMain({ bookId }: { bookId: string }) {
     return mockDashboard(answer.dashboard, seed, (key) => open.get(key) ?? null)
   }, [answer, real, seed])
 
-  const [seen, setSeen] = useState(0) // "새로 보기"는 세트도 다시 읽는다
   const reload = () => {
-    setSeen(seen + 1)
-    books.reload()
-    manifest.reload()
-    dashboard.reload()
+    sets.reload()
+    books.reload() // 목록을 기다렸다가 매니페스트와 진척도 다시 읽는다 (listing)
   }
   // 다시 읽는 동안에도 단추와 결과가 그대로 서 있게 마지막 목록을 쓴다
   const last = useRef<BookList | null>(null)
@@ -80,6 +80,7 @@ function BookMain({ bookId }: { bookId: string }) {
   useEffect(() => {
     if (late) navigate('.', { replace: true, state: { made: { ...made, imported: true } } })
   }, [late])
+  const reads = [books.state, ...(wantManifest ? [manifest.state] : []), ...(wantDashboard ? [dashboard.state] : []), ...(on ? [] : [sets.state])]
   const reading = [manifest.state, dashboard.state].some((s) => s.status === 'loading')
   const trouble = dashboard.state.status === 'error' ? ['진척 자료를 불러오지 못했다', errorReason(dashboard.state.message, on)].filter(Boolean).join(' — ') : answer ? troubleOf(answer, on) : ''
 
@@ -120,19 +121,26 @@ function BookMain({ bookId }: { bookId: string }) {
           )}
           {book && <BookNotices book={book} shownId={shownId} />}
           {known && <WriteBack book={known} closed={closed} onDone={reload} />}
-          {trouble && (
-            <p className="stale-note" role="status">
-              진척 자료를 보이지 못한다: {trouble}. 나머지 칸은 그대로 선다
-            </p>
-          )}
-          {reading && <p className="muted">불러오는 중…</p>}
-          {manifest.state.status === 'error' && <Loadable state={manifest.state}>{() => null}</Loadable>}
-          {!reading && <Body bookId={bookId} d={d} m={m} />}
-          {!reading && !m && !d && <p className="muted">글 목록을 두면 여기에 나온다 — {book?.manifest ? <>매니페스트를 아직 DB로 들여오지 않았다 → <HowToImport shownId={shownId} /></> : <><code>books.json</code>의 <code>manifest</code> 칸에 매니페스트 파일 이름을 적는다</>}</p>}
-          <div className="bm-pair">
-            <Section title="묶인 세트">{on ? <CaptureHidden what="세트 목록" /> : <><BoundSets key={seen} bookId={bookId} />{last.current && <div className="bm-more"><NewSet bookId={bookId} closed={closed} /></div>}</>}</Section>
-            {m && <Magazines bookId={bookId} m={m} />}
-          </div>
+          <Reads states={reads}>
+            {(reach) => (
+              <>
+                {trouble && !keyBlocked() && !reading && reach === 'open' && (
+                  <p className="stale-note" role="status">
+                    진척 자료를 보이지 못한다: {trouble}. 나머지 칸은 그대로 선다
+                  </p>
+                )}
+                {(reading || reach === 'waiting') && <p className="muted">불러오는 중…</p>}
+                {!reading && <ReadFailed state={books.state} what="책 목록을" />}
+                {!reading && <ReadFailed state={manifest.state} what="글 목록을" />}
+                {!reading && <Body bookId={bookId} d={d} m={m} />}
+                {!reading && manifest.state.status === 'ready' && !m && !d && <p className="muted">글 목록을 두면 여기에 나온다 — {book?.manifest ? <>매니페스트를 아직 DB로 들여오지 않았다 → <HowToImport shownId={shownId} /></> : <><code>books.json</code>의 <code>manifest</code> 칸에 매니페스트 파일 이름을 적는다</>}</p>}
+                <div className="bm-pair">
+                  <Section title="묶인 세트">{on ? <CaptureHidden what="세트 목록" /> : <><BoundSets bookId={bookId} state={sets.state} />{last.current && <div className="bm-more"><NewSet bookId={bookId} closed={closed} /></div>}</>}</Section>
+                  {m && <Magazines bookId={bookId} m={m} />}
+                </div>
+              </>
+            )}
+          </Reads>
         </>
       )}
     </div>
@@ -148,11 +156,21 @@ function Body({ bookId, d, m }: { bookId: string; d: Dashboard | null; m: Manife
     const byNo = new Map(all.flatMap((p) => (p.brunch ? [[p.brunch.no, p] as const] : [])))
     return (p: DashPost) => (p.key !== null ? byKey.get(p.key) : undefined) ?? (p.post !== null ? byNo.get(p.post) : undefined)
   }, [m])
+  // 물음에 걸린 글의 이름과 주소: 매니페스트의 제목 → 진척 파일의 제목 → 번호. 고리는 매니페스트에 있는 글만. 위의 find와 달리 key가 있으면 key로만 찾는다 (BD18)
+  const postOf = useMemo(() => {
+    const inManifest = postFinder((m?.groups ?? []).flatMap((g) => g.posts), (p) => ({ key: p.key, post: p.brunch?.no ?? null }))
+    const inFile = postFinder(d?.posts ?? [], (p) => p)
+    return (ref: PostRef) => {
+      const post = inManifest(ref)
+      return { title: post?.title ?? inFile(ref)?.title ?? (ref.post !== null ? `글 ${ref.post}` : '번호 없는 글'), href: post ? postPath(bookId, post) : null }
+    }
+  }, [bookId, d, m])
   // 숫자의 이름은 파일이 준 것으로: 거리에서 세는 첫 글 단계의 이름 ("사실 점검")
   const name = d?.postSteps.find((s) => s.from === 'items')?.label ?? '점검'
   const toPosts = <PrivateLink to={postsPath(bookId)}>글 목록 보기</PrivateLink>
   return (
     <>
+      {d && <Choices bookId={bookId} part={d.choices} postOf={postOf} />}
       {d && <AuthorTurn gates={d.gates} base={d.issueBase} />}
       <Facts facts={d?.facts.length ? d.facts : m ? manifestFacts(m, posts) : []} />
       {d?.items.length ? <Checks d={d} name={name} /> : posts.length > 0 && <CheckCounts posts={posts} />}
@@ -202,10 +220,9 @@ function CheckCounts({ posts }: { posts: Post[] }) {
   )
 }
 
-function BoundSets({ bookId }: { bookId: string }) {
-  const { state } = useSets()
+function BoundSets({ bookId, state }: { bookId: string } & Pick<ReturnType<typeof useSets>, 'state'>) {
   return (
-    <Loadable state={state}>
+    <Loadable state={state} what="세트 목록을">
       {(data) => {
         const sets = setsOfBook(data.sets, bookId)
         return sets.length ? (

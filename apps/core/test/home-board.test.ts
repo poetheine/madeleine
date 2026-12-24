@@ -205,6 +205,30 @@ describe('머리 (plan-persona-home-next.md 새 9-18 · 새 9-20)', () => {
   })
 })
 
+describe('끌기', () => {
+  it('판 밖까지 끌어도 카드는 판의 끝에서 멈춘다. 놓일 칸의 계산은 그대로다', async () => {
+    const t = await open()
+    await begin(t)
+    const rect = (left: number, top: number, width: number, height: number) => () => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top })
+    const el = t.$('[data-card="team"]')
+    const handle = t.$('[data-handle="team"]')
+    t.$('.home__grid').getBoundingClientRect = rect(0, 0, 1052, 900)
+    Object.assign(t.$('.home__grid').style, { columnGap: '12px', gridAutoRows: '56px' }) // jsdom은 화면의 모양 파일을 읽지 않는다
+    el.getBoundingClientRect = rect(526, 204, 526, 260)
+    handle.setPointerCapture = () => {}
+    const send = async (type: string, x: number, y: number) => act(async () => void fireEvent(handle, new (dom.window as Any).MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y })))
+    await send('pointerdown', 600, 220)
+    const seen: string[] = []
+    for (const [x, y] of [[2600, 220], [-2600, 220], [600, -2600], [600, 2600]]) {
+      await send('pointermove', x, y)
+      seen.push(el.style.transform)
+    }
+    expect(seen).toEqual(['translate(0px, 0px)', 'translate(-526px, 0px)', 'translate(0px, -204px)', 'translate(0px, 2380px)'])
+    await send('pointerup', 600, 220)
+    expect(el.style.transform).toBe('')
+  })
+})
+
 describe('처음과 같으면 손댄 것이 아니다', () => {
   it('기본 카드의 고치기 창을 그대로 마치면 내 카드가 생기지 않는다', async () => {
     const t = await open()
@@ -515,5 +539,11 @@ describe('이름이 새지 않는다', () => {
     expect([t.$('[data-card="a"]').textContent!.includes('기다'), !!t.$('[data-card="bad"] [data-problems]'), t.read.filter((r) => r.startsWith('a '))]).toEqual([true, true, []])
     await finish(t)
     expect(file().hidden).toEqual([])
+  })
+  it('페르소나의 홈에 적은 상황 거름: 까닭만 보이고 자료 요청이 없다 (security-situations.md SI3)', async () => {
+    write({ cards: [links('a', {}, { filter: [{ field: 'situationIds', is: 'situation' }] }), links('b')] })
+    const t = await open()
+    expect([t.$('[data-card="a"] [data-problems]').textContent!.includes('상황의 홈에서만'), t.read.filter((r) => r.startsWith('a ')), t.read.some((r) => r.startsWith('b '))]).toEqual([true, [], true])
+    expect(asked.filter((u) => u.includes('/api/data/'))).toEqual([])
   })
 })

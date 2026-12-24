@@ -1,5 +1,5 @@
 // 글 그리기가 어떤 글에서도 곧 끝나는가 (docs/security/security-documents.md DC12 · 8절). 글은 모두 지어낸 것이다
-import { columnsOf, MAX_ELEMENTS, parseInline, parseRichText, type RichBlock, type RichInline, type RichList } from '../../../packages/foundry/src/shared/ui/rich-text/parse'
+import { checkLines, columnsOf, MAX_ELEMENTS, parseInline, parseRichText, type RichBlock, type RichInline, type RichList } from '../../../packages/foundry/src/shared/ui/rich-text/parse'
 
 declare const describe: (name: string, fn: () => void) => void
 declare const it: (name: string, fn: () => void) => void
@@ -83,6 +83,13 @@ describe('어떤 글도 곧 끝난다', () => {
       const n = elementsOf(parseRichText(src))
       expect(performance.now() - t).toBeLessThan(LIMIT_MS)
       expect(n).toBeLessThan(MAX_ELEMENTS * 1.5)
+    })
+  const boxes = { '할 일': fill('- [ ] 가\n'), '들여 쓴 코드의 할 일': fill('- 가\n  ```\n  - [ ] 나\n  ```\n'), '점점 들여 쓴 할 일': Array.from({ length: 700 }, (_, i) => `${blank(i)}- [ ] 가`).join('\n'), '표시만 이어진 줄': fill('- '), '표시 뒤의 빈칸': `-${blank(MAX - 2)}\`` }
+  for (const [name, src] of Object.entries({ ...BLOCKS, ...boxes }))
+    it(`상자의 줄 — ${name}`, () => {
+      const t = performance.now()
+      checkLines(src)
+      expect(performance.now() - t).toBeLessThan(LIMIT_MS)
     })
   for (const [name, src] of Object.entries(LINES))
     it(`한 줄 — ${name}`, () => {

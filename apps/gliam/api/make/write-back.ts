@@ -1,10 +1,10 @@
-// 화면에서 고친 것을 그 책의 매니페스트에 적기 · 고침 하나 버리기 (이슈 #162, docs/security/security-first-book.md 10절 FB1 · FB24 ~ FB28). 앱의 책장과 원고 폴더의 책이 같은 길을 쓴다.
+// 화면에서 고친 것을 그 책의 매니페스트에 적기 · 고침 하나 버리기 (이슈 #162, docs/security/security-first-book.md 10절 FB1 · FB24 ~ FB28). Spring과 원고 폴더의 책이 같은 길을 쓴다.
 // 적는 값은 안 들어간 고침에서만 온다: 지금 파일의 글에 칸마다 마지막 고침을 얹고, 다른 곳이 바로 그 칸들뿐인지 본다. DB에서 짠 매니페스트는 "다른 칸도 다른가"를 보고 멈추는 데만 쓴다.
 // 미리 보기의 지문을 적을 때 처음부터 다시 셈해, 본 것과 같을 때만 적는다
 import { createHash } from 'node:crypto'
 import { lstatSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { bookFile, dropEdits, exportManifest, fileValue, hashOf, manifestStates, openEdits, readBooksToChange, tilde, type BookAt, type BookPlaces, type Db, type DropTo, type JsonObject, type Listed, type PlaceName } from '@madeleine/db'
+import { bookFile, dropEdits, exportManifest, fileValue, hashOf, manifestStates, openEdits, readBooksToChange, SHELF_NAME, tilde, type BookAt, type BookPlaces, type Db, type DropTo, type JsonObject, type Listed, type PlaceName } from '@madeleine/db'
 import { checkManifest, MANIFEST_MAX, parseJson } from '@madeleine/db/book-check'
 import { mergeJson } from '@madeleine/db/json-merge'
 import { keepBackup, leftoversIn, manifestSpot, placeIn, readFileAt, swapFile, type Io, type ListFile, type ListKind, type Mine, type Spot } from './files.ts'
@@ -95,7 +95,7 @@ async function planOf(db: Db, places: BookPlaces, mine: Mine, bookId: string, ap
   const found = bookFile(bookId, book.row.manifest, book.dir)
   if (!found.ok && found.why === 'path') throw new MakeStop(409, 'books.json의 manifest 칸이 책 폴더 안의 .json 이름이 아니다')
   const inner = String(book.row.manifest)
-  if (book.place === 'shelf') placeIn(mine, ['writing', 'books', bookId, ...inner.split('/').slice(0, -1)], false) // 책장은 자료 폴더의 더 엄한 확인까지
+  if (book.place === 'shelf') placeIn(mine, ['writing', 'books', bookId, ...inner.split('/').slice(0, -1)], false) // Spring은 자료 폴더의 더 엄한 확인까지
   const spot = manifestSpot(dirname(book.dir), bookId, inner)
   if (shared(all, book, spot.path)) throw new MakeStop(409, '글 목록 파일을 목록의 다른 줄이나 진척 파일도 함께 쓰고 있다. 건드리지 않았다')
   const was = readFileAt(spot, KIND)
@@ -105,7 +105,7 @@ async function planOf(db: Db, places: BookPlaces, mine: Mine, bookId: string, ap
 
   const byCell = new Map<string, Edit[]>()
   for (const e of open) byCell.set(JSON.stringify([e.target, e.field]), [...(byCell.get(JSON.stringify([e.target, e.field])) ?? []), e])
-  let stop: string | undefined = book.clash ? '같은 id의 책이 원고 폴더와 책장에 둘 있어 누구의 고침인지 모른다. 책장 목록의 id와 폴더 이름을 바꾼 뒤 다시 본다' : undefined
+  let stop: string | undefined = book.clash ? `같은 id의 책이 원고 폴더와 ${SHELF_NAME}에 둘 있어 누구의 고침인지 모른다. ${SHELF_NAME} 목록의 id와 폴더 이름을 바꾼 뒤 다시 본다` : undefined
   const cells = [...byCell.values()].map((list): Cell => {
     const { target, field, before } = list[0]
     const next = (list.at(-1)!.after ?? null) as Json

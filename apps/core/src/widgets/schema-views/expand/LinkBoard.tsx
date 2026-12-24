@@ -1,35 +1,36 @@
 import { LigandLayout, type FormData, type LigandNode, type RenderFieldMap } from '@madeleine/ligand'
 import type { PageSchema } from '@schemas/page-schema'
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
-import { useLocation } from 'react-router'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { AppMark, attachedTo, byHost, findLinkRows, getKeywordLinks, linkRows, placeOf, type AttachedKeyword, type Keyword, type KeywordLink, type Link, type LinkRow } from '@/entities/keyword'
 import { filterSummary, LabelChips, labelIdsOf, labelsOfRow, type Label, type LabelFilter } from '@/entities/label'
 import { getRows, type Row } from '@/entities/page-data'
+import { HeldMarks, SituationChecks, useInto } from '@/entities/situation'
 import { loremTitle, rngFor } from '@madeleine/foundry/lib'
-import { Button, Cells, Head, ScrollArea, useLeaveGuard, type LeaveGuard } from '@madeleine/foundry/ui'
-import { commonTo, usePersona } from '@madeleine/foundry/persona'
-import { announceChange, mockRow, toForm, type ResolvedCell } from '../lib'
-import { Pager, usePageSize } from '../Pager'
-import { bandText, holdOnClick, move, pageAfterResize, pageHolding, pageOf, pickText, rotate, topOf, type Page } from '../paging'
+import { failedRead, stamp, useReachAgain, type FailedRead } from '@madeleine/foundry/api'
+import { Button, Cells, Head, ReadFailed, Reads, ScrollArea, type LeaveGuard } from '@madeleine/foundry/ui'
+import { commonTo, useOwnPersona, usePersona } from '@madeleine/foundry/persona'
+import { mockRow, toForm, type ResolvedCell } from '../lib'
+import { Pager } from '../Pager'
+import { bandText } from '../paging'
 import { RowEditor } from '../RowEditor'
 import { EditBar, EditError, useRowEdit } from '../sameSpot'
-import { CONVEYOR_KEYS, useConveyorBox } from './conveyor'
-import { Detail, heldBelow } from './DetailBar'
+import { Detail } from './DetailBar'
+import { HeldScopeButtons, useHeldScope } from './heldScope'
+import { HeldIn, heldMarksOf, PickButton, PickPanel, PickSaid, usePicking } from './picking'
 import { FindBox } from './FindBox'
 import { useLabelFilter } from './labelFilter'
 import { LabelCellLine, LabelFilterRow } from './LabelFilterRow'
 import { LinkKeywords } from './LinkKeywords'
 import { toKeyword } from './toKeyword'
+import { useRowList } from './useRowList'
 import './expand.css'
 
 // 링크 화면: 왼쪽 목록 · 오른쪽 옆 칸(주소 전체). 폭 · 접힘은 키워드 게시판과 같다 (docs/plan/plan-keyword-link-ui.md 7절 · 교정 1).
 // 바깥에 요청하는 것은 없다 — [열기]는 누를 때만 사용자의 브라우저가 간다.
 // 레이블 (docs/plan/plan-labels.md 8절, 걸음 4): 호스트 + 경로 줄 맨 앞에 칩 · 머리 줄 아래 거르기 줄 · 옆 칸 고치기에 레이블 칸 — 키워드 게시판과 같은 부품.
 // 링크의 이름 칸 label(화면 글 "이름")과 레이블 칸 labelIds(화면 글 "레이블")는 다른 것이다 (10절 · 정한 것 7)
-// 컨베이어 (docs/plan/plan-conveyor-list.md 11-1절 정한 것, 걸음 2): 키워드 화면과 같다 — 고른 줄이 늘 목록 칸 맨 위, 쪽 안에서 목록이 돈다.
-// 쪽 끝에서 ↓ = 다음 쪽, 쪽 처음에서 ↑ = 앞 쪽 끝. 누르면 그 자리에서 고르고 다음 키에 굴린다. 움직임 없음. 목록 칸은 머리 줄 아래부터 화면 바닥까지.
+// 고르기 · 옮기기 · 쪽 · 펼치기 · 글쇠는 useRowList가 한다 (컨베이어 — docs/plan/plan-conveyor-list.md 11-1절). 목록 칸은 머리 줄 아래부터 화면 바닥까지.
 // 줄은 호스트 차례 그대로지만, 돌면 묶음이 쪼개지므로 묶음 머리를 빼고 줄마다 호스트를 적는다 (정한 것 10).
-// 키: 목록에서 ↓ ↑ Home End = 줄 (옆 칸이 열려 있으면 따라온다 — 고치던 것이 있으면 묻는다) · PageDown PageUp = 쪽 · Enter = 펼치기 / 접기 · Esc = 접기.
 // 목록은 Tab으로 한 번 닿고(listbox, aria-activedescendant) 줄 머리는 Tab 차례에 넣지 않는다
 
 type Props = { page: PageSchema; cells: ResolvedCell[]; mocked: boolean; seed: number | null; onMessage: (m: string) => void }
@@ -48,15 +49,16 @@ const mockLink = (r: Row, page: PageSchema, seed: number | null): Row =>
 export function LinkBoard({ page, cells, mocked, seed, onMessage }: Props) {
   const base = useId().replace(/:/g, '')
   const table = page.source.table
-  const personaBase = usePersona().base
+  const personaBase = useOwnPersona().base // 설정으로 가는 고리에 쓴다 — 상황에는 설정이 없다
   // 레이블: 페이지 스키마에 labelIds 칸이 있으면 줄에 칩 · 머리 줄 아래 거르기 줄 (키워드 게시판과 같은 길 — labelFilter.ts)
   const wantsLabels = page.cells.some((c) => c.key === 'labelIds')
   const lf = useLabelFilter(wantsLabels, seed)
   const { shownLabels, filter, filtering, filterKey, fetchLabels, receive } = lf
   const [data, setData] = useState<Loaded | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<FailedRead | null>(null)
   const turn = useRef(0) // 겹쳐 읽으면 마지막 것만 보인다 — 이어서 붙일 때 앞의 읽기가 늦게 와 방금 붙인 것을 지우지 않게
   const load = useCallback(async () => {
+    const asked = stamp()
     const mine = ++turn.current
     try {
       const [rows, extra, lbs] = await Promise.all([
@@ -76,13 +78,14 @@ export function LinkBoard({ page, cells, mocked, seed, onMessage }: Props) {
       setLoadError(null)
       return rows
     } catch (e) {
-      setLoadError(e instanceof Error ? e.message : String(e))
+      setLoadError(failedRead(e, asked))
       return null
     }
   }, [table, fetchLabels]) // eslint-disable-line react-hooks/exhaustive-deps -- order는 표와 함께 정해져 있다 · receive는 늘 같다
   useEffect(() => {
     void load()
   }, [load])
+  useReachAgain(!!loadError?.unreachable && !data, load)
 
   // 화면이 열려 있는 동안 줄은 제 호스트 안의 자리를 지킨다 (byHost)
   const placed = useRef<LinkRow[] | null>(null)
@@ -105,210 +108,43 @@ export function LinkBoard({ page, cells, mocked, seed, onMessage }: Props) {
   // 찾기 칸 (#64, 2026-12-21): 이름 → 주소 → 메모 (findLinkRows). 목업 표시 중에는 보이는 가짜 글로 찾는다. 찾는 말 그리고 레이블 (둘 다 맞는 줄)
   const [q, setQ] = useState('')
   const noteById = useMemo(() => new Map((data?.rows ?? []).map((r) => [r.id, str(mockLink(r, page, seed).note)])), [data, page, seed])
-  const matches = q.trim() ? findLinkRows(q, all, (r) => noteById.get(r.link.id) ?? '') : null
-  const found = matches ? matches.map((m) => m.row) : all
+  const scope = useHeldScope(data?.rows ?? [])
+  const pool = all.filter((r) => scope.keeps(r.link.id))
+  const matches = q.trim() ? findLinkRows(q, pool, (r) => noteById.get(r.link.id) ?? '') : null
+  const found = matches ? matches.map((m) => m.row) : pool
   const visible = filtering ? found.filter((r) => lf.keeps(idsOfRow(r))) : found
 
-  const [openId, setOpenId] = useState<number | 'new' | null>(null)
-  const [activeId, setActiveId] = useState<number | null>(null)
-  const [said, setSaid] = useState('')
-  const [size, setSize] = usePageSize(table)
-  const [pageNo, setPageNo] = useState(1)
-  const listRef = useRef<HTMLUListElement>(null)
-  const detailRef = useRef<HTMLElement>(null)
-  const [round, setRound] = useState(0)
-  const guard = useLeaveGuard(() => setRound((n) => n + 1))
+  const list = useRowList({
+    base,
+    table,
+    rows: data?.rows ?? null,
+    all,
+    visible,
+    idOf: (r) => r.link.id,
+    nameOf: (r) => r.name,
+    q,
+    filterKey,
+    only: scope.only,
+    reveal: scope.show,
+    mocked,
+    load,
+    clearFind: () => setQ(''),
+    onAddress: lf.fromAddress, // 주소의 ?labels= (고리로 받은 거르기). 레이블을 아직 안 받았으면 받을 때 쓴다
+    onMessage,
+  })
+  const { openId, setOpenId, open, active, ids, view, conv, setSaid, round, guard, toFirst } = list
   const { ask, mark } = guard
-
-  const ids = visible.map((r) => r.link.id)
-  const view = pageOf(visible, pageNo, size)
-  const shownIds = view.items.map((r) => r.link.id)
-  const keys = shownIds.map(String)
-  const activeIndex = Math.max(0, activeId === null ? 0 : shownIds.indexOf(activeId))
-  const active: number | undefined = shownIds[activeIndex]
-  const open = openId === 'new' ? undefined : all.find((r) => r.link.id === openId)
   const openRaw = data?.rows.find((r) => r.id === openId)
-  const at = typeof openId === 'number' ? ids.indexOf(openId) : -1
-
-  // 컨베이어: 맨 위에 둘 줄. 누른 줄은 그 자리에서 고르므로 맨 위 줄이 남는다 — anchor. 다음 키 · 쪽 · 크기가 바뀌면 다시 고른 줄
-  const [anchor, setAnchor] = useState<string | null>(null)
-  const topIndex = topOf(keys, activeIndex, anchor)
-  const topKey = keys[topIndex]
-  const conv = rotate(view.items, topIndex)
-  useEffect(() => setAnchor(null), [view.page, size, q, filterKey])
-  const [pick, setPick] = useState('') // 고를 때마다 읽어 줄 글 (화면에는 안 보임)
-  const announce = (id: number, p: Page<LinkRow>, turned: boolean) => {
-    const i = p.items.findIndex((r) => r.link.id === id)
-    if (i >= 0) setPick(pickText(p.items[i].name, i, p.items.length, p.page, turned, p.from - 1 + i, p.total))
-  }
-
-  // 목록 칸의 높이: 머리 줄(개수 · 새로)을 포함한 몸의 위부터 화면 바닥까지 (정한 것 8)
-  const { boxRef, bodyH, boxed, rollTop, bodyProps } = useConveyorBox()
-  const focusList = () => listRef.current?.focus({ preventScroll: true })
-  // 맨 위 줄이 바뀌면 칸을 처음으로 (휠로 내렸어도 고른 줄이 맨 위). 그 자리에서 누른 때는 맨 위 줄이 그대로라 굴린 자리를 지킨다
-  useLayoutEffect(() => {
-    if (boxed()) rollTop()
-  }, [topKey, view.page, size, q, filterKey, bodyH]) // eslint-disable-line react-hooks/exhaustive-deps -- 맨 위 줄 · 쪽 · 찾기 · 거르기가 바뀐 때만
-  // 쌓인 좁은 화면: 활성 줄이 보이게 (상세의 앞뒤 단추를 누르는 중이면 그대로 — 단추가 달아나지 않게)
-  useEffect(() => {
-    if (active === undefined || boxed() || heldBelow(detailRef.current)) return
-    document.getElementById(`${base}-row-${active}`)?.scrollIntoView({ block: 'nearest' })
-  }, [active, base, size]) // eslint-disable-line react-hooks/exhaustive-deps -- boxed는 그때 잰다
-
-  // 그 줄을 펼치고 그 쪽 · 맨 위로 (앞뒤 단추 · ?open= · 고쳐서 다른 자리로 간 줄 · 새 줄)
-  const goTo = (id: number) => {
-    setOpenId(id)
-    setSaid('')
-    const holding = pageHolding(ids, id, size)
-    setPageNo((n) => holding ?? n)
-    setAnchor(null)
-    setActiveId(id)
-    if (holding !== null) announce(id, pageOf(visible, holding, size), holding !== view.page)
-  }
-  const shut = () => {
-    setOpenId(null)
-    setSaid('')
-    focusList()
-  }
-  const close = () => ask(shut)
-  const toggle = (id: number) =>
-    ask(() => {
-      setActiveId(id)
-      setSaid('')
-      setOpenId(openId === id ? null : id)
-    })
-  // 줄을 누르면 그 자리에서 고른다 — 맨 위 줄은 그대로, 다음 키에 굴린다 (정한 것 5)
-  const clickRow = (id: number) => {
-    setAnchor(holdOnClick(anchor, topKey))
-    if (id !== active) announce(id, view, false)
-    toggle(id)
-  }
-
-  // 새 링크: 첫 칸으로 (쌓인 좁은 화면에서는 폼이 목록 아래라 초점이 데려간다). 칸을 처음 읽는 동안은 잠깐 기다린다
-  useEffect(() => {
-    if (openId !== 'new') return
-    let tries = 0
-    const timer = window.setInterval(() => {
-      const input = detailRef.current?.querySelector<HTMLElement>('.row-editor input')
-      input?.focus()
-      if (input || tries++ > 20) window.clearInterval(timer)
-    }, 50)
-    return () => window.clearInterval(timer)
-  }, [openId])
-
-  // 주소의 ?open=<id>: 그 줄이 있는 쪽을 펴고 펼친다 — 그 줄이 맨 위에 (기획안 6절 ?open=). 주소가 바뀔 때 한 번. 없는 id면 아무 일 없음
-  const { key: placeKey, search } = useLocation()
-  const [wanted, setWanted] = useState<number | null>(null)
-  useEffect(() => {
-    lf.fromAddress(search) // 주소의 ?labels= (고리로 받은 거르기). 레이블을 아직 안 받았으면 받을 때 쓴다
-    const id = /^\d+$/.exec(new URLSearchParams(search).get('open') ?? '')
-    if (id) setQ('') // 찾는 말이 그 줄을 가리지 않게 (키워드 화면과 같음)
-    setWanted(id ? Number(id[0]) : null)
-  }, [placeKey]) // eslint-disable-line react-hooks/exhaustive-deps -- 주소가 바뀔 때 한 번
-  const asked = useRef<number | null>(null) // 목록에 없어 한 번 다시 읽은 id (다른 탭에서 막 더한 줄)
-  useEffect(() => {
-    if (wanted === null || !data) return
-    if (ids.includes(wanted)) {
-      goTo(wanted)
-      setWanted(null)
-      window.setTimeout(() => {
-        if (!boxed()) document.getElementById(`${base}-row-${wanted}`)?.scrollIntoView({ block: 'center' })
-        if (document.activeElement === document.body) focusList()
-      })
-    } else if (asked.current !== wanted) {
-      asked.current = wanted
-      void load()
-    } else setWanted(null)
-  }, [wanted, data]) // eslint-disable-line react-hooks/exhaustive-deps -- 읽은 때와 주소가 가리킨 때만
-
-  // 쪽을 넘긴다: 펼친 것은 그대로, 고른 줄은 그 쪽의 첫 줄
-  const toPage = (n: number) => {
-    const next = pageOf(visible, n, size)
-    setPageNo(next.page)
-    setAnchor(null)
-    const first = next.items[0]?.link.id
-    if (first === undefined) return
-    setActiveId(first)
-    announce(first, next, next.page !== view.page)
-  }
-  // 화살표: 옆 칸이 열려 있으면 상세가 따라온다. to = 쪽을 넘을 때 (쪽 끝에서 ↓ · 쪽 처음에서 ↑) 그 쪽
-  const moveTo = (id: number, to?: Page<LinkRow>) => {
-    const apply = (follow: boolean) => {
-      if (to) setPageNo(to.page)
-      setActiveId(id)
-      if (follow) {
-        setOpenId(id)
-        setSaid('')
-      }
-      announce(id, to ?? view, !!to && to.page !== view.page)
-    }
-    if (id !== active && openId !== null && id !== openId) ask(() => apply(true))
-    else apply(false)
-  }
-
-  // 칸 · 목록이 같은 키를 받는다. inField = 찾기 칸 (Home · End는 글자 사이를 옮기게 둔다). 칸에서도 Enter는 펼치기뿐 — 더하지 않는다
+  const persona = usePersona()
+  const into = useInto()
+  const rowById = useMemo(() => new Map((data?.rows ?? []).map((r) => [r.id, r])), [data])
+  const nameOf = (id: number) => all.find((r) => r.link.id === id)?.name ?? `${id}번`
+  const picking = usePicking({ table, rows: data?.rows ?? [], nameOf, load, ids, opened: openId !== null, mocked, focusList: list.focusList })
+  const clickRow = (id: number, shift: boolean) => list.clickRow(id, picking.on ? () => picking.click(id, shift) : undefined)
   const onKey = (e: KeyboardEvent<HTMLElement>, inField: boolean) => {
-    if (e.nativeEvent.isComposing) return
-    const k = CONVEYOR_KEYS[e.key]
-    if (k && !(inField && (k === 'home' || k === 'end'))) {
-      e.preventDefault()
-      setAnchor(null) // 다음 키에 굴린다 — 고른 줄이 맨 위로
-      rollTop()
-      if (shownIds.length === 0) return
-      const s = move(k, activeIndex, shownIds.length, view.page, view.pages)
-      if (s.page === view.page) moveTo(shownIds[s.index === 'last' ? shownIds.length - 1 : s.index])
-      else if (k === 'pageDown' || k === 'pageUp') toPage(s.page) // 쪽 단추와 같이 — 펼친 것은 그대로
-      else {
-        const to = pageOf(visible, s.page, size)
-        const r = s.index === 'last' ? to.items[to.items.length - 1] : to.items[s.index]
-        if (r) moveTo(r.link.id, to)
-      }
-    } else if (e.key === 'Enter') {
-      e.preventDefault()
-      if (e.repeat) return
-      setAnchor(null)
-      rollTop()
-      if (active !== undefined) toggle(active)
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
-      setAnchor(null)
-      if (openId !== null) close()
-      else if (inField) {
-        setQ('')
-        setPageNo(1)
-        setActiveId(null)
-      }
-    }
+    if (e.nativeEvent.isComposing || picking.onKey(e, inField, active, inField && !!q)) return
+    list.onKey(e, inField, (from, to) => picking.extends(e, inField) && picking.span(from, to))
   }
-
-  const changed = async (m: string) => {
-    onMessage('')
-    announceChange(table)
-    const now = await load()
-    if (!now) return
-    if (typeof openId === 'number' && !now.some((r) => r.id === openId)) {
-      setOpenId(null) // 휴지통으로 간 줄 — 상세가 없으니 알림은 화면 머리에
-      onMessage(m)
-      const near = ids[at + 1] ?? ids[at - 1]
-      if (near !== undefined) {
-        setActiveId(near)
-        setPageNo((n) => pageHolding(ids, near, size) ?? n)
-      }
-      focusList()
-      return
-    }
-    setSaid(m)
-    // 주소를 고쳐 다른 자리로 갔으면 그 쪽을 따라간다 (맨 위 줄은 그대로 — 저장은 다음 키가 아니다)
-    if (typeof openId === 'number') setFollow({ id: openId, top: false })
-  }
-  const [follow, setFollow] = useState<{ id: number; top: boolean } | null>(null)
-  useEffect(() => {
-    if (follow === null || !ids.includes(follow.id)) return
-    setFollow(null)
-    setPageNo((n) => pageHolding(ids, follow.id, size) ?? n)
-    setActiveId(follow.id)
-    if (follow.top) setAnchor(null)
-  }, [follow, all]) // eslint-disable-line react-hooks/exhaustive-deps -- 다시 읽은 때만
 
   // 붙은 키워드를 붙이고 뗀 뒤 (LinkKeywords): 잇는 줄을 바로 보이고 다시 읽는다 (키워드의 고친 때 · 다른 곳에서 바뀐 것). 줄의 자리는 그대로
   const attached = useMemo(() => (typeof openId === 'number' && data ? attachedTo(openId, data.joins, keywords) : []), [openId, data, keywords])
@@ -324,32 +160,28 @@ export function LinkBoard({ page, cells, mocked, seed, onMessage }: Props) {
     else if (m) onMessage(`${r.name}: ${m}`)
   }
 
-  const added = async (m: string) => {
-    onMessage('')
-    const known = new Set((data?.rows ?? []).map((r) => r.id)) // 걸러진 줄만이 아니라 모든 줄 — 찾기 · 거르기에 가린 옛 줄을 새 줄로 알지 않게
-    const now = await load()
-    const row = now?.find((r) => !known.has(r.id))
-    if (row) setQ('') // 새 줄이 찾는 말에 가리지 않게
-    setOpenId(row?.id ?? null)
-    setSaid(m)
-    if (row) setFollow({ id: row.id, top: true }) // 새 줄이 맨 위에
-  }
-
-  // 거르기를 바꾸면 결과 첫 줄이 맨 위 · 1쪽 (#78 정한 것 9 — 키워드와 같음). 펼친 것은 그대로
   const setFilter = (f: LabelFilter) => {
     lf.setFilter(f)
-    setPageNo(1)
-    setActiveId(null)
-    setAnchor(null)
+    toFirst()
+  }
+  const setAll = (to: boolean) => {
+    scope.setAll(to)
+    toFirst()
   }
   // 새 링크 폼: 레이블이 0개면 빈 고르기 칸을 그리지 않는다 (만든 뒤 옆 칸에서 설정으로 가는 한 줄)
   const newCells = wantsLabels && !shownLabels.length ? cells.filter((c) => c.key !== 'labelIds') : cells
 
-  if (loadError && !data) return <p className="error">읽지 못함: {loadError}</p>
+  if (loadError && !data)
+    return (
+      <Reads states={[loadError]}>
+        <ReadFailed state={loadError} what="목록을" />
+      </Reads>
+    )
   if (!data) return <p className="muted">읽는 중…</p>
 
   return (
     <div className="kb-board">
+      <HeldScopeButtons scope={scope} total={all.length} onPick={setAll} />
       {/* 목록 위 덩어리는 키워드 화면과 같은 부품 (#64, 2026-12-21) — 이름표 · 찾기 칸 · 거르기 줄 · 요약 줄. 찾기만 하고 더하지 않는다:
           새 링크는 요약 줄 오른쪽의 [+ 새로]로, 또는 메모 칸에 주소를 붙여 넣어 */}
       <FindBox
@@ -359,8 +191,7 @@ export function LinkBoard({ page, cells, mocked, seed, onMessage }: Props) {
         value={q}
         onChange={(v) => {
           setQ(v)
-          setPageNo(1)
-          setActiveId(null)
+          toFirst()
         }}
         onKeyDown={(e) => onKey(e, true)}
         listId={`${base}-list`}
@@ -372,27 +203,31 @@ export function LinkBoard({ page, cells, mocked, seed, onMessage }: Props) {
             ? `${matches ? `「${q.trim()}」 맞는 줄 가운데 ` : ''}${filterSummary(filter, shownLabels, visible.length, found.length)}`
             : matches
               ? `「${q.trim()}」 — 맞는 줄 ${matches.length} · 이름 · 주소 · 메모에서`
-              : `${all.length}개 · 호스트 차례 · ↓ ↑ 고르기 · Enter 펼치기 · Esc 접기${view.pages > 1 ? ' · PageDown PageUp 쪽' : ''}`) +
+              : `${pool.length}개 · 호스트 차례 · ${picking.on ? '↓ ↑ 줄 옮기기 · Space 고르기 · Esc 그만두기' : '↓ ↑ 고르기 · Enter 펼치기 · Esc 접기'}${view.pages > 1 ? ' · PageDown PageUp 쪽' : ''}`) +
           (matches && visible.length === 0 ? (mocked ? ' · 목업 표시 중에는 더하지 않는다' : ' · 여기서는 더하지 않는다 — [+ 새로] 또는 메모 칸에 주소 붙여 넣기') : '') +
           (data.joined ? '' : ' · 붙은 키워드를 읽지 못함')
         }
         end={
           !mocked && (
-            <Button
-              label="+ 새로"
-              size="sm"
-              onClick={() =>
-                ask(() => {
-                  setSaid('')
-                  setOpenId('new')
-                })
-              }
-            />
+            <>
+              <PickButton picking={picking} onBegin={() => ask(() => (setOpenId(null), setSaid(''), picking.begin()))} />
+              <Button
+                label="+ 새로"
+                size="sm"
+                onClick={() =>
+                  ask(() => {
+                    setSaid('')
+                    into.set(null)
+                    setOpenId('new')
+                  })
+                }
+              />
+            </>
           )
         }
-        pick={pick}
+        pick={list.pick}
       />
-      <div className="kb-body" {...bodyProps}>
+      <div className="kb-body" {...list.bodyProps}>
         <div className="kb-main">
           {all.length === 0 ? (
             <div className="kb-empty">
@@ -400,14 +235,16 @@ export function LinkBoard({ page, cells, mocked, seed, onMessage }: Props) {
               <p>[+ 새로]로 주소를 더하거나, 키워드의 옆 칸에서 링크를 붙인다.</p>
             </div>
           ) : (
-            <ScrollArea ref={boxRef} className="kb-box">
+            <ScrollArea ref={list.boxRef} className="kb-box">
               <ul
-                ref={listRef}
+                ref={list.listRef}
                 id={`${base}-list`}
                 className="kb-rows kb-rows--conveyor lb-rows"
                 role="listbox"
                 aria-label={`${page.title} ${view.page}쪽`}
                 tabIndex={0}
+                aria-multiselectable={picking.on || undefined}
+                data-picking={picking.on || undefined}
                 aria-activedescendant={active === undefined ? undefined : `${base}-row-${active}`}
                 onKeyDown={(e) => onKey(e, false)}
               >
@@ -430,25 +267,25 @@ export function LinkBoard({ page, cells, mocked, seed, onMessage }: Props) {
                       key={id}
                       id={`${base}-row-${id}`}
                       role="option"
-                      aria-selected={active === id}
+                      aria-selected={picking.on ? picking.has(id) : active === id}
                       aria-posinset={g + 1}
                       aria-setsize={visible.length}
-                      className={`kb-row${isOpen ? ' kb-row--open' : ''}${active === id ? ' kb-row--active' : ''}${first ? ' kb-row--first' : ''}`}
+                      className={`kb-row${isOpen ? ' kb-row--open' : ''}${active === id ? ' kb-row--active' : ''}${first ? ' kb-row--first' : ''}${picking.has(id) ? ' kb-row--picked' : ''}`}
                     >
                       <button
                         type="button"
                         tabIndex={-1}
                         className="kb-row__head lb-row"
-                        aria-expanded={isOpen}
+                        aria-expanded={picking.on ? undefined : isOpen}
                         aria-controls={isOpen ? `${base}-detail` : undefined}
-                        onClick={() => clickRow(id)}
+                        onClick={(e) => clickRow(id, e.shiftKey)}
                       >
                         <span className="kb-row__n" aria-hidden="true">
                           {g + 1}
                         </span>
                         <span className="lb-row__name">
                           <span className="kb-row__caret" aria-hidden="true">
-                            {isOpen ? '▸ ' : ''}
+                            {picking.on ? <span className="kb-check">✓</span> : isOpen ? '▸ ' : ''}
                           </span>
                           <span className="kb-row__term">{r.name}</span>
                           {!r.named && <span className="kb-tag">이름 없음</span>}
@@ -457,6 +294,7 @@ export function LinkBoard({ page, cells, mocked, seed, onMessage }: Props) {
                         </span>
                         <span className="lb-row__path">
                           {wantsLabels && <LabelChips labels={labelsOfRow(idsOfRow(r), shownLabels)} />}
+                          <HeldMarks of={heldMarksOf(rowById.get(id), picking.situations, scope.only ? persona.id : null)} />
                           {r.verdict.kind === 'app' ? (
                             // 앱 링크: 앱 이름 딱지 + 갈 곳 (링크 이름과 따로, C4)
                             <>
@@ -492,46 +330,16 @@ export function LinkBoard({ page, cells, mocked, seed, onMessage }: Props) {
                     {bandText(view, 0)}
                   </li>
                 )}
-                {visible.length === 0 && <li className="kb-sec__note kb-rows__none">{matches ? '맞는 줄이 없다 — 찾는 말을 바꾸거나 거르기를 푼다' : '맞는 줄이 없다 — 거르기를 풀거나 레이블을 바꾼다'}</li>}
+                {visible.length === 0 && <li className="kb-sec__note kb-rows__none">{scope.only && !matches && !filtering ? '아직 담긴 것이 없다' : matches ? '맞는 줄이 없다 — 찾는 말을 바꾸거나 거르기를 푼다' : '맞는 줄이 없다 — 거르기를 풀거나 레이블을 바꾼다'}</li>}
               </ul>
             </ScrollArea>
           )}
-          {all.length > 0 && (
-            <Pager
-              page={view}
-              size={size}
-              label={page.title}
-              onPage={(n) => {
-                window.scrollTo({ top: 0 })
-                toPage(n)
-              }}
-              onSize={(n) => {
-                const kept = typeof openId === 'number' && shownIds.includes(openId) ? openId : shownIds[0]
-                setPageNo(pageAfterResize(ids, view, typeof openId === 'number' ? openId : null, n))
-                setSize(n)
-                setActiveId(kept ?? null)
-              }}
-            />
-          )}
+          {all.length > 0 && <Pager {...list.pagerProps} label={page.title} />}
         </div>
 
-        <Detail
-          floating
-          asideRef={detailRef}
-          rowKey={openId}
-          label={page.title}
-          at={at}
-          total={ids.length}
-          open={!!open || openId === 'new'}
-          stepping={!!open}
-          said={said}
-          asked={guard.asked}
-          onStep={(by) => ask(() => goTo(ids[at < 0 ? 0 : at + by]))}
-          onClose={close}
-          onEscape={focusList}
-        >
+        <Detail floating label={page.title} {...list.detailProps}>
           {openId === 'new' ? (
-            <RowEditor key={`new-${round}`} page={page} cells={newCells} row={null} mocked={mocked} title="새 링크" size="sm" onDone={(m) => void added(m)} onDirty={(d) => mark('new', d)} />
+            <RowEditor key={`new-${round}`} page={page} cells={newCells} row={null} mocked={mocked} title="새 링크" size="sm" onDone={(m) => (into.set(null), void list.added(into.ids.length ? `새로 적고 ${into.namesOf(into.ids)}에 담음` : m))} onDirty={(d) => mark('new', d)} more={into.ids.length ? { situationIds: into.ids } : undefined} foot={!mocked && <SituationChecks legend="담을 상황" of={into.situations} has={(id) => into.ids.includes(id)} noteOf={(id) => (id === into.here ? '지금 여기' : '')} onFlip={(s) => into.flip(s.id)} />} onFailed={() => into.ids.length && into.reload()} />
           ) : open && openRaw ? (
             <LinkDetail
               key={`${open.link.id}-${round}`}
@@ -549,13 +357,19 @@ export function LinkBoard({ page, cells, mocked, seed, onMessage }: Props) {
               onJoins={joinsChanged}
               onStale={() => void load()}
               onSayJoins={sayOf(open)}
+              held={<HeldIn table={table} row={openRaw} mocked={mocked} nameOf={nameOf} load={load} onSay={sayOf(open)} />}
               labels={wantsLabels ? shownLabels : undefined}
               settingsTo={`${personaBase}/settings#labels`}
               onSay={setSaid}
-              onChanged={changed}
+              onChanged={list.changed}
             />
+          ) : picking.on ? (
+            <PickPanel picking={picking} />
           ) : (
+            <>
+            <PickSaid picking={picking} />
             <p className="kb-sec__note">줄을 고르면 (↓ ↑ 다음 Enter, 또는 누르기) 여기에 주소 전체가 펼쳐진다</p>
+            </>
           )}
         </Detail>
       </div>
@@ -610,13 +424,14 @@ type DetailProps = {
   onJoins: (change: (joins: KeywordLink[]) => KeywordLink[]) => void
   onStale: () => void
   onSayJoins: (m: string) => void
+  held: ReactNode // 담긴 상황 (HeldIn)
   labels?: Label[] // 살아 있는 레이블, 설정의 차례 (페이지 스키마에 labelIds 칸이 있을 때만)
   settingsTo: string // 설정 › 레이블 주소
   onSay: (m: string) => void
   onChanged: (m: string) => Promise<void>
 }
 
-function LinkDetail({ id, row, raw, shown, page, cells: given, mocked, guard, joined, attached, keywords, onJoins, onStale, onSayJoins, labels, settingsTo, onSay, onChanged }: DetailProps) {
+function LinkDetail({ id, row, raw, shown, page, cells: given, mocked, guard, joined, attached, keywords, onJoins, onStale, onSayJoins, held, labels, settingsTo, onSay, onChanged }: DetailProps) {
   const root = useRef<HTMLDivElement>(null)
   const { base } = usePersona()
   const cells = useMemo(() => longAddress(given), [given])
@@ -690,6 +505,7 @@ function LinkDetail({ id, row, raw, shown, page, cells: given, mocked, guard, jo
           <LigandLayout nodes={nodes} value={editing ? edit.value : toForm(shown, cells)} mode={editing ? 'edit' : 'view'} renderField={renderField} onChange={edit.change} />
         </Cells>
         {hasLabelCell && !pickLabels && <LabelCellLine editing={editing} labels={rowLabels} settingsTo={settingsTo} className="kb-labels--link" />}
+        {held}
       </div>
 
       <LinkKeywords

@@ -21,11 +21,6 @@
 .set-page .cs-label { font-size: var(--font-xs); color: var(--muted); font-weight: 600; margin-right: var(--space-1); }
 .set-page .cs-count { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 400; }
 
-/* 보기 탭 (주소 경로) */
-.set-views { display: flex; gap: var(--space-1); padding: var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--panel); }
-.set-views__tab { padding: var(--space-1) var(--space-3); border-radius: var(--radius-small); color: var(--muted); text-decoration: none; font-size: var(--font-sm); }
-.set-views__tab[aria-current='page'] { color: var(--text); background: var(--bg); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
-
 /* 읽다 건너뛴 노트 */
 .set-warnings { font-size: var(--font-sm); }
 .set-warnings summary { cursor: pointer; color: var(--muted); }

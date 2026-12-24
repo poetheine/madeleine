@@ -1,5 +1,5 @@
 import { browserKey } from '@madeleine/browser-keys'
-import { drop, keysOf, local, newId, put, readRaw, type Why } from '@/shared/draft'
+import { drop, heldAt, keysOf, local, newId, put, readRaw, type Why } from '@/shared/draft'
 
 // 저장하지 않은 글을 이 브라우저에 지킨다 (docs/security/security-documents.md DC17 ~ DC19). 글과 함께 **처음 본 파일의 지문**(base)을 남긴다 —
 // 되살린 옛 글이 그사이 바뀐 파일을 말없이 덮지 않게. 저장됨 · 파일과 같아짐 · 버리기에서만 걷고, 저절로 지우는 날수는 없다.
@@ -19,10 +19,20 @@ function parse(key: string, raw: string | null): DocDraft | null {
   return null
 }
 
+// 저장소에 남기지 못한 글이 드는 이 탭의 기억의 이름 — 치던 글 · 옆에 둔 글들
+export const memoryOf = (name: string) => `document:${name}`
+export const besideOf = (name: string) => `${memoryOf(name)}:beside`
+
+const draftsOf = (name: string, area: Area = local) => keysOf(prefix(name), area).flatMap((k) => parse(k, readRaw(k, area)) ?? [])
+
+// 파일과 다른 쓰다 만 글이 하나라도 있나: 이 브라우저에 남은 것 모두와 이 탭의 기억에만 있는 것 (DC29). 보기만 한다
+export function hasUnsaved(name: string, fileText: string): boolean {
+  const held = heldAt<{ text: string }>(memoryOf(name))
+  return [...draftsOf(name), ...(held ? [held] : []), ...(heldAt<{ text: string }[]>(besideOf(name)) ?? [])].some((d) => d.text !== fileText)
+}
+
 export function newestDraft(name: string, area: Area = local): DocDraft | null {
-  return keysOf(prefix(name), area)
-    .flatMap((k) => parse(k, readRaw(k, area)) ?? [])
-    .reduce<DocDraft | null>((best, d) => (best === null || d.savedAt > best.savedAt ? d : best), null)
+  return draftsOf(name, area).reduce<DocDraft | null>((best, d) => (best === null || d.savedAt > best.savedAt ? d : best), null)
 }
 
 // 지금 글이 정말 남아 있나. 앞의 글이 남은 것 · 다른 탭이 버리거나 고친 것은 남은 것이 아니다

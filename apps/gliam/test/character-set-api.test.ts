@@ -193,7 +193,7 @@ describe('원고와의 선 (정한 것 3)', () => {
   })
 
   it('세트 코드는 원고 자리를 상수로만 안다 (요청에서 받지 않음) — 기본은 이 저장소 옆 writing', () => {
-    expect(MANUSCRIPT_ROOTS.length).toBe(PUBLIC ? 1 : 2) // 원고 폴더 · 앱의 책장
+    expect(MANUSCRIPT_ROOTS.length).toBe(PUBLIC ? 1 : 2) // 원고 폴더 · Spring
     expect(MANUSCRIPT_ROOTS[0].endsWith('/writing') || !!readEnv(process.env, 'WRITING_ROOT')).toBe(true)
   })
 })

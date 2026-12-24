@@ -131,6 +131,7 @@ type Props = {
   keywords: Keyword[] // 받아 온 줄 전부 — 연관을 브라우저에서 계산한다 (저장하지 않음)
   labels?: Label[] // 살아 있는 레이블, 설정의 차례 (페이지 스키마에 labelIds 칸이 있을 때만)
   settingsTo: string // 설정 › 레이블 주소
+  held: ReactNode // 담긴 상황 (HeldIn)
   onOpen: (id: number) => void // 연관 줄을 누르면 그 줄을 옆 칸에 (찾기 칸은 그대로)
   onAdd: (term: string) => void // 후보를 누르면 기존 "새 키워드로 더하기" 길로
   adding: boolean
@@ -143,7 +144,7 @@ function viewTextOf(c: ResolvedCell): ((v: unknown) => string) | undefined {
   return undefined
 }
 
-export function Expansion({ base, k, raw, shown, page, cells, parts, data, mocked, guard, onChanged, onRefresh, keywords, labels, settingsTo, onOpen, onAdd, adding }: Props) {
+export function Expansion({ base, k, raw, shown, page, cells, parts, data, mocked, guard, onChanged, onRefresh, keywords, labels, settingsTo, held, onOpen, onAdd, adding }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const links = useLinkEdits({ k, data, onRefresh })
   const edit = useRowEdit({ root, table: page.source.table, row: raw, cells, onSave: links.onSave, onDone: onChanged })
@@ -199,6 +200,7 @@ export function Expansion({ base, k, raw, shown, page, cells, parts, data, mocke
         </Cells>
         {hasLabelCell && !pickLabels && <LabelCellLine editing={editing} labels={rowLabels} settingsTo={settingsTo} />}
         <p className="kb-sec__note">고친 때 {formatKst(k.updatedAt)} · 대소문자 · 빈칸이 다른 것은 변형에 넣지 않아도 같게 본다</p>
+        {held}
       </div>
 
       {/* 1-2 연관 키워드 — 펼칠 때 계산 (저장하지 않음, 18절) */}
@@ -453,7 +455,7 @@ export function DocHitList({ data, preview = false, limit }: { data: DocSearch; 
                 <li key={f.path} className="kb-item kb-item--doc">
                   <a
                     className="kb-item__main"
-                    href={docUrl(data.site, f.path)}
+                    href={docUrl(f.path)}
                     target="_blank"
                     rel="noopener noreferrer"
                     tabIndex={preview ? -1 : undefined}

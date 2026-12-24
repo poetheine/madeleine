@@ -5,6 +5,7 @@ import { MemoPage } from '@/pages/memo'
 import { PersonaAdminPage } from '@/pages/personas'
 import { CommonPage } from '@/pages/schema-page'
 import { SettingsPage } from '@/pages/settings'
+import { SituationsPage } from '@/pages/situations'
 import { TrashPage } from '@/pages/trash'
 import { HAS_PRIMEUI } from '@madeleine/foundry/lib'
 import { resolveActivity, setStartInFocus, useStartInFocus, type PersonaDef } from '@madeleine/foundry/persona'
@@ -41,6 +42,7 @@ const shellOnly = (p: PersonaDef) => p.contentReady === false // 껍데기만 �
 // 정의 파일(schemas/pages)이 그리는 화면. 앞머리 아래를 통째로 받는 라우트(persona-rest)가 그린다
 const SHELL_SCREENS: Screen[] = [
   { id: 'ceo-home', path: '<앱>/ceo/company', name: 'CEO 홈' },
+  { id: 'director-home', path: '<앱>/director/studio', name: 'Director 홈' },
   { id: 'parent-home', path: ['<앱>/parent/home', '<앱>/parent/kids'], name: '부모 홈' },
   { id: 'meals', path: '<앱>/parent/home/meals', name: '이번 주 식단' },
   { id: 'recipes', path: '<앱>/parent/home/meals/recipes', name: '레시피' },
@@ -94,6 +96,10 @@ export const ALWAYS = {
   // docs/plan/plan-labels.md 7절, 이슈 #89 — 첫 칸은 레이블. 이름은 #76 정할 것 1의 답에 맞춰 바꾼다
   settings: {
     screens: [{ id: 'settings', path: '<앱>/<Lens>/settings', name: '설정', element: ({ pieces }) => <SettingsPage sections={pieces.settings} />, gear: { icon: 'sliders', label: '설정…', order: 10 }, via: ['레이블 거르기의 고리'], source: `${PAGES}/settings` }],
+  },
+  // docs/spec/spec-situations.md 5-2절, 이슈 #196. 상황 하나의 화면은 켠 뒤에 생겨 선언에 없다 (situation.tsx)
+  situations: {
+    screens: [{ id: 'situations', path: '<앱>/situations', name: '모든 상황', element: <SituationsPage />, via: ['배지 메뉴의 "모든 상황…"', '새 상황 창의 고리'], note: '지금 페르소나의 틀 안. 상황의 앞머리는 /cns/<상황 id>', guard: CLOSED, captureReady: true, source: `${PAGES}/situations` }],
   },
   // 개발용: 빌드에서도 지도에는 남고 "이 사이트에는 없음"으로 보인다
   dev: {

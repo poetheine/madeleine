@@ -1,7 +1,8 @@
 import guide from '@schemas/home-cards.schema.json'
-import { HOME_READS, homeReadOf } from '@schemas/home-reads'
+import { HOME_READS, homeReadOf, LENS_TABLES } from '@schemas/home-reads'
 import { CARD_ID_RE, isLocalServices, MEMO_ID, turnsRepoOf, type HomeCard, type HomeGo, type HomeKeyword } from '@schemas/home-cards'
 import { CARD_TEXT_MAX, checkHomeSection, type HomeFilter, type HomeSource, type PageSchema } from '@schemas/page-schema'
+import { situationHome } from '@schemas/situation-home'
 import { keywordIdOf, linkIdOf, textProblem } from '@madeleine/db/home'
 
 // 카드 하나의 선언을 화면의 네 단계로 — 순수 함수 (docs/plan/plan-persona-home-next.md 새 4). 자료와 칸의 이름은 안내(home-cards.schema.json)에서 읽는다: 에이전트가 읽는 말과 같다.
@@ -45,21 +46,34 @@ export const tableChoices = (persona: string, pages: readonly PageSchema[]): Tab
 // 모달의 목록: 자료(이 페르소나의 표) · 열기 · 꾸밈 (새 9-10). 종류는 선언에서 안다 — key는 고르기에만 쓴다
 export const KEYWORD_KIND = 'keyword'
 export type Kind = { key: string; name: string; about: string }
-export function kindChoices(persona: string, pages: readonly PageSchema[]): { name: string; items: Kind[] }[] {
+export type Lender = { id: string; label: string } // 상황의 홈에 자료를 내주는 페르소나
+// 페르소나의 자료를 고르는 key. 이름만 있다 — 자료는 고른 뒤 미리 보기가 처음 읽는다 (docs/spec/spec-situations.md 5-4절)
+const drawnKey = (of: string, table: string) => `${of}:${table}`
+export const parseKey = (key: string): { of?: string; table: string } => {
+  const at = key.indexOf(':')
+  return at < 0 ? { table: key } : { of: key.slice(0, at), table: key.slice(at + 1) }
+}
+const drawnKinds = (lenders: readonly Lender[], pages: readonly PageSchema[]): Kind[] =>
+  lenders.flatMap(({ id, label }) => tableChoices(id, pages).filter((t) => !LENS_TABLES.includes(t.table)).map((t) => ({ key: drawnKey(id, t.table), name: t.name, about: [label, t.about].filter(Boolean).join(' · ') })))
+// lenders = 상황의 홈에서만
+export function kindChoices(persona: string, pages: readonly PageSchema[], lenders?: readonly Lender[]): { name: string; items: Kind[] }[] {
   const tables = tableChoices(persona, pages)
   const both = ['portal.links', 'portal.keywords'].every((t) => tables.some((x) => x.table === t))
   return [
-    { name: '자료', items: [...tables.map(({ table, ...t }) => ({ key: table, ...t })), ...(both ? [{ key: KEYWORD_KIND, name: '키워드 하나와 그 링크', about: '고른 키워드에 붙은 링크' }] : [])] },
+    { name: lenders ? '담을 수 있는 자료' : '자료', items: [...tables.map(({ table, ...t }) => ({ key: table, ...t })), ...(both ? [{ key: KEYWORD_KIND, name: '키워드 하나와 그 링크', about: '고른 키워드에 붙은 링크' }] : [])] },
+    ...(lenders?.length ? [{ name: '페르소나의 자료', items: drawnKinds(lenders, pages) }] : []),
     { name: '열기', items: [{ key: 'shortcut', name: '바로가기', about: '누르면 한 곳을 연다' }] },
     { name: '꾸밈', items: [{ key: 'heading', name: '구분 제목', about: '카드 무리 위의 글 한 줄' }] },
   ]
 }
-export const kindOf = (s: RawCard['source']): string | undefined => (s.kind !== 'table' ? s.kind : keywordOnly(s) ? KEYWORD_KIND : s.table)
+export const kindOf = (s: RawCard['source']): string | undefined => (s.kind !== 'table' ? s.kind : keywordOnly(s) ? KEYWORD_KIND : s.of ? drawnKey(s.of, s.table ?? '') : s.table)
 
 export const startTitle = (table: string) => STARTS[table]?.title ?? `최근 ${tableName(table)}`
-export function startSource(table: string): HomeSource & Record<string, unknown> {
+// held = 상황의 홈: 새 카드는 이 상황에 담긴 것에서 시작한다 (docs/spec/spec-situations.md 5-4절)
+// of = 페르소나의 자료: 담는 자료가 아니므로 좁히지 않는다
+export function startSource(table: string, held = false, of?: string): HomeSource & Record<string, unknown> {
   const { title: _, ...start } = STARTS[table]
-  return { kind: 'table', table, ...structuredClone(start) } as HomeSource & Record<string, unknown>
+  return { kind: 'table', ...(of ? { of } : {}), table, ...structuredClone(start), ...(held && !of ? { filter: [{ ...HELD }] } : {}) } as HomeSource & Record<string, unknown>
 }
 
 export const startKeyword = (ref: string): HomeSource & Record<string, unknown> => ({ ...startSource('portal.links'), filter: [{ field: 'id', is: 'keyword', value: ref }] })
@@ -99,6 +113,26 @@ const isLabel = (f: HomeFilter) => f.is === 'label'
 export const filtersOf = (s: RawCard['source']): HomeFilter[] => (Array.isArray(s.filter) ? s.filter : [])
 export const keywordOnly = (s: RawCard['source']) => filtersOf(s).find((f) => f.is === 'keyword')
 export const labelOf = (s: RawCard['source']) => filtersOf(s).find(isLabel)
+// 상황의 홈에서만: 카드가 보일 것 — 새 칸이 아니라 거름 situation · label의 있고 없음이다. both = 파일에서 둘 다 적은 것 (틀린 것이 아니다, 둘 다 맞는 줄)
+const HELD: HomeFilter = { field: 'situationIds', is: 'situation' }
+export const heldOf = (s: RawCard['source']) => filtersOf(s).find((f) => f.is === 'situation')
+export type See = 'held' | 'label' | 'both' | 'all'
+export const seeOf = (s: RawCard['source']): See => (heldOf(s) ? (labelOf(s) ? 'both' : 'held') : labelOf(s) ? 'label' : 'all')
+// 고른 것 하나만 남긴다. 때 · 키워드는 그대로
+export function withSee(s: RawCard['source'], see: 'held' | 'all' | { label: string }): RawCard['source'] {
+  const next: HomeFilter | undefined = see === 'held' ? { ...HELD } : see === 'all' ? undefined : { field: 'labelIds', is: 'label', value: see.label }
+  const was = labelOf(s) ?? heldOf(s)
+  const one = was && heldOf(s) && was !== heldOf(s) ? withFilter(s, heldOf(s), undefined) : s
+  return withFilter(one, was, next)
+}
+// 카드 하나의 보일 것 바꾸기. 기본 카드의 빈 때 글 · 출처 글은 "담긴 것"을 말하므로 다른 것을 고르면 빼고, 담긴 것으로 돌아오면 고치기 전의 것을 되돌린다. 사람이 적은 글은 그대로 둔다
+const SAID = situationHome('').sections
+export function seeCard(raw: RawCard, source: RawCard['source'], before?: RawCard): RawCard {
+  const said = SAID.find((b) => b.source.table === source.table)
+  if (!heldOf(source)) return patch({ ...raw, source: raw.source.ref === said?.source.ref ? patch(source, { ref: undefined }) : source }, raw.empty === said?.empty ? { empty: undefined } : {})
+  const was = before && heldOf(before.source) ? before : undefined
+  return patch({ ...raw, source: patch(source, { ref: source.ref ?? was?.source.ref }) }, { empty: raw.empty ?? was?.empty })
+}
 // 고르기에 있는 때만 손잡이가 맡는다. 파일에서 적은 다른 때(고친 때가 오늘 …)는 글에서만 고치는 것
 export const whenOf = (s: RawCard['source'], pages: readonly PageSchema[]) => {
   const known = whenChoices(s.table ?? '', pages)
@@ -134,7 +168,7 @@ const KEPT: [string, string][] = [['empty', '빈 때의 글'], ['activity', '누
 export function fileOnly(raw: RawCard, pages: readonly PageSchema[]): string[] {
   const s = raw.source
   const table = typeof s.table === 'string' ? s.table : ''
-  const held = [labelOf(s), whenOf(s, pages), keywordOnly(s)]
+  const held = [labelOf(s), heldOf(s), whenOf(s, pages), keywordOnly(s)]
   const beside = new Set(metaChoices(table, s.row?.text).map((f) => f.key))
   return [
     ...(s.row?.counts ?? []).map((c) => `딸린 것 세기 "${c.label}"`),
@@ -152,6 +186,7 @@ export function fileOnly(raw: RawCard, pages: readonly PageSchema[]): string[] {
 export function filterWord(table: string, f: HomeFilter, keyword?: HomeKeyword): string {
   if (f.is === 'label') return `"${f.value}" 레이블이 붙은 것`
   if (f.is === 'keyword') return `"${keyword && 'term' in keyword ? keyword.term : f.value}" 키워드에 붙은 것`
+  if (f.is === 'situation') return '이 상황에 담긴 것'
   return `${fieldName(table, f.field)}${{ today: '가 오늘인 것', week: '가 이번 주인 것', empty: ' 칸이 빈 것', yes: ' 칸이 참인 것' }[f.is]}`
 }
 export function describeCard(c: Pick<HomeCard, 'title' | 'source' | 'keyword'>): { what: string; text: string }[] {
@@ -170,7 +205,7 @@ export function describeCard(c: Pick<HomeCard, 'title' | 'source' | 'keyword'>):
 export function cardOf(raw: RawCard, o: { pages: readonly PageSchema[]; goTo: (to: string | undefined) => HomeGo; keywordTo?: (id: number) => HomeKeyword }): HomeCard {
   const { kind, table } = raw.source
   const keyword = kind === 'table' ? keywordIdOf({ filter: filtersOf(raw.source) }) : null
-  const activity = kind === 'table' && raw.activity === undefined ? (homeReadOf(table ?? '')?.pages[0] ?? o.pages.find((p) => p.source.table === table)?.route) : raw.activity
+  const activity = kind === 'table' && raw.activity === undefined ? (homeReadOf(table ?? '')?.pages[0] ?? o.pages.find((p) => p.source.table === table && (!raw.source.of || p.persona === raw.source.of))?.route) : raw.activity
   return {
     weight: 'normal',
     empty: kind === 'shortcut' ? '갈 곳이 없다' : kind === 'heading' ? '자료가 없는 글 한 줄' : kind === 'document' ? '문서를 쓰면 여기에 보인다' : '맞는 줄이 생기면 여기에 온다',

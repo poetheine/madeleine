@@ -87,3 +87,8 @@ html:has(.docs-page) { scroll-padding-top: 0; }
 .signals__counts { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); }
 .signals__ev + .signals__ev { margin-top: var(--space-3); }
 .signals .is-retracted { text-decoration: line-through; color: var(--muted); }
+
+/* 틀 안 (theme/index.ts data-docs-framed): 셸과 문서 목록을 감춘다. 목차는 넓을 때만 서는 규칙 그대로. 검색 창은 body에 서므로 ⌘K는 그대로 열린다 */
+:root[data-docs-framed]:has(.shell) { --app-top: 0px; --app-bottom: 0px; --rightside-w: 0px; --sidebar-w: 0px; }
+:root[data-docs-framed] :is(.app-header, .shell-status, .widget-bar, .widget-drawer, .shell > .nav, .shell > .side-panel) { display: none; }
+:root[data-docs-framed] .shell { grid-template-columns: minmax(0, 1fr); }

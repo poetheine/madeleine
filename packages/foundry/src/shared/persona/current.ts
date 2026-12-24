@@ -3,7 +3,7 @@ import { useLocation } from 'react-router'
 import { personaOf, usePersonas, type PersonaDef } from './model'
 import { defaultPersona, usePersonaPrefs, type PersonaPref } from './prefs'
 import { useRestored } from './restored'
-import { choosePersona, pinTab, readPersonaId, type Area } from './tab'
+import { choosePersona, chooseSituation, pinTab, readPersonaId, readSituationId, type Area } from './tab'
 
 // "지금 페르소나" = 이 탭에서 마지막으로 고른 값 (docs/plan/plan-memo-list.md 4절 — docs/spec/spec-entrance-modeling.md 3-1절 정한 것 6 ~ 10을 탭마다로 바꿈).
 // 읽기 · 쓰기가 모두 이 파일(저장 규칙은 tab.ts)에만 있다 — `/`가 보내는 곳 · 메모 · 모르는 주소가 어긋나지 않게 (정한 것 9).
@@ -15,6 +15,10 @@ const local: Area = () => window.localStorage
 export const loadCurrentPersonaId = () => readPersonaId(session, local)
 
 export const saveCurrentPersonaId = (id: string) => choosePersona(session, local, id)
+
+// 마지막에 있던 상황 (없으면 null = 페르소나에 있었다). 있고 쓰는 중인지는 부르는 쪽이 본다
+export const loadSituationId = () => readSituationId(session, local)
+export const saveSituationId = (id: string) => chooseSituation(session, local, id)
 
 // 저장된 id → 페르소나. 값이 없거나 모르는 id면 기본 페르소나 (정한 것 10 — 지워도 깨지지 않게)
 export function currentPersona(list: PersonaDef[], prefs: PersonaPref[] | null, id: string | null): PersonaDef {

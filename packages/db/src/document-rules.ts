@@ -26,6 +26,41 @@ export type DocReady = { state: 'ready'; text: string; print: string; editedAt: 
 export type DocView = DocReady | { state: 'none' } | { state: 'unreadable'; why: DocWhy }
 export type DocSaved = Pick<DocReady, 'print' | 'editedAt'>
 
+// ── 할 일 상자 (docs/spec/spec-document-checkbox.md 2절) ──
+// 목록 표시 바로 뒤의 [ ] · [x] · [X], 그 뒤는 빈칸이거나 줄의 끝. 화면의 parse.ts와 같은 꼴이고, 코드 덩이 안인지는 화면이 가른다
+const CHECK = /^(\s*(?:[-*+]|\d{1,9}[.)])\s+\[)([ xX])\](?=\s|$)/
+
+// 그 줄(0부터)의 상자를 뒤집은 글. 상자가 아니면 null. 바뀌는 것은 대괄호 안의 한 글자뿐이다
+export function pressCheck(text: string, line: number): string | null {
+  let from = 0
+  for (let i = 0; i < line; i++) {
+    from = text.indexOf('\n', from) + 1
+    if (from === 0) return null
+  }
+  const end = text.indexOf('\n', from)
+  const box = CHECK.exec(text.slice(from, end < 0 ? undefined : end))
+  if (!box) return null
+  const at = from + box[1].length
+  return text.slice(0, at) + (box[2] === ' ' ? 'x' : ' ') + text.slice(at + 1)
+}
+
+// 두 글이 상자만 다르면 바뀐 상자의 수, 다른 것이 하나라도 있으면 null. 줄 끝까지 견준다
+export function checksBetween(was: string, now: string): number | null {
+  if (was.length !== now.length) return null
+  const [a, b] = [was, now].map((s) => s.split(/(?<=\n|\r(?!\n))/))
+  if (a.length !== b.length) return null
+  let n = 0
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === b[i]) continue
+    const [p, q] = [CHECK.exec(a[i]), CHECK.exec(b[i])]
+    if (!p || !q || p[1] !== q[1] || a[i].slice(p[0].length) !== b[i].slice(q[0].length)) return null
+    n++
+  }
+  return n
+}
+// 한 저장에서 바뀐 것이 상자뿐이고 이만큼까지면 직전 파일을 남기지 않는다 (DC31)
+export const CHECKS_UNKEPT = 10
+
 export type DocPut = { text: string; base: string | null }
 type Parsed = { ok: true; value: DocPut } | { ok: false; status: 400 | 413; why: string }
 const no = (why: string, status: 400 | 413 = 400): Parsed => ({ ok: false, status, why })

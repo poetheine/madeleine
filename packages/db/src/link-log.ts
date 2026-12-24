@@ -14,10 +14,11 @@ export async function lastEditOf(tx: Tx, linkId: number): Promise<number> {
     .where(and(eq(portalEdits.table, LINKS), eq(portalEdits.rowId, linkId)))
   return last ?? 0
 }
-export async function setLink(tx: Tx, link: PlanLink, values: Partial<{ label: string; note: string; labelIds: number[] }>) {
+// 담긴 상황만 바뀌면 고친 때(updated_at)는 그대로다 (docs/spec/spec-situations.md 4-1절)
+export async function setLink(tx: Tx, link: PlanLink & { situationIds?: readonly string[] }, values: Partial<{ label: string; note: string; labelIds: number[]; situationIds: string[] }>) {
   const changed = (Object.keys(values) as (keyof typeof values)[]).filter((k) => JSON.stringify(values[k]) !== JSON.stringify(link[k]))
   if (!changed.length) return
-  await tx.update(links).set({ ...Object.fromEntries(changed.map((k) => [k, values[k]])), updatedAt: new Date() }).where(eq(links.id, link.id))
+  await tx.update(links).set({ ...Object.fromEntries(changed.map((k) => [k, values[k]])), ...(changed.some((k) => k !== 'situationIds') && { updatedAt: new Date() }) }).where(eq(links.id, link.id))
   for (const k of changed) await logLink(tx, link.id, k, link[k], values[k])
 }
 export async function setTrashed(tx: Tx, link: PlanLink, at: Date | null) {

@@ -4,7 +4,8 @@ import { useLocation } from 'react-router'
 import { Icon } from '@madeleine/icons'
 import { docHref, holdForBoard, linkVerdict, safeHref } from '@/entities/keyword'
 import { HIDDEN_TEXT, useMock } from '@madeleine/foundry/lib'
-import { commonTo, useMenuPersonas, usePersona, usePersonaNavigate } from '@madeleine/foundry/persona'
+import { commonTo, useMenuPersonas, useOwnPersona, usePersonaNavigate } from '@madeleine/foundry/persona'
+import { openOutside } from '@/shared/outside'
 import { InputModule, type LineShape } from '@/widgets/input-module'
 import { docQuery, firstAt, MODE_LABEL, modeOf, resultOf, vaultQuery, type Result, type ResultRow } from '../model/rows'
 import { screensOf } from '../model/screens'
@@ -34,7 +35,7 @@ export type SearchSources = { vault?: VaultAsk; docs?: DocsAsk }
 export function GlobalSearch({ off, sources = {} }: { off?: boolean; sources?: SearchSources }) {
   const go = usePersonaNavigate()
   const menu = useMenuPersonas()
-  const persona = usePersona()
+  const persona = useOwnPersona()
   const { pathname, search } = useLocation()
   const { scoped, state, error, load } = useFind()
   const [text, setText] = useState('')
@@ -182,7 +183,7 @@ export function GlobalSearch({ off, sources = {} }: { off?: boolean; sources?: S
     }
     // 바깥 · 문서 · 새 탭 이동만 (앱 링크는 위에서 <a>로). 바깥은 웹 주소일 때만 — 앱 링크가 이 길로 오지 않게
     const to = goal.kind === 'route' ? goal.to : goal.kind === 'docs' ? docHref(goal.to) : linkVerdict(goal.to).kind === 'web' ? safeHref(goal.to) : null
-    if (to) window.open(to, '_blank', 'noopener,noreferrer')
+    if (to) openOutside(to)
     leave()
   }
 

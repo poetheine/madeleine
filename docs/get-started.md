@@ -30,7 +30,7 @@ Madeleine 켜기
   화면을 짓는다 (처음 한 번)
   화면을 지었다 (12초)
   문서를 짓는다 (처음 한 번)
-  문서를 지었다 (글 22편 · 3초)
+  문서를 지었다 (글 28편 · 3초)
   …
 
   Madeleine
@@ -82,6 +82,7 @@ To have it start when you log in to your computer, see [Start at login](./start-
 ## Where to go next
 
 - Your files and backups: [Where your data lives](./your-data.md)
+- Only what one piece of work needs: [Situations](./situations.md)
 - Making the home your own: [Home cards](./home-cards.md)
 - Writing a book: [Gliam](./gliam.md)
 - When something is in the way: [FAQ](./faq.md)

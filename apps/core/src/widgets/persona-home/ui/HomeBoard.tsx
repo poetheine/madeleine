@@ -6,9 +6,9 @@ import { visible } from '@schemas/unknown-keys'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Answer } from '../api/home'
-import { cardOf, goToOf, isRaw, tableChoices, type RawCard } from '../model/decl'
+import { cardOf, goToOf, isRaw, tableChoices, type Lender, type RawCard } from '../model/decl'
 import { hiddenIn, inBase, opsOf, rawFor, rawIn, sameRaw, withEdited, withHidden, withRemoved, withShown, type Work } from '../model/edit'
-import { arrange, baseRows, hit, isLinks, isTall, minOfCard, nudge, ONE_COLUMN_BELOW, place, readingOrder, rowsFit, rowsOf, same, spotFor, taken, without, type Box, type Grid, type MinOf } from '../model/grid'
+import { arrange, baseRows, hit, isLinks, isTall, keepIn, minOfCard, nudge, ONE_COLUMN_BELOW, place, readingOrder, roomIn, rowsFit, rowsOf, same, spotFor, taken, without, type Box, type Grid, type MinOf, type Room } from '../model/grid'
 import { coverMine } from '../model/mine'
 import type { HomeRowsState } from '../model/rows'
 import { seenOf, useHomeEdit } from '../model/useHomeEdit'
@@ -18,7 +18,7 @@ import { Button } from '@madeleine/foundry/ui'
 import { CardDialog, spotWord, type Draft, type LinkChoice } from './CardDialog'
 import { CardMenu } from './CardMenu'
 import { CardFace, isReceived, markOf, placeOf, spoken } from './CardFace'
-import { CheckDialog, type CheckItem } from './CheckDialog'
+import { CheckDialog, isDrawnNew, type CheckItem } from './CheckDialog'
 import { Modal } from './Modal'
 import { choosable, useHomePieces } from './pieces'
 import { useGlide } from './useGlide'
@@ -38,13 +38,15 @@ export type BoardProps = {
   sections: HomeCard[] // 그릴 카드 (맡지 않는 영역은 빼고)
   sectionsOf: (v: HomeView) => HomeCard[]
   pages: readonly PageSchema[]
+  lenders?: readonly Lender[] // 상황의 홈에서만: 자료를 내주는 페르소나
   screens: readonly ScreenChoice[]
-  memo: ReactNode
+  memo?: ReactNode // 없으면 메모 자리가 없는 판 (상황의 홈)
+  actions?: ReactNode // 고치지 않을 때 머리에 설 단추
   focus: boolean
   covered: boolean // 갈무리 보기
   sample?: boolean // 예시를 보이는 중: 줄을 누르거나 홈을 고치지 못한다
   pageNote?: string // 홈 선언의 note — 알릴 글이 없을 때 머리의 알리는 자리(.home-bar)에 (전에는 홈 맨 아래)
-  hrefOf: (activity: string) => string
+  hrefOf: (activity: string, of?: string) => string // of = 그 화면의 페르소나 (상황의 카드가 끌어온 자료). 없으면 이 홈의 것
   renderRows: (section: HomeSection, fit: number, show: (state: HomeRowsState) => ReactNode) => ReactNode // 표에서 줄을 읽는다 — 읽기는 밖(페이지 층)이 한다
   getLinks: () => Promise<LinkRowView[]>
   getKeywords: () => Promise<KeywordRow[]> // 키워드를 잇는 페르소나에서만 부른다
@@ -57,14 +59,15 @@ export type BoardProps = {
 
 const KEYS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 type Held = { id: string; mode: 'move' | 'size'; box: Box } // 손에 쥔 카드 — 제 칸(box)에 남은 채 손끝을 따른다
-type Drag = { id: string; mode: Held['mode']; x: number; y: number; from: Grid; cell: [number, number]; el: HTMLElement; size: [number, number]; on: boolean }
+type Drag = { id: string; mode: Held['mode']; x: number; y: number; from: Grid; cell: [number, number]; el: HTMLElement; size: [number, number]; room: Room; on: boolean } // room = 판 안에서 움직일 수 있는 폭
 const DRAG_FROM = 4 // px. 이만큼 움직여야 끌기
 const STEP_SHOW = 1200 // ms. 단추를 누른 뒤 놓일 자리가 남는 시간
 const TIP_GAP = 120 // ms. 말풍선으로 건너갈 틈
 const maxRows = (c: HomeCard) => homeReadOf(c.source.table ?? '')?.max
 const MEMO_TITLE = '메모'
 
-export function HomeBoard({ header, framed, children, footer, persona, personaName, view, sections, sectionsOf, pages, screens, memo, focus, covered, sample = false, pageNote, hrefOf, renderRows, getLinks, getKeywords, reload, onDirty, discards, asked, ready }: BoardProps) {
+export function HomeBoard({ header, framed, children, footer, persona, personaName, view, sections, sectionsOf, pages, lenders, screens, memo, actions, focus, covered, sample = false, pageNote, hrefOf, renderRows, getLinks, getKeywords, reload, onDirty, discards, asked, ready }: BoardProps) {
+  const hasMemo = memo !== undefined
   const [links, setLinks] = useState<LinkRowView[] | null>(null)
   const { cards: ownCards, hide } = useHomePieces()
   const goTo = useMemo(() => goToOf((id) => links?.find((l) => l.id === id)?.go ?? { kind: 'none', why: links ? '가리키던 링크가 없다' : '링크를 읽지 못했다' }), [links])
@@ -77,9 +80,13 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
     return told ?? { id, why: keywords ? `키워드(keyword:${id})를 찾지 못했다 — 휴지통에 있거나 없는 번호다` : '키워드를 읽지 못했다' }
   }
   const toCard = (raw: RawCard) => cardOf(raw, { pages, goTo, keywordTo })
-  const edit = useHomeEdit({ persona, view, sectionsOf, toCard, maxRows, reload })
+  const edit = useHomeEdit({ persona, view, sectionsOf, toCard, maxRows, memo: hasMemo, reload })
   const { session, busy, trouble } = edit
   const screenName = (to: string) => screens.find((s) => s.to === to)?.label ?? to
+
+  const lenderOf = (id: string) => lenders?.find((l) => l.id === id)?.label ?? id
+  // 확인을 기다리는 페르소나의 새 카드: 서버는 페르소나의 이름을 몰라 여기서 채운다
+  const named = (c: HomeCard): HomeCard => (isDrawnNew(c) ? { ...c, empty: `${lenderOf(c.pending!.source.of!)}의 자료를 읽는 새 카드다. 확인하면 자료를 읽는다` } : c)
 
   const [narrow, setNarrow] = useState(false)
   const [live, setLive] = useState<Grid | null>(null) // 옮기는 동안의 배치
@@ -113,13 +120,16 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
   const open = !!session && !covered
   const editing = open && !narrow // 한 줄에서는 배치를 고치지 않는다 — 저장된 네 수는 그대로
   const restCols = view.cols ?? GRID_COLS
-  const resting = useMemo(() => arrange(sections, view.layout, maxRows, restCols), [sections, view.layout, restCols])
+  const resting = useMemo(() => arrange(sections, view.layout, maxRows, restCols, hasMemo), [sections, view.layout, restCols, hasMemo])
   const work = session?.work
   const grid = open ? (live ?? work!.grid) : resting
   const cols = open ? session.start.cols : restCols // 지금 그리는 격자. 배치의 수는 모두 이 격자의 것이다
   const wide = spanIn(CARD_SHAPES.shortcut.start, cols).w // 바로가기가 이름까지 보이는 폭
   const cards = useMemo(() => new Map(sections.map((s) => [s.id, covered ? coverMine(s) : s])), [sections, covered])
-  const card = (id: string): HomeCard | undefined => (open ? edit.card(id) : cards.get(id))
+  const card = (id: string): HomeCard | undefined => {
+    const c = open ? edit.card(id) : cards.get(id)
+    return c && named(c)
+  }
   const titleOf = (id: string) => (id === MEMO_ID ? MEMO_TITLE : (card(id)?.title ?? id))
   const minOf: MinOf = (id) => {
     const c = id === MEMO_ID ? undefined : card(id)
@@ -235,7 +245,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
     setCell(null)
     if (id === MEMO_ID && mode === 'move') return
     const el = e.currentTarget.closest<HTMLElement>('[data-card]')!
-    drag.current = { id, mode, x: e.pageX, y: e.pageY, from: work!.grid, cell: cellPx(), el, size: [0, 0], on: false }
+    drag.current = { id, mode, x: e.pageX, y: e.pageY, from: work!.grid, cell: cellPx(), el, size: [0, 0], room: [0, 0, 0], on: false }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
   const over = (e: PointerEvent, d: Drag): { next: Grid; stop: string } => {
@@ -244,7 +254,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
     const dy = Math.round((e.pageY - d.y) / d.cell[1])
     if (d.mode === 'size') return { next: place(d.from, d.id, [x, y, Math.min(w + dx, cols - x), h + dy], minOf, cols), stop: limit(d.id, w + dx, h + dy) }
     const wish: Box = [Math.max(0, Math.min(x + dx, cols - w)), Math.max(0, y + dy), w, h]
-    return { next: place(d.from, d.id, wish, minOf, cols), stop: hit(wish, d.from[MEMO_ID]) ? '메모 자리에는 놓이지 않는다 — 표시된 자리에 놓인다' : '' }
+    return { next: place(d.from, d.id, wish, minOf, cols), stop: d.from[MEMO_ID] && hit(wish, d.from[MEMO_ID]) ? '메모 자리에는 놓이지 않는다 — 표시된 자리에 놓인다' : '' }
   }
   const move = (e: PointerEvent) => {
     const d = drag.current
@@ -260,11 +270,12 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
       d.x -= shown.left - rest.left
       d.y -= shown.top - rest.top
       d.size = [rest.width, rest.height]
+      d.room = roomIn(rest, board.current!.getBoundingClientRect())
       setHeld({ id: d.id, mode: d.mode, box: d.from[d.id] })
     }
     const [dx, dy] = [e.pageX - d.x, e.pageY - d.y]
-    // 카드는 손끝을 따라(React 밖에서 바로), 칸은 계산이 바뀔 때만
-    if (d.mode === 'move') d.el.style.transform = `translate(${dx}px, ${dy}px)`
+    // 카드는 손끝을 따라(React 밖에서 바로), 칸은 계산이 바뀔 때만. 보이는 자리는 판 안에서 멈춘다 — 밖으로 나가면 문서에 가로 굴림이 생긴다
+    if (d.mode === 'move') d.el.style.transform = `translate(${keepIn(d.room, dx, dy).map((n) => `${n}px`).join(', ')})`
     else {
       const min = minOf(d.id)
       const gap = d.cell[0] * cols - board.current!.clientWidth
@@ -586,7 +597,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
     }
     setCheck(null)
     focusOn('[data-check]', '[data-begin]', '[data-finish]')
-    setSay(`${item.title}: ${{ accept: '받아들였다', revert: '앞 모습으로 두었다', seen: '봤다 — 표시를 지웠다' }[a]}`)
+    setSay(`${item.title}: ${{ accept: '받아들였다', revert: item.kind === 'card' && isDrawnNew(item.card) ? '지웠다' : '앞 모습으로 두었다', seen: '봤다 — 표시를 지웠다' }[a]}`)
   }
 
   // ── 말풍선 ── 바로가기의 이름 · 갈 곳 · 표시 (title 속성은 쓰지 않는다 — 새 9-10 정할 것 3)
@@ -628,7 +639,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
         }
       : { className: 'home-card__head', 'data-open': c.id }
     if (!isShortcut) {
-      const head = c.activity !== undefined && !c.problems ? <Link to={hrefOf(c.activity)} {...props}>{inside}</Link> : <div className="home-card__head">{inside}</div>
+      const head = c.activity !== undefined && !c.problems ? <Link to={hrefOf(c.activity, c.source.of)} {...props}>{inside}</Link> : <div className="home-card__head">{inside}</div>
       const H = shapeOf(c) !== 'heading' && firstHeading >= 0 && order.current.indexOf(c.id) > firstHeading ? 'h4' : 'h3'
       return <H className="home-card__h">{head}</H>
     }
@@ -711,6 +722,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
   const rest = { 'data-focus-rest': true, inert: focus }
   const viewTools = () => (
     <>
+      {actions}
       <Button label="고치기" data-begin disabled={narrow || covered || busy || !ready} onClick={() => void begin()} />
       {edit.canUndoSave && !covered && (
         <Button label="마지막 저장 되돌리기" data-undo-save disabled={busy} onClick={() => void undoSave()} />
@@ -834,7 +846,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
           </div>
         )}
         {/* 메모: 늘 맨 앞. 이 칸에는 container-type · transform을 두지 않는다 — 집중 모드에서 메모 카드가 창을 기준으로 선다 */}
-        <div key={MEMO_ID} className="home__memo" {...stateAttrs(MEMO_ID)}>
+        {hasMemo && <div key={MEMO_ID} className="home__memo" {...stateAttrs(MEMO_ID)}>
           <div className="home__memo-in" inert={editing}>
             {memo}
           </div>
@@ -849,7 +861,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
               <span>고정 — 놓이지 않는 자리</span>
             </div>
           )}
-        </div>
+        </div>}
         {menuOf(MEMO_ID)}
         {order.current.map((id) => {
           const c = id === MEMO_ID || !grid[id] ? undefined : card(id)
@@ -895,6 +907,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
           onToBase={dialog?.mode === 'fix' && inBase(session.start, dialog.id!) && card(dialog.id!)?.mine ? toBase : undefined}
           persona={persona}
           pages={pages}
+          lenders={lenders}
           links={links}
           keywords={keywords}
           keywordTo={keywordTo}
@@ -919,7 +932,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
           onPlace={submit}
         />
       )}
-      <CheckDialog item={covered ? null : (check?.item ?? null)} base={check?.base} error={checkError} busy={busy} screenName={screenName} onAnswer={(a) => void answer(a)} onClose={closeCheck} />
+      <CheckDialog item={covered ? null : (check?.item ?? null)} base={check?.base} error={checkError} busy={busy} screenName={screenName} lenderOf={lenderOf} onAnswer={(a) => void answer(a)} onClose={closeCheck} />
       <Modal
         open={!!asked}
         small

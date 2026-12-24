@@ -41,6 +41,8 @@ export function checkMessagesFile(raw: unknown, where: string): string[] {
 
 // Lens id의 글자 (docs/plan/plan-route-rule.md 정할 것 3): 주소 한 칸 — 소문자 · 숫자 · 붙임표, 첫 글자는 소문자나 숫자, 40자까지.
 // 라우트의 자리 글자(: · *)나 / 가 들어가면 주소의 뜻이 바뀌므로 화면의 조립(assembly.ts)과 schema:check가 같이 막는다
+// 선언된 페르소나의 id 모두. 정의는 화면 쪽(코드 · schemas/personas)에 있어 API가 볼 수 없으므로 여기에 적고, situation.test.ts가 화면의 조립과 견준다
+export const PERSONA_IDS = ['writer', 'trader', 'ceo', 'director', 'worker', 'teacher', 'student-elementary', 'student-middle', 'student-high', 'student-university', 'parent'] as const
 export const LENS_ID = /^[a-z0-9][a-z0-9-]{0,39}$/
 
 // <id>.json (데이터로만 된 페르소나 정의): 꼭 있어야 하는 칸 + messages. 활동 아이콘 이름은 화면(spec/icons.ts)이 불러올 때 다시 본다.

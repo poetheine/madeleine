@@ -109,14 +109,14 @@ function docRows(q: string, term: string | null, docs: Docs | null): Result {
   if (term === null) return none(`우리 문서는 ${MIN_TYPED}자부터 찾는다 (지금 ${countTyped(q)}자)`)
   if (!docs || docs.state === 'loading') return none('우리 문서에서 찾는 중…')
   if (docs.state === 'error') return none(`우리 문서에서 찾지 못함 — ${docs.why}`)
-  const { site, hits, total } = docs.data
+  const { hits, total } = docs.data
   if (!hits.length) return none(`우리 문서에 「${term}」 없음`)
   const rows = hits.flatMap((h): ResultRow[] => {
-    const to = docHref(docUrl(site, h.path))
+    const to = docHref(docUrl(h.path))
     const why = `${h.heading ? `${h.heading} · ` : ''}${h.line}줄 — ${h.snippet}`
     return to ? [{ key: `d${h.path} ${h.line}`, group: '우리 문서', title: h.path.slice(h.path.lastIndexOf('/') + 1).replace(/\.md$/, ''), why, end: '문서 사이트 ↗ 새 탭', goal: { kind: 'docs', to } }] : []
   })
-  if (!rows.length) return none('이 맥의 문서 사이트 주소가 아니라 열지 않는다')
+  if (!rows.length) return none('우리 문서의 주소가 아니라 열지 않는다')
   return { rows, say: `문서 ${total.files} · ${total.lines}줄${total.lines > rows.length ? ` 가운데 ${rows.length}줄` : ''}`, blank: false }
 }
 

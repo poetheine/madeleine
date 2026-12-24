@@ -17,19 +17,22 @@ type Props = {
   id: string
   name: string
   labelledBy: string
+  describedBy?: string
   placeholder?: string
   text: string
   onText: (text: string) => void
   onComposing?: (composing: boolean) => void
   onCommand?: (text: string) => void // ⌘/Ctrl+Enter. 없으면 키도 아무 일 없음
   autoFocus?: boolean
+  readOnly?: boolean // 잠가도 글과 초점은 남는다
+  raw?: boolean // 맞춤법 검사 · 자동 고침 · 첫 글자 크게를 끈다 (명령을 쓰는 칸)
   ref?: Ref<TextFieldHandle>
 }
 
 const SETTLE_MS = 100 // 조합 끝 사건이 오지 않는 브라우저에서도 멈추지 않게
 const SAME_PRESS_MS = 250 // 한 번 눌렀는데 조합 끝에 키가 한 번 더 오는 브라우저가 있다
 
-export function TextField({ id, name, labelledBy, placeholder, text, onText, onComposing, onCommand, autoFocus = true, ref }: Props) {
+export function TextField({ id, name, labelledBy, describedBy, placeholder, text, onText, onComposing, onCommand, autoFocus = true, readOnly, raw, ref }: Props) {
   const el = useRef<HTMLTextAreaElement>(null)
   const composing = useRef(false)
   const pressed = useRef(0) // 마지막으로 받은 ⌘/Ctrl+Enter의 때
@@ -95,8 +98,11 @@ export function TextField({ id, name, labelledBy, placeholder, text, onText, onC
       id={id}
       name={name}
       aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
       autoComplete="off"
       autoFocus={autoFocus}
+      {...(raw && { spellCheck: false, autoCorrect: 'off', autoCapitalize: 'off' })}
+      readOnly={readOnly}
       placeholder={placeholder}
       value={text}
       onChange={(e) => onText(e.target.value)}

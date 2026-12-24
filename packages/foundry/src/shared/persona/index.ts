@@ -2,6 +2,7 @@ export {
   baseOf,
   isShellOnly,
   lensPath,
+  LensAtProvider,
   LensHold,
   memoTo,
   personaName,
@@ -10,6 +11,7 @@ export {
   rootOf,
   withBase,
   PersonaListProvider,
+  useOwnPersona,
   usePersona,
   usePersonas,
   type Activity,
@@ -21,7 +23,7 @@ export {
   type ScopeItem,
 } from './model'
 export { COMMON_SCREENS, commonTo, isCommonPath, type CommonPath } from './common'
-export { currentPersona, loadCurrentPersonaId, saveCurrentPersonaId, useCurrentPersona, useRememberPersona } from './current'
+export { currentPersona, loadCurrentPersonaId, loadSituationId, saveCurrentPersonaId, saveSituationId, useCurrentPersona, useRememberPersona } from './current'
 export { defaultPersona, orderedPersonas, PersonaPrefsProvider, useMenuPersonas, usePersonaPrefs, type PersonaChoice, type PersonaPref } from './prefs'
 export { FOCUS_MOTION, FocusModeProvider, GLIDE, moveFrom, useFocusMode, useFocusState, useFreshHome } from './focus'
 export { FOCUS_BG_KEY, playsVideo, setFocusBg, useFocusBg, wantsVideo } from './focus-background'

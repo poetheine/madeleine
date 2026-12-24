@@ -1,6 +1,8 @@
 // 메모의 규칙 (docs/security/security-memos.md M4 · M5 · M7). 순수 파일이다 — 화면도 '@madeleine/db/memo'로 같은 것을 쓴다.
 // 까닭 글에는 칸 이름과 한도만 적고 받은 값을 되풀이하지 않는다 (M6)
 
+import { looksLikeSituation } from '../../../schemas/situation-schema.ts'
+
 export const MEMO_TEXT_MAX = 100_000 // 코드 포인트로 센다 — DB의 char_length와 같은 셈
 export const MEMO_BODY_MAX = 640 * 1024 // 10만 자가 JSON으로 가장 클 때 600,114바이트
 export const MEMO_MOVE_BODY_MAX = 1024 // 휴지통으로 · 되살리기의 본문은 base 하나뿐
@@ -12,7 +14,8 @@ const UID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export const isMemoUid = (v: unknown): v is string => typeof v === 'string' && UID_RE.test(v)
 
 const PERSONA_RE = /^[a-z][a-z0-9-]{0,31}$/ // $는 m 없이 글의 끝만. 끝의 줄바꿈도 걸린다
-export const isMemoPersona = (v: unknown): v is string => typeof v === 'string' && PERSONA_RE.test(v)
+// 상황 id는 메모의 주인이 될 수 없다 — 상황에서 남긴 메모는 공통 메모다 (security-situations.md SI8)
+export const isMemoPersona = (v: unknown): v is string => typeof v === 'string' && PERSONA_RE.test(v) && !looksLikeSituation(v)
 
 export type MemoPut = { persona: string | null; text: string; createdAt: Date; updatedAt: Date; base: number | null }
 export type Checked<T> = { ok: true; value: T } | { ok: false; why: string }

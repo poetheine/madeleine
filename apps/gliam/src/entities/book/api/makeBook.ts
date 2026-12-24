@@ -1,6 +1,6 @@
 import { getJson, postJson } from '@madeleine/foundry/api'
 
-// 책과 세트의 파일을 만들고 다시 들이는 길 (apps/gliam/api/make/mount.ts). 만든 것은 늘 앱의 책장에 생긴다. 보내는 것은 제목 · 이름 하나뿐이다 — 파일의 자리는 서버가 정하고, 받은 자리를 되돌려 보내지 않는다
+// 책과 세트의 파일을 만들고 다시 들이는 길 (apps/gliam/api/make/mount.ts). 만든 것은 늘 Spring에 생긴다. 보내는 것은 제목 · 이름 하나뿐이다 — 파일의 자리는 서버가 정하고, 받은 자리를 되돌려 보내지 않는다
 export type Made = {
   id: string
   made: string[] // 이번에 만든 파일의 자리 (홈은 ~). 손으로 고칠 파일이 맨 앞

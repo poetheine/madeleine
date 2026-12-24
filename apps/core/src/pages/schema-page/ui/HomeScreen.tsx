@@ -1,13 +1,14 @@
 import { goOf, type KeywordRow } from '@madeleine/db/home'
 import type { HomeView } from '@schemas/home-cards'
-import { CODE_SCREENS, homeLensOf } from '@schemas/home-reads'
+import { CODE_SCREENS, homeLensOf, SITUATION_GOES } from '@schemas/home-reads'
 import type { HomeSection, PageSchema } from '@schemas/page-schema'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { draftKey, useOnlyHere } from '@/entities/memo'
 import { getPages, getRows } from '@/entities/page-data'
-import { useMock, useTerms } from '@madeleine/foundry/lib'
-import { COMMON_SCREENS, commonTo, memoTo, moveFrom, resolveActivity, useFocusMode, usePersona, usePersonas, type PersonaDef } from '@madeleine/foundry/persona'
+import { ALL_SITUATIONS, changeSituation, landOn, today as dayOfPc, useSituations } from '@/entities/situation'
+import { errorReason, useMock, useTerms } from '@madeleine/foundry/lib'
+import { COMMON_SCREENS, commonTo, memoTo, moveFrom, resolveActivity, useFocusMode, useOwnPersona, usePersona, usePersonaNavigate, usePersonas, type PersonaDef } from '@madeleine/foundry/persona'
 import { Button, ButtonProvider, CaptureHidden, useLeaveGuard } from '@madeleine/foundry/ui'
 import { MemoPad } from '@/widgets/memo-pad'
 import type { ScreenChoice } from '@madeleine/foundry/part'
@@ -23,7 +24,7 @@ import { SampleBar } from './SampleBar'
 // 집중 모드(docs/spec/spec-entrance-modeling.md 9절)에서는 이 메모 카드만 창의 가운데에 있다 — 펼치고 접어도 같은 칸. 집중 모드로 시작할 때만 칸에 초점을 준다 — 펼친 홈은 읽으러 오는 자리이기도 하다.
 // page가 없어도(아직 안 읽음) 메모는 그린다. 페르소나마다 새로 그린다 (key) — 맡지 않는 영역 훅(useOffAreas)이 페르소나에 따라 있거나 없어서
 
-type Props = { page?: HomeView; pages?: PageSchema[]; borrowed?: PageSchema[]; rest?: ReactNode } // pages = 이 페르소나의 표에 묶인 화면들 · borrowed = 카드에만 빌려 쓰는 공통 화면 (schemas/home-reads.ts) · rest = page가 없을 때 섹션 자리
+type Props = { page?: HomeView; pages?: PageSchema[]; borrowed?: PageSchema[]; drawable?: PageSchema[]; rest?: ReactNode } // pages = 이 페르소나의 표에 묶인 화면들 · borrowed = 카드에만 빌려 쓰는 공통 화면 (schemas/home-reads.ts) · drawable = 상황의 홈이 페르소나에서 끌어올 수 있는 화면 · rest = page가 없을 때 섹션 자리
 
 const noOffAreas = () => [] as { area: string; label: string }[]
 
@@ -144,9 +145,10 @@ function screensOf(persona: PersonaDef, pages: PageSchema[], more: readonly Scre
     ...COMMON_SCREENS.flatMap((s) => [[s.path, s.label], [`/${s.path}`, s.label]] as const),
     ...persona.activities.flatMap((a) => (a.to ? [[a.to, a.label] as const] : [])),
     [MEMO, '메모'],
+    ['/trash', '휴지통'],
     ...more.map((m) => [m.to, m.label] as const),
   ])
-  const own = CODE_SCREENS[persona.id] ?? [...persona.activities.flatMap((a) => (a.to && persona.pages ? [a.to] : [])), ...pages.map((p) => p.route)]
+  const own = persona.situation ? SITUATION_GOES : CODE_SCREENS[persona.id] ?? [...persona.activities.flatMap((a) => (a.to && persona.pages ? [a.to] : [])), ...pages.map((p) => p.route)]
   return [...new Set(own)].map((to) => ({ to, label: names.get(to) ?? to }))
 }
 
@@ -161,10 +163,54 @@ const getLinks = async (): Promise<LinkRowView[]> =>
 // 키워드 — "키워드 하나와 그 링크" 카드를 고를 때만 읽는다
 const getKeywords = async (persona: string): Promise<KeywordRow[]> => (await getRows('portal.keywords', { order: ['-updatedAt'], lens: homeLensOf(persona, 'portal.keywords') })).map((r) => ({ id: r.id, term: String(r.term ?? ''), deletedAt: null }))
 
+// 상황의 홈 (docs/spec/spec-situations.md 5-1 · 5-3절): 메모 자리가 없고, 마지막 페르소나의 홈으로 나간다
+const outTo = (label: string) => {
+  const c = label.charCodeAt(label.length - 1) - 0xac00
+  return `${label}${c >= 0 && c < 11172 && ![0, 8].includes(c % 28) ? '으로' : '로'}` // 받침이 없거나 ㄹ이면 "로"
+}
+function LeaveSituation() {
+  const own = useOwnPersona()
+  const go = usePersonaNavigate()
+  return <Button label={`${outTo(own.label)} 나가기`} data-leave-situation onClick={() => go(own.home)} />
+}
+
+// 치워 두기: 묻지 않는다. 치운 뒤에는 `모든 상황…`의 그 줄 — 바로 다시 열 수 있는 자리
+function PutAway({ id }: { id: string }) {
+  const { list, edit, reload } = useSituations()
+  const { on } = useMock()
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const [why, setWhy] = useState('')
+  const situation = list.find((s) => s.id === id)
+  const put = async () => {
+    if (!situation || busy) return
+    setBusy(true)
+    setWhy('')
+    try {
+      const { seen, away } = await changeSituation(situation, 'away', { day: dayOfPc() })
+      landOn({ at: 'row', id })
+      navigate(ALL_SITUATIONS)
+      edit((all) => all.map((s) => (s.id === id ? { ...s, seen, away } : s)))
+    } catch (e) {
+      setWhy(errorReason(e instanceof Error ? e.message : String(e), on) || '치워 두지 못했다')
+      reload()
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      {why && <small className="error" role="alert">{why}</small>}
+      <Button label="치워 두기" data-put-away disabled={busy || !situation} onClick={() => void put()} />
+    </>
+  )
+}
+
 const NONE: PageSchema[] = []
-function Home({ page, pages: own = NONE, borrowed = NONE, rest }: Props) {
+function Home({ page, pages: own = NONE, borrowed = NONE, drawable = NONE, rest }: Props) {
   const persona = usePersona()
+  const list = usePersonas()
   const pages = useMemo(() => [...own, ...borrowed], [own, borrowed])
+  const allPages = useMemo(() => [...pages, ...drawable], [pages, drawable])
   const { focus } = useFocusMode()
   const today = useToday()
   const { pathname } = useLocation()
@@ -183,9 +229,16 @@ function Home({ page, pages: own = NONE, borrowed = NONE, rest }: Props) {
   // '/'로 시작하면 그 Lens 앞머리 뒤 (홈 선언 · 홈 카드 파일은 앞머리를 모른다 — docs/plan/plan-route-rule.md 10절), 공통 화면이면 앞머리 뒤 (활동 막대와 같은 규칙).
   // 서비스 화면은 활동의 자리(/cns/ceo/company/services — 빈 화면)가 아니라 앞머리 바로 뒤에 있다 (app/parts/services.tsx, 이슈 #151) — 그런 화면은 묶음이 hops로 준다
   const { hops, screens: more } = useHomePieces()
-  const hrefOf = (activity: string) => (Object.hasOwn(hops, activity) ? `${persona.base}${hops[activity]}` : resolveActivity(activity, root, persona.base))
+  const homeHref = (activity: string) => (Object.hasOwn(hops, activity) ? `${persona.base}${hops[activity]}` : resolveActivity(activity, root, persona.base))
+  // 상황의 카드가 끌어온 자료(source.of)는 그 페르소나의 앞머리 아래로 간다
+  const lender = (id: string | undefined) => list.find((p) => p.id === id)
+  const hrefOf = (activity: string, of?: string) => {
+    if (of === undefined) return homeHref(activity)
+    const to = lender(of)
+    return to ? resolveActivity(activity, to.home, to.base) : root
+  }
   // 섹션의 줄을 글로 바꾸는 칸 = 누르면 가는 활동 화면의 페이지 스키마 (같은 표일 때만)
-  const pageOf = (s: HomeSection) => pages.find((p) => p.route === s.activity && p.source.table === s.source.table)
+  const pageOf = (s: HomeSection) => (s.source.of ? drawable.filter((p) => p.persona === s.source.of) : pages).find((p) => p.route === s.activity && p.source.table === s.source.table)
   const screens = useMemo(() => screensOf(persona, pages, more), [persona, pages, more])
   // 고치던 홈을 말없이 잃지 않게: 다른 화면으로 · 갈무리 보기 켜기 · 탭 닫기
   const [discards, setDiscards] = useState(0)
@@ -195,9 +248,9 @@ function Home({ page, pages: own = NONE, borrowed = NONE, rest }: Props) {
   const [who, setWho] = useState<string | null>(null)
   const { peek } = useFocusMode()
   const { on } = useMock()
-  const list = usePersonas()
   const move = useFocusMove()
-  const first = useFirstRun(!on)
+  const inSituation = !!persona.situation
+  const first = useFirstRun(!on && !inSituation)
   const sample = who !== null && first && !focus ? who : null
   useEffect(() => {
     if (who === null || sample !== null) return
@@ -222,15 +275,17 @@ function Home({ page, pages: own = NONE, borrowed = NONE, rest }: Props) {
   return (
     <PersonaHome
       persona={persona.id}
-      page={sample ? sampleView(sample) : shown}
+      page={sample ? sampleView(sample) : shown && inSituation ? { ...shown, title: persona.label } : shown}
+      actions={inSituation && <><PutAway id={persona.id} /><LeaveSituation /></>}
       sample={sample && <SampleBar who={sample} onWho={setWho} onEnd={endSample} />}
       rest={rest}
       focus={focus}
-      subtitle={`${(sample && list.find((p) => p.id === sample)?.label) || persona.label} · ${dayLabel(today)}`}
-      memo={<HomeMemo key={persona.id} persona={persona} page={shown} move={move} first={first} onSample={startSample} />}
+      subtitle={inSituation ? '상황' : `${(sample && list.find((p) => p.id === sample)?.label) || persona.label} · ${dayLabel(today)}`}
+      memo={inSituation ? undefined : <HomeMemo key={persona.id} persona={persona} page={shown} move={move} first={first} onSample={startSample} />}
       offAreas={sample ? [] : offAreas}
       hrefOf={hrefOf}
-      pages={pages}
+      pages={allPages}
+      lenders={inSituation ? list : undefined}
       screens={screens}
       getLinks={getLinks}
       getKeywords={() => getKeywords(persona.id)}

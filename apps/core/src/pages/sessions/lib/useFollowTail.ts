@@ -19,16 +19,19 @@ export function useFollowTail({ live, stamp, next, end, readQuiet }: { live: boo
   const ready = canFollow({ auto, visible, next, end })
   const writing = live || recent
 
+  // 새 줄이 온다고 보고 읽기 시작한다: 새 줄을 받았을 때 · 여기서 글을 보냈을 때 (쉬던 세션은 목록이 알려 줄 때까지 기다리지 않는다)
+  const expect = useCallback(() => {
+    setRecent(true)
+    window.clearTimeout(recentTimer.current)
+    recentTimer.current = window.setTimeout(() => setRecent(false), LIVE_MS)
+  }, [])
+
   const read = useCallback(async () => {
     const r = await readQuiet()
-    if (r === 'new') {
-      setRecent(true)
-      window.clearTimeout(recentTimer.current)
-      recentTimer.current = window.setTimeout(() => setRecent(false), LIVE_MS)
-    }
+    if (r === 'new') expect()
     if (r !== 'skip') setFailing(r === 'fail')
     return r
-  }, [readQuiet])
+  }, [readQuiet, expect])
 
   // 쓰는 중이면 되풀이. 아니면 때 · 크기가 바뀌었거나 화면이 돌아왔을 때 한 번 (실패하면 늦춰 다시)
   const wake = writing ? '' : stamp
@@ -52,5 +55,5 @@ export function useFollowTail({ live, stamp, next, end, readQuiet }: { live: boo
   }, [ready, writing, wake, read])
 
   const state: FollowState = !auto ? 'off' : failing ? 'retry' : writing ? 'on' : 'rest'
-  return { auto, setAuto, writing, state }
+  return { auto, setAuto, writing, state, expect }
 }

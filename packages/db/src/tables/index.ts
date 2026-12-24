@@ -4,6 +4,7 @@ import { foods } from './portal/foods.ts'
 import { keywordLinks } from './portal/keyword-links.ts'
 import { keywords } from './portal/keywords.ts'
 import { labels } from './portal/labels.ts'
+import { library } from './portal/library.ts'
 import { links } from './portal/links.ts'
 import { members } from './portal/members.ts'
 import { placeNotes } from './portal/place-notes.ts'
@@ -22,6 +23,7 @@ export { personaPrefs } from './portal/personas.ts'
 export { keywords } from './portal/keywords.ts'
 export { links } from './portal/links.ts'
 export { labels } from './portal/labels.ts'
+export { library } from './portal/library.ts'
 export { keywordLinks } from './portal/keyword-links.ts'
 export { shortcuts } from './portal/shortcuts.ts'
 export { placeNotes } from './portal/place-notes.ts'
@@ -53,6 +55,7 @@ export const DATA_TABLES = {
   'portal.labels': labels, // 페이지 스키마 화면이 없다 — 설정 화면이 그린다. 쓰는 칸은 data.ts의 CODE_FIELDS
   'portal.shortcuts': shortcuts, // 단축키 Cue (#116 덩이 2)
   'portal.place_notes': placeNotes, // 자리 메모 Cue (#116 덩이 2) — 키워드 · 링크와 같은 보통 Cue (plan-cue-store.md 11-6의 26 (나))
+  'portal.library': library, // 책장 (#211)
   'parent.settings': settings,
   'parent.meals': meals,
   'parent.shopping': shopping,
@@ -77,6 +80,7 @@ export const TABLE_APPS: { readonly [K in DataTableName]: TableApp } = {
   'portal.labels': '*', // 공통: 레이블
   'portal.shortcuts': '*', // 공통: 단축키 Cue
   'portal.place_notes': '*', // 공통: 자리 메모 Cue
+  'portal.library': 'gliam', // 작가 페르소나의 책장
   'parent.settings': 'cns', // 부모 (지운 때 칸 없음)
   'parent.meals': 'cns',
   'parent.shopping': 'cns',
@@ -101,9 +105,10 @@ const EDIT_LOGS: Partial<Record<DataTableName, typeof edits | typeof portalEdits
   'portal.labels': portalEdits,
   'portal.shortcuts': portalEdits, // security-cue-store.md C4 — 빠지면 parent.edits로 떨어진다
   'portal.place_notes': portalEdits,
+  'portal.library': portalEdits,
 }
 
 export const editLogOf = (table: string) => EDIT_LOGS[table as DataTableName] ?? edits
 
 // DB 오류 글을 SQLSTATE 낱말로만 바꾸는 표 (security-cue-store.md C14 — data.ts friendly). 26 (나)가 푼 조건에 C14는 없어 그대로 둔다
-export const QUIET_ERROR_TABLES: ReadonlySet<string> = new Set(['portal.place_notes'])
+export const QUIET_ERROR_TABLES: ReadonlySet<string> = new Set(['portal.place_notes', 'portal.library'])

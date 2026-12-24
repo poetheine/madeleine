@@ -75,6 +75,25 @@ export interface FlowCache {
   idOfLine: Map<number, string> // 줄 번호 → 그 줄이 들어 있던 메시지 id
 }
 
+// 네 줄 이상이나 800자 넘는 글을 Claude Code가 감싸는 꼬리표 (#59, docs/spec/spec-message-input.md 6-10절). 사람의 글에서 짝이 맞는 줄만 화면에서 뺀다 — 기록 파일은 그대로다.
+// 글이 잘려 닫는 줄이 없으면(cut) 여는 줄만 뺀다
+export function withoutPasteTags(text: string, cut = false): string {
+  if (!text.includes('<pasted_content id="')) return text
+  const lines = text.split('\n')
+  const drop = new Set<number>()
+  for (let i = 0; i < lines.length; i++) {
+    const id = /^<pasted_content id="([0-9A-Za-z_-]+)">$/.exec(lines[i].trim())?.[1]
+    if (id === undefined) continue
+    const end = lines.findIndex((l, k) => k > i && l.trim() === `</pasted_content id="${id}">`)
+    if (end < 0 && !cut) continue
+    drop.add(i)
+    if (end < 0) break
+    drop.add(end)
+    i = end
+  }
+  return drop.size === 0 ? text : lines.filter((_, k) => !drop.has(k)).join('\n').replace(/^\n+|\n+$/g, '')
+}
+
 export function toFlow(lines: ViewLine[], cache?: FlowCache): Flow & { cache: FlowCache } {
   const sig = new Map<FlowMessage, string>() // 메시지 → 들어간 줄 번호들
   const own = new Map<FlowMessage, number[]>() // 메시지 → 들어간 줄 번호
@@ -128,7 +147,7 @@ export function toFlow(lines: ViewLine[], cache?: FlowCache): Flow & { cache: Fl
       else
         flow = {
           kind: p.kind,
-          text: p.text ?? '',
+          text: p.kind === 'text' && message.sender === 'human' ? withoutPasteTags(p.text ?? '', !!p.truncated) : (p.text ?? ''),
           label: p.kind === 'tool_use' ? p.name : p.kind === 'tool_result' && p.toolUseId ? useName.get(p.toolUseId) || undefined : undefined,
           toolId: p.kind === 'tool_use' ? p.id : p.kind === 'tool_result' ? p.toolUseId : undefined,
           truncated: p.truncated,

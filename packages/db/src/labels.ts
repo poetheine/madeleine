@@ -13,6 +13,7 @@ import { EditError } from './edit-error.ts'
 import { editLogOf } from './tables/index.ts'
 import { keywords } from './tables/portal/keywords.ts'
 import { labels } from './tables/portal/labels.ts'
+import { library } from './tables/portal/library.ts'
 import { links } from './tables/portal/links.ts'
 import { placeNotes } from './tables/portal/place-notes.ts'
 import { shortcuts } from './tables/portal/shortcuts.ts'
@@ -156,16 +157,16 @@ export async function orderLabels(db: Exec, input: unknown) {
   })
 }
 
-// ── 붙은 수: GET /api/data/portal.labels/usage → { "<id>": { keywords, links, shortcuts?, placeNotes? } } ──
+// ── 붙은 수: GET /api/data/portal.labels/usage → { "<id>": { keywords, links, shortcuts?, placeNotes?, library? } } ──
 // 살아 있는 줄만 센다 (휴지통 레이블의 id도 센다 — 되살리면 그대로 돌아오는 자리라서).
-// Cue 새 표 둘(#116 덩이 2)은 그 목록을 넘겼을 때만 칸이 생긴다 — 옛 화면 · 옛 응답 꼴은 그대로 (설정 화면 글은 덩이 4)
-type UsageSlot = { keywords: number; links: number; shortcuts?: number; placeNotes?: number }
+// Cue 새 표 둘(#116 덩이 2)과 책장(#211)은 그 목록을 넘겼을 때만 칸이 생긴다 — 옛 화면 · 옛 응답 꼴은 그대로 (설정 화면 글은 덩이 4)
+type UsageSlot = { keywords: number; links: number; shortcuts?: number; placeNotes?: number; library?: number }
 export type LabelUsage = Record<string, UsageSlot>
 type IdLists = readonly (readonly number[])[]
 
-export function countUsage(keywordIds: IdLists, linkIds: IdLists, more: { shortcuts?: IdLists; placeNotes?: IdLists } = {}): LabelUsage {
+export function countUsage(keywordIds: IdLists, linkIds: IdLists, more: { shortcuts?: IdLists; placeNotes?: IdLists; library?: IdLists } = {}): LabelUsage {
   const out: LabelUsage = {}
-  const extra = (['shortcuts', 'placeNotes'] as const).filter((k) => more[k] !== undefined)
+  const extra = (['shortcuts', 'placeNotes', 'library'] as const).filter((k) => more[k] !== undefined)
   const bump = (id: number, k: keyof UsageSlot) => {
     const slot = (out[String(id)] ??= { keywords: 0, links: 0, ...Object.fromEntries(extra.map((e) => [e, 0])) })
     slot[k] = (slot[k] ?? 0) + 1
@@ -187,16 +188,17 @@ async function idsOrNone(read: () => Promise<{ ids: number[] | null }[]>): Promi
 }
 
 export async function labelUsage(db: Exec): Promise<LabelUsage> {
-  const [k, l, s, p] = await Promise.all([
+  const [k, l, s, p, b] = await Promise.all([
     db.select({ ids: keywords.labelIds }).from(keywords).where(isNull(keywords.deletedAt)),
     db.select({ ids: links.labelIds }).from(links).where(isNull(links.deletedAt)),
     idsOrNone(() => db.select({ ids: shortcuts.labelIds }).from(shortcuts).where(isNull(shortcuts.deletedAt))),
     idsOrNone(() => db.select({ ids: placeNotes.labelIds }).from(placeNotes).where(isNull(placeNotes.deletedAt))),
+    idsOrNone(() => db.select({ ids: library.labelIds }).from(library).where(isNull(library.deletedAt))),
   ])
   return countUsage(
     k.map((r) => r.ids ?? []),
     l.map((r) => r.ids ?? []),
-    { shortcuts: s, placeNotes: p },
+    { shortcuts: s, placeNotes: p, library: b },
   )
 }
 

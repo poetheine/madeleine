@@ -1,6 +1,6 @@
 // 작가의 책 (docs/spec/spec-neurolens-db.md · spec-gliam-forms.md). 고칠 수 있는 칸은 @madeleine/db의 updatePost · updateGroup이 정한다 (잠금에 닿는 칸은 거절)
 import { dirname, join } from 'node:path'
-import { EditError, exportManifest, listEdits, manifestStates, pendingCounts, readBooks, tilde, updateGroup, updatePost, type BookPlaces, type Db } from '@madeleine/db'
+import { EditError, exportManifest, listEdits, manifestStates, OvertakenError, pendingCounts, readBooks, tilde, updateGroup, updatePost, SHELF_NAME, type BookPlaces, type Db } from '@madeleine/db'
 import { PUBLIC } from '@madeleine/db/user-folder'
 import { CONFIG } from '@madeleine/db/user-dir'
 import { jsonBody, type Road } from '@madeleine/gate'
@@ -59,15 +59,20 @@ export function mountBooks(app: Road, db: Db, places: BookPlaces, closed?: strin
     const { books, places: seen } = readBooks(places)
     // 못 읽은 쪽에 같은 id가 있는지 모른다
     const bad = seen.find((p) => p.state === 'bad')
-    if (bad) throw new EditError(409, `${bad.name === 'given' ? '원고 폴더' : '앱의 책장'}의 책 목록을 읽지 못해 고치지 않았다. 어느 책의 것인지 알 수 없다. 책 목록 화면에서 까닭을 본다`)
+    if (bad) throw new EditError(409, `${bad.name === 'given' ? '원고 폴더' : SHELF_NAME}의 책 목록을 읽지 못해 고치지 않았다. 어느 책의 것인지 알 수 없다. 책 목록 화면에서 까닭을 본다`)
     const book = books.find((b) => b.row.id === id)
     if (!book?.clash) return
     const states = await manifestStates(db, [book])
-    if (!Object.hasOwn(states, id) || !states[id].fresh) throw new EditError(409, '같은 id의 책이 책장에도 있고, DB 사본이 지금 보이는 책의 파일과 다르다. 먼저 “파일에서 다시 들이기”를 누른다')
+    if (!Object.hasOwn(states, id) || !states[id].fresh) throw new EditError(409, `같은 id의 책이 ${SHELF_NAME}에도 있고, DB 사본이 지금 보이는 책의 파일과 다르다. 먼저 “파일에서 다시 들이기”를 누른다`)
   }
   app.patch('/books/:id/posts/:key', async (c) => {
     const body = await jsonBody(c)
-    return c.json(await inLine(async () => (await rightCopy(c.req.param('id')), updatePost(db, c.req.param('id'), c.req.param('key'), body))))
+    try {
+      return c.json(await inLine(async () => (await rightCopy(c.req.param('id')), updatePost(db, c.req.param('id'), c.req.param('key'), body))))
+    } catch (e) {
+      if (e instanceof OvertakenError) return c.json({ detail: e.message, now: e.now }, 409) // 지금 메모를 함께 준다 — 화면이 보이고 작가가 고른다
+      throw e
+    }
   })
   app.patch('/books/:id/groups/:slug', async (c) => {
     const body = await jsonBody(c)

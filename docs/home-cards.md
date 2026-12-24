@@ -32,9 +32,25 @@ The memo box always stays at the top left. Only its size can change.
 | Heading | One line of text above a group of cards |
 | Document | One of your documents. For now it can be added only in the file |
 
+## Tick to-dos on a document card
+
+On a document card, such as `나의 맥락` (my context), you can tick to-dos right on the home. Open the document with `열기` (open) on the card, write lines like these, and press `저장` (save).
+
+```markdown
+- [ ] Order two kinds of boxes
+- [x] Send the form
+```
+
+The card on the home shows them with checkboxes. Press a box or the text next to it, and `[ ]` in the file becomes `[x]`. Press again to change it back. There is no separate save. With the keyboard, move with Tab and press Space.
+
+- Ticking is all you can change on the card. Edit the text on the page of the document. The boxes in the preview there cannot be pressed.
+- Lines that are faded or hidden at the bottom of the card cannot be pressed. Make the card larger, or press `열기`.
+- `그사이 문서가 바뀌어 새로 읽었다. 아직 바꾸지 않았다` means that the file was changed somewhere else, so the card read it again and your tick was not made. Look at the new text and press again.
+- `저장하지 않은 글이 있다. 문서를 열어 먼저 저장하거나 버린다` means that this browser holds text of that document you have not saved. Open it with `열기`, and save or drop that text first.
+
 ## In the file
 
-There is one file for each persona in `home/` in your [data folder](./your-data.md): `ceo.json`, `writer.json` and `parent.json`. Create it if it is not there.
+There is one file for each persona in `home/` in your [data folder](./your-data.md): `ceo.json`, `writer.json` and `parent.json`. Create it if it is not there. The home of a [situation](./situations.md) is `<situation id>.json`.
 
 This puts a card at the lower left that counts the links you saved this week.
 

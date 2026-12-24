@@ -10,8 +10,8 @@ import { CARD_ID_RE, checkLayout, GRID_COLS, gridOf, growBox, HOME_FILE_KEYS, HO
 import { CARD_TEXT_MAX, checkHomeSection, type HomePageSchema, type HomeSection, type PageSchema } from '../../../schemas/page-schema.ts'
 import { hint, nearest, quote, tooMany, unknownKeys } from '../../../schemas/unknown-keys.ts'
 import { userDir } from './user-dir.ts'
-import { bindContext, bindProblems, screenOf, textProblem, type BindContext } from './home-bind.ts'
-import { judge, parseConfirmed, printOf, type Confirmed } from './home-confirm.ts'
+import { bindContext, bindProblems, drawnContext, screenOf, textProblem, type BindContext } from './home-bind.ts'
+import { judge, NEW_DRAWN, parseConfirmed, printOf, type Confirmed } from './home-confirm.ts'
 
 export const HOME_FILE_MAX = 64 * 1024
 // 사본은 따로: 내 파일의 카드 모두에 지문 · 차례와 없어진 카드까지 든다 — 내 파일이 저장되면 사본도 늘 저장되게 넉넉히
@@ -88,7 +88,7 @@ function fill(raw: unknown, ctx: BindContext): unknown {
   s.source = { ref: `내 카드 — ${table}`, ...raw.source }
   if (s.empty === undefined) s.empty = '맞는 줄이 생기면 여기에 온다'
   if (s.activity === undefined) {
-    const to = screenOf(ctx, table)
+    const to = screenOf(drawnContext(ctx, raw.source.of) ?? ctx, table)
     if (to !== undefined) s.activity = to
   }
   return s
@@ -154,10 +154,11 @@ export function readConfirmed(dir: string | null, persona: string): ConfirmedFil
 // cardProblems = 카드 id → 까닭 (저장하기 전의 검사가 쓴다). checks = 카드 id → 확인 사본과 견준 결과 (감춘 카드까지). absent = 배치 · 감춤에 남은, 이 판에 없는 카드의 id (틀린 것이 아님). gridNotes = 격자에 대해 schema:check가 할 말 (틀린 것이 아님). goPrints = 카드 id → 확인할 때의 갈 곳의 지문. seen = 파일이 있고 읽혔을 때 무엇이 들었나
 export type MyHome = { home: HomeView; problems: string[]; waiting: string[]; cardProblems: Map<string, string[]>; checks: Map<string, HomeCheck>; goPrints: Map<string, string>; absent: string[]; gridNotes: string[]; seen?: { cards: number; hidden: number; layout: boolean } }
 
-export const withMyCards = (base: HomePageSchema, pages: PageSchema[], dir: string | null): MyHome => layer(base, pages, readHomeFile(dir, base.persona), readConfirmed(dir, base.persona))
+// draws = 상황의 홈이면 그 상황이 끌어오는 페르소나 (상황 정의의 draws). 안 주면 아무도 끌어오지 않는 것으로 본다. null = 모른다
+export const withMyCards = (base: HomePageSchema, pages: PageSchema[], dir: string | null, draws?: readonly string[] | null): MyHome => layer(base, pages, readHomeFile(dir, base.persona), readConfirmed(dir, base.persona), draws)
 
 // 겹치기 (파일을 읽지 않는다). confirmed를 안 주면 사본과 견주지 않는다 — 저장하기 전에 결과 전체를 검사할 때
-export function layer(base: HomePageSchema, pages: PageSchema[], file: HomeFile, confirmed?: ConfirmedFile): MyHome {
+export function layer(base: HomePageSchema, pages: PageSchema[], file: HomeFile, confirmed?: ConfirmedFile, draws?: readonly string[] | null): MyHome {
   const copy = confirmed?.state === 'ok' ? confirmed.copy : undefined
   const plain: MyHome = { home: base, problems: [], waiting: [], cardProblems: new Map(), checks: new Map(), goPrints: new Map(), absent: [], gridNotes: [] }
   if (file.state === 'bad') {
@@ -186,7 +187,7 @@ export function layer(base: HomePageSchema, pages: PageSchema[], file: HomeFile,
 
   const given = list('cards')
 
-  const ctx = bindContext(base.persona, pages)
+  const ctx = bindContext(base.persona, pages, draws)
   const shapes = new Map<string, CardShape | undefined>(base.sections.map((s) => [s.id, shapeOf(s)])) // 틀린 카드는 꼴을 모른다
   const ids = new Set<string>()
   const checked = given.map((one, i) => {
@@ -224,6 +225,11 @@ export function layer(base: HomePageSchema, pages: PageSchema[], file: HomeFile,
         continue
       }
       const check = judge(old, now, !!entry, !!entry && entry.base !== (baseCard ? printOf(baseCard) : null))
+      // 페르소나의 자료를 읽는 새 카드는 그릴 앞 모습이 없다 → 자리와 까닭만, 자료를 읽지 않는다 (docs/security/security-situations.md SI18)
+      if (check?.state === 'waiting' && !old) {
+        judged.set(c.key, { ...stub(c.key, now.title, now.weight), empty: `${NEW_DRAWN}다. 확인하면 자료를 읽는다`, check, pending: now })
+        continue
+      }
       judged.set(c.key, check?.state === 'waiting' && old ? { ...old, ...(entry ? { mine: true as const } : {}), check, pending: now } : { ...now, mine: true, ...(check ? { check } : {}) })
     }
 
@@ -353,7 +359,7 @@ export function layer(base: HomePageSchema, pages: PageSchema[], file: HomeFile,
 }
 
 // 못 그리는 카드: 자리만 지킨다. 틀린 선언을 화면에 넘기지 않는다 (화면이 자료를 읽지 않게 kind는 file)
-const stub = (id: string, title: string, weight: unknown, problems: string[]): HomeCard => ({ id, title, weight: weight === 'aside' ? 'aside' : 'normal', source: { kind: 'file', ref: '내 카드 파일' }, empty: '', mine: true, problems })
+const stub = (id: string, title: string, weight: unknown, problems?: string[]): HomeCard => ({ id, title, weight: weight === 'aside' ? 'aside' : 'normal', source: { kind: 'file', ref: '내 카드 파일' }, empty: '', mine: true, ...(problems && { problems }) })
 
 // 채운 카드 하나의 까닭 (모양 → 잇는 것)
 function cardProblemsOf(s: unknown, id: string, ctx: BindContext): string[] {

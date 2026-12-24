@@ -41,7 +41,7 @@ export function withoutAddresses(text: string): string {
 }
 
 // 저장할 때의 본문(글 + 봉인)이 한도 안인가
-export const fitsCapture = (text: string) => new TextEncoder().encode(JSON.stringify({ text, seal: '0'.repeat(64) })).length <= CAPTURE_BODY_MAX
+export const fitsCapture = (text: string, situationIds: readonly string[] = []) => new TextEncoder().encode(JSON.stringify({ text, seal: '0'.repeat(64), ...(situationIds.length && { situationIds }) })).length <= CAPTURE_BODY_MAX
 
 // "이렇게 저장된다" — 서버가 짜고 화면은 그대로 그린다 (capture-plan.ts planCapture)
 export type CapturePlan = {
@@ -54,12 +54,13 @@ export type CapturePlan = {
   note: string // 새로 적을 메모 (빈 글 = 적지 않음)
   labels: { id: number; name: string }[] // 붙일 레이블 (있는 것)
   fresh: string[] // 만들어 붙일 레이블
-  was: { name: string; note: string; received: boolean; labels: { id: number; name: string; trashed: boolean }[] } | null // 이미 있는 링크의 지금 (되살림이면 함께 살아난다)
+  situationIds: string[] // 새로 담을 상황 (이미 담긴 것 · 쓰는 중이 아닌 것은 빠진다)
+  was: { name: string; note: string; received: boolean; labels: { id: number; name: string; trashed: boolean }[]; situationIds: string[] } | null // 이미 있는 링크의 지금 (되살림이면 함께 살아난다)
   left: string[] // 옮기지 못하는 것과 까닭
   risky: boolean // 주소의 이름에 token · key 같은 것이 있다
 }
 // 누르면 무엇이든 바뀌나. 더할 것이 없으면 단추를 내지 않는다
-export const canCapture = (p: CapturePlan): boolean => p.how !== null && (p.how !== 'had' || p.labels.length + p.fresh.length > 0)
+export const canCapture = (p: CapturePlan): boolean => p.how !== null && (p.how !== 'had' || p.labels.length + p.fresh.length + p.situationIds.length > 0)
 export type CaptureLook = { plan: CapturePlan; seal: string }
 // 저장의 답. first = 이 사람의 첫 링크인가 (저장 앞에 살아 있는 링크도 휴지통의 링크도 없었다)
 export type CaptureSaved = { result: 'saved'; receipt: string; first: boolean } | ({ result: 'changed' } & CaptureLook)

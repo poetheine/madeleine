@@ -1,0 +1,8 @@
+/* 보기 고리 (세트의 set.css에서 옮김, 이슈 #177). 이름마다 한 줄 */
+.view-links { display: flex; flex-wrap: wrap; gap: var(--space-1); padding: var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--panel); }
+.view-links__one { padding: var(--space-1) var(--space-3); border-radius: var(--radius-small); color: var(--muted); text-decoration: none; font-size: var(--font-sm); white-space: nowrap; }
+.view-links__one[aria-current='page'] { color: var(--text); background: var(--bg); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.view-links__one:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* 보기 고리가 선 머리: 좁으면 동작이 아랫줄로 (제목이 세로로 눌리지 않게) */
+.page__head:has(.view-links) { flex-wrap: wrap; gap: var(--space-3); }
+.page__head:has(.view-links) .page__actions { flex-wrap: wrap; }

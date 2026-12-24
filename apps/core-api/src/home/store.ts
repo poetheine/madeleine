@@ -39,7 +39,7 @@ export function dirProblem(dir: string): WriteWhy | null {
 }
 
 // 없으면 0700으로 만들고, tighten이면 읽기가 열려 있던 것을 0700으로 좁힌다
-function readyDir(dir: string, tighten: boolean): WriteWhy | null {
+export function readyDir(dir: string, tighten: boolean): WriteWhy | null {
   const why = dirProblem(dir)
   if (why) return why
   if (ensureDir(dir, process.platform) !== 'ok') return 'dir'
@@ -74,8 +74,8 @@ function sweep(dir: string) {
   }
 }
 
-// expect = 읽을 때의 지문. 지금 파일이 그것과 다르면 쓰지 않는다
-function swap(file: string, data: string | Uint8Array, expect: string, max: number, io: Io, keep?: () => WriteWhy | null): WriteWhy | null {
+// expect = 읽을 때의 지문. 지금 파일이 그것과 다르면 쓰지 않는다. 상황 파일도 이 함수로 쓴다 (../situation-store.ts)
+export function swap(file: string, data: string | Uint8Array, expect: string, max: number, io: Io, keep?: () => WriteWhy | null): WriteWhy | null {
   sweep(dirname(file))
   const tmp = join(dirname(file), `.${randomBytes(9).toString('hex')}.tmp`)
   try {

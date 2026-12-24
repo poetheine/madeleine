@@ -1,5 +1,6 @@
 import type { ComponentType, CSSProperties, ReactNode } from 'react'
 import type { TrashKind } from '@/entities/page-data'
+import type { SessionLive } from '@/pages/sessions'
 import type { SettingsSection } from '@/pages/settings'
 import type { PageTools, PartOf, PartPersona, PartScreen, PlanShellPiece, ScreenChoice, SideLinkTo } from '@madeleine/foundry/part'
 import type { GearCheck } from '@/widgets/activity-bar'
@@ -36,6 +37,7 @@ export type Pieces = {
   corner?: ComponentType<{ off?: boolean }> // 셸 오른쪽 아래 구석
   status?: ComponentType // 상태바 오른쪽 끝의 칸 (widgets/status-bar)
   wrap?: ComponentType<{ off?: boolean; children: ReactNode }> // 셸의 몸 전체를 감싸는 것 (에이전트 공간의 맥박). off = 시안용 더미 껍데기라 읽지 않는다
+  sessionLive?: SessionLive // 세션 이력에서 이어 열고 보내는 판 (pages/sessions) — 하나만
   planShell?: PlanShellPiece // 시안 공간의 더미 껍데기가 빌릴 Lens와 읽지 않는 자료 (apps/dev/src/plan-shell.tsx)
 }
 

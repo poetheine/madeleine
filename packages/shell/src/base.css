@@ -33,7 +33,9 @@ button.link { border: none; background: none; color: var(--accent); padding: 0; 
 .card__body p { margin: 2px 0; }
 .big { font-size: var(--font-xl); font-weight: 600; }
 .muted { color: var(--muted); font-size: var(--font-sm); }
-.page > p.muted code { overflow-wrap: anywhere; } /* 긴 경로가 좁은 본문을 넘지 않게 */
+.reads { display: contents; } /* 한 화면이 읽는 여럿을 묶는 칸 (foundry의 Reads) — 자리를 만들지 않는다 */
+.reads[hidden] { display: none; }
+:is(.page, .page > .reads) > p.muted code { overflow-wrap: anywhere; } /* 긴 경로가 좁은 본문을 넘지 않게 */
 .error { color: var(--error); }
 .thin { color: var(--thin); }
 .checkbox { font-size: var(--font-sm); color: var(--muted); }

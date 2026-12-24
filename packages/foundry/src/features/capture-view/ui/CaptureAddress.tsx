@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
-import { useLocation } from 'react-router'
-import { captureSeedNow, captureUrl, useMock } from '../../../shared/lib'
+import { useLocation, type createBrowserRouter } from 'react-router'
+import { captureSeedNow, captureUrl, situationCover, useMock } from '../../../shared/lib'
 
 // 갈무리 보기의 주소창 (plan-capture-safe 정한 것 7 (가)): 켬이면 식별자가 든 주소(책 · 글 · 묶음 · 세트 · 세션)를 촬영용 주소로 바꿔 쓰고, 끄면 되돌린다.
 // 라우터의 위치는 그대로 둔다 — 화면은 고른 것(책 · 세션)을 쥔 채 남고, 주소창 글만 바뀐다(history.replaceState, 라우터의 이력 상태는 그대로 옮김).
@@ -17,6 +17,12 @@ const replaceBar = (shown: string) => {
 // 브라우저가 사건 전에 주소창을 먼저 바꾸는 그 짧은 순간은 앱이 막을 수 없다
 export function rewriteAddress(loc: Loc) {
   if (captureSeedNow() !== null) replaceBar(captureUrl(loc))
+}
+
+// 상황으로 가는 고리의 href도 덮는다: 켬이면 상황의 id가 문서 어디에도 없게 (SI9). 누르면 실제 주소로 간다 — 라우터의 고리는 href가 아니라 to로 옮긴다. 새 탭으로 열면 덮은 주소
+export function coverHrefs(router: Pick<ReturnType<typeof createBrowserRouter>, 'createHref'>) {
+  const real = router.createHref
+  router.createHref = (to) => (captureSeedNow() === null ? null : situationCover(to.pathname)) ?? real(to)
 }
 
 // 켜고 끌 때 · 처음 열 때 (그리기 전에)

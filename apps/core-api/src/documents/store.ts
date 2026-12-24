@@ -6,7 +6,7 @@ import { closeSync, constants, fstatSync, openSync, readFileSync, realpathSync, 
 import { basename, join } from 'node:path'
 import { DOC_MAX, DOC_TOO_BIG, DOCS_BACKUPS, DOCS_FOLDER, type DocPut, type DocSaved, type DocView, type DocWhy } from '@madeleine/db/documents'
 import { codeOf, keepBackup, leftoversIn, lookAt, MakeStop, placeIn, quietly, shelfSpot, swapFile, type Io, type Mine } from '@madeleine/db/safe-files'
-import { bytesFor, textOf } from './bytes.ts'
+import { bytesFor, onlyFewChecks, textOf } from './bytes.ts'
 
 const KIND = { file: '문서 파일', limit: { bytes: DOC_MAX } }
 const STALE_MS = 60 * 60 * 1000 // 이보다 묵은 임시 파일은 끊겨 남은 것이다
@@ -73,7 +73,8 @@ export function saveDocument(mine: Mine, name: string, { text, base }: DocPut, i
 
   const dir = placeIn(mine, [DOCS_FOLDER], true)!
   sweep(dir)
-  const kept = old && keepBackup(mine, { folder: DOCS_BACKUPS, name, ext: 'md' }, old.bytes, io)
+  // 할 일 상자 몇 개만 누른 저장은 남기지 않는다 — 글을 고친 때의 것이 밀려나지 않게 (docs/spec/spec-document-checkbox.md 9절)
+  const kept = old && !onlyFewChecks(old.bytes, next) && keepBackup(mine, { folder: DOCS_BACKUPS, name, ext: 'md' }, old.bytes, io)
   try {
     swapFile(shelfSpot(mine, [DOCS_FOLDER], fileOf(name)), { bytes: old?.bytes ?? null, mode: old?.mode ?? 0o600 }, next, KIND, io)
   } catch (e) {
@@ -82,7 +83,7 @@ export function saveDocument(mine: Mine, name: string, { text, base }: DocPut, i
     if (now.state !== was.state || (now.state === 'ready' && now.view.print !== base)) return { state: 'conflict', now: viewOf(now) }
     throw e
   }
-  kept?.prune()
+  if (kept) kept.prune()
   return { state: 'saved', now: { print: printOf(next), editedAt: (lookAt(join(dir, fileOf(name)))?.mtime ?? new Date()).toISOString() } }
 }
 

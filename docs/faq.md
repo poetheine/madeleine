@@ -114,17 +114,39 @@ pnpm install
 pnpm start
 ```
 
-Your data carries over. When a version changes the shape of the database, it makes a backup first.
+Your data carries over.
+
+### Does an update change the database?
+
+Some versions change the shape of the database. **The version that brought [situations](./situations.md) and the [bookshelf](./bookshelf.md) does.** It changes by itself the first time you start the new version, and there is nothing for you to do.
+
+- The database from just before the change is saved first, in `db-backups/` in your data folder. The terminal shows a line with `먼저 백업했다` (backed up first) and the place of the file. If the backup cannot be made, nothing is changed and the app does not start.
+- **Once changed, the data does not open in an older version.** An older version stops without touching it. To go back to an older version, take the data back too, as shown below.
 
 ### I want to go back after an update
 
-Stop the app and run `pnpm restore`. It lists the backups with their times, and you choose one by its number. Your current data is not deleted, it is kept beside it. Only `db/` goes back. Book files and home cards stay as they are.
+Stop the app, and take the program and the database back together. Run this in the `madeleine` folder.
 
-These backups are made only when the shape of the database changes. If that never happened, you see `백업이 없다` (no backup).
+```sh
+git switch --detach ORIG_HEAD
+pnpm install
+pnpm restore
+pnpm start
+```
+
+- `ORIG_HEAD` is the version just before your last update. If you have run `git pull` again or used other Git commands since, it may point somewhere else. Then find the version in `git log` and use its number instead.
+- `pnpm restore` lists the backups with their times. Choose the one from the time of the update by its number. Pressing only Enter leaves everything as it is.
+- To use the new version again later, stop the app, run `git switch main`, and [update](#how-do-i-get-a-new-version).
+
+**What you saved after the update is not in the data you go back to.** It is not deleted. It stays in a folder named `db.before-restore-<time>`. Only `db/` goes back. Book files, documents and home cards stay as they are.
+
+If you run only `pnpm restore` and start the new version, the database you went back to changes to the new shape again. Do that when you want to keep the new version and take only the data back to before the update.
+
+Backups are made only when the shape of the database changes. If that never happened, you see `백업이 없다` (no backup).
 
 ### It says `자료를 더 새 판이 만들었다`
 
-A newer version made this data, and you started an older one. The data is unchanged. Get the newer version again and start it.
+A newer version made this data, and you started an older one. The data is unchanged. Get the newer version again and start it. To use the older version, [take the data back too](#i-want-to-go-back-after-an-update).
 
 ## The screens
 
@@ -145,6 +167,19 @@ Run `pnpm build:docs`, and reload the page. The app can stay on. `pnpm start` al
 ### It says `문서를 짓지 못했다`
 
 The app still starts, with the docs from before (or without docs). The lines under the message say why. Usually one page in `docs/` cannot be built: for example a line that starts with `<script>`, or a tag that is not closed. Fix the page, and run `pnpm build:docs`. What you write in `docs/` is shown as text and never runs as code. Links to other folders (symbolic links) and files named like `[x].md` are skipped, and the build says how many.
+
+### It says `앱 서버에 닿지 못합니다`
+
+This means "the app server cannot be reached". The page is still open, but the app has stopped. You may see it after closing the terminal window the app was started in, or after restarting the computer. What you saved is still there.
+
+1. Open a terminal, and run `pnpm start` in the `madeleine` folder.
+2. When the app has started, press `다시 닿아 보기` (try to reach it again) on the page.
+
+If you reload the page while the app is off, you see your browser's own connection error instead. Start the app, then reload. If it does not start, look for [the text in your terminal](#it-does-not-start). If this happens often, see [Start at login](./start-at-login.md).
+
+### It asks whether I am signed in when I press a Brunch link
+
+Brunch is a Korean site where people publish their writing. Opening a post there without signing in adds to its view count, so the app asks first. That way you do not change the count of your own post by checking it. `열기` (open) opens it in a new tab, and `취소` (cancel) does not. The app does not know whether you are signed in and does not remember your answer, so it asks each time. Links to other sites open without a question.
 
 ### Are there English screens?
 

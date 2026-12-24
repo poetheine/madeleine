@@ -1,7 +1,8 @@
 import { CARD_SHAPES, GRID_COLS, MAX_H, maxHIn, MEMO_ID, minOf as minOfShape, shapeOf, spanIn, type HomeBox, type HomeCard, type Span } from '@schemas/home-cards'
 
 // 12칸 격자의 배치 계산 — 순수 함수 (docs/plan/plan-persona-home-next.md 새 7 · 새 9-2 · 새 9-6). 저장하는 것은 카드마다 [x, y, 폭, 높이] 넷뿐이고
-// 화면은 그 수를 grid-column · grid-row에 적는다. 끌기 · 단추 · 키보드 · 더하기가 모두 이 파일을 부른다. 메모(MEMO_ID)는 자리가 늘 왼쪽 맨 위이고 크기만 바뀐다
+// 화면은 그 수를 grid-column · grid-row에 적는다. 끌기 · 단추 · 키보드 · 더하기가 모두 이 파일을 부른다. 메모(MEMO_ID)는 자리가 늘 왼쪽 맨 위이고 크기만 바뀐다.
+// 메모가 없는 판(상황의 홈)의 배치에는 MEMO_ID가 없다 — 배치에 있을 때만 그 자리를 잡는다
 export const ONE_COLUMN_BELOW = 820 // 본문 폭(px)이 이보다 좁으면 한 줄 (창 1208px) — 바로가기 폭 2칸에서 다섯 글자 이름이 안 잘리는 가장 좁은 폭
 export type Box = Readonly<HomeBox>
 export type Grid = Readonly<Record<string, Box>>
@@ -33,7 +34,7 @@ const isFree = (g: Grid, b: Box, cols: number) => b[0] >= 0 && b[1] >= 0 && b[0]
 
 // 겹침을 풀고 위로 붙인다: 메모 다음에 middle(가운데 높이)의 차례로 하나씩 → 겹침은 늘 0, 빈 줄도 안 남는다
 function pack(want: Grid, middle: (id: string) => number, cols: number, first?: string): Grid {
-  const next: Record<string, Box> = { [MEMO_ID]: want[MEMO_ID] }
+  const next: Record<string, Box> = Object.hasOwn(want, MEMO_ID) ? { [MEMO_ID]: want[MEMO_ID] } : {}
   const order = Object.keys(want).filter((k) => k !== MEMO_ID).sort((a, b) => middle(a) - middle(b) || (a === first ? -1 : b === first ? 1 : want[a][0] - want[b][0]))
   for (const k of order) {
     const [x, , w, h] = want[k]
@@ -65,6 +66,7 @@ export function nudge(g: Grid, id: string, [dx, dy, dw, dh]: readonly [number, n
 
 export function without(g: Grid, id: string, minOf: MinOf, cols: number = GRID_COLS): Grid {
   const { [id]: _, ...rest } = g
+  if (!Object.hasOwn(rest, MEMO_ID)) return pack(rest, (k) => rest[k][1] + rest[k][3] / 2, cols)
   return place(rest, MEMO_ID, rest[MEMO_ID], minOf, cols)
 }
 
@@ -126,9 +128,9 @@ export function startSize(c: HomeCard, max = SHOWN_ROWS): Span {
   return { w: HALF, h }
 }
 
-export function arrange(cards: readonly HomeCard[], boxes: Grid = {}, maxRows?: (c: HomeCard) => number | undefined, cols: number = GRID_COLS): Grid {
+export function arrange(cards: readonly HomeCard[], boxes: Grid = {}, maxRows?: (c: HomeCard) => number | undefined, cols: number = GRID_COLS, memo = true): Grid {
   const [half, minIn] = [spanIn({ w: HALF, h: 0 }, cols).w, (c: HomeCard) => spanIn(minOfCard(c), cols)]
-  const given: Record<string, Box> = { [MEMO_ID]: fit(boxes[MEMO_ID] ?? [0, 0, spanIn(CARD_SHAPES.memo.start, cols).w, spanIn(CARD_SHAPES.memo.start, cols).h], spanIn(CARD_SHAPES.memo.min, cols), cols) }
+  const given: Record<string, Box> = !memo ? {} : { [MEMO_ID]: fit(boxes[MEMO_ID] ?? [0, 0, spanIn(CARD_SHAPES.memo.start, cols).w, spanIn(CARD_SHAPES.memo.start, cols).h], spanIn(CARD_SHAPES.memo.min, cols), cols) }
   for (const c of cards) if (Object.hasOwn(boxes, c.id)) given[c.id] = fit(boxes[c.id], minIn(c), cols)
   let want: Grid = given
   const packed = (w: Grid) => pack(w, (k) => w[k][1] + w[k][3] / 2, cols)
@@ -150,3 +152,9 @@ export function arrange(cards: readonly HomeCard[], boxes: Grid = {}, maxRows?: 
   }
   return g
 }
+
+// 끄는 카드가 판 안에서 움직일 수 있는 폭(px): 왼쪽 · 오른쪽 · 위. 아래는 막지 않는다 — 새 줄에 놓을 수 있다
+export type Room = readonly [left: number, right: number, top: number]
+type Edges = Pick<DOMRect, 'left' | 'right' | 'top'>
+export const roomIn = (card: Edges, board: Edges): Room => [Math.min(0, board.left - card.left), Math.max(0, board.right - card.right), Math.min(0, board.top - card.top)]
+export const keepIn = ([left, right, top]: Room, dx: number, dy: number): [number, number] => [Math.max(left, Math.min(dx, right)), Math.max(top, dy)]

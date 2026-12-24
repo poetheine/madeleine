@@ -1,0 +1,19 @@
+/* 글 속 할 일 상자의 모양 (docs/spec/spec-document-checkbox.md 11절). 글은 상자가 없을 때와 똑같이 흐르고(host · 라벨이 inline), 상자는 줄 왼쪽에 뜬다 → 늦게 바뀌어도 줄과 글이 움직이지 않는다.
+   자리(--rich-check-x)와 크기(보이는 것 14px · 눌리는 것 24px)는 foundry의 rich-text.css와 같은 값 */
+vaadin-checkbox.check-line {
+  display: inline; position: static; isolation: auto;
+  --vaadin-checkbox-size: 14px;
+  --vaadin-checkbox-background: var(--panel);
+  --vaadin-checkbox-border-color: var(--muted);
+  --vaadin-checkbox-border-radius: 3px;
+  --vaadin-focus-ring-color: var(--accent);
+}
+vaadin-checkbox.check-line[checked] { --vaadin-checkbox-background: var(--accent); --vaadin-checkbox-border-color: var(--accent); --vaadin-checkbox-checkmark-color: var(--on-accent); }
+vaadin-checkbox.check-line:not([inert]):hover { --vaadin-checkbox-border-color: var(--accent); }
+vaadin-checkbox.check-line::before { content: none; }
+vaadin-checkbox.check-line::part(checkbox) { position: absolute; top: calc((1lh - 20px) / 2 + 3px); left: calc(var(--rich-check-x, 0px) + 5px); }
+vaadin-checkbox.check-line::part(label) { display: inline; }
+vaadin-checkbox.check-line::part(label), vaadin-checkbox.check-line > label { font: inherit; color: inherit; word-break: inherit; } /* 글자 모양은 옆 줄과 같게 */
+/* 크기는 min-으로: Vaadin이 auto !important로 잠근다 */
+vaadin-checkbox.check-line > input { inset: calc((1lh - 20px) / 2) auto auto var(--rich-check-x, 0px); min-width: 24px; min-height: 24px; line-height: inherit; }
+vaadin-checkbox.check-line > label::after { content: none; } /* 줄 오른쪽의 빈 곳까지 눌리게 넓히는 것 */

@@ -139,7 +139,7 @@ export function LabelSettings({ onCount }: { onCount?: (n: number) => void }) {
     try {
       await trashLabel(l.id)
       const u = usage[String(l.id)] ?? { keywords: 0, links: 0 }
-      setNotice({ text: `「${l.name}」를 휴지통으로 — 붙은 키워드 ${u.keywords} · 링크 ${u.links}에서 안 보인다. 되살리면 붙은 채로 돌아온다`, undo: l })
+      setNotice({ text: `「${l.name}」를 휴지통으로 — 붙은 키워드 ${u.keywords} · 링크 ${u.links} · 책 ${u.library ?? 0}에서 안 보인다. 되살리면 붙은 채로 돌아온다`, undo: l })
       await load()
       requestAnimationFrame(() => document.getElementById(`${base}-undo`)?.focus())
     } catch (e) {
@@ -230,7 +230,7 @@ export function LabelSettings({ onCount }: { onCount?: (n: number) => void }) {
                   {l.description || <span className="muted">(설명 없음)</span>}
                 </span>
                 <span className="ls-row__use">
-                  키워드 {u.keywords} · 링크 {u.links}
+                  키워드 {u.keywords} · 링크 {u.links} · 책 {u.library ?? 0}
                 </span>
                 <span className="ls-row__act">
                   <button type="button" id={`${base}-edit-${l.id}`} className="ls-btn" disabled={!!draft} onClick={() => startEdit(l)} aria-label={`「${l.name}」 고치기`}>

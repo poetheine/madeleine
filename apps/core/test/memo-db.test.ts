@@ -83,6 +83,7 @@ describe('데이터 길 밖 (M2) — DB 없이', () => {
   })
 })
 const sqlOf = (tag: string) => readFileSync(new URL(`../../../packages/db/migrations/${tag}.sql`, import.meta.url), 'utf8')
+const MADE = TAGS.findIndex((t) => sqlOf(t).includes('CREATE TABLE "portal"."memos"'))
 
 // ── 길 ── 묶음의 선언 그대로 걸되, 어느 사이트인지는 시험이 준다
 const SCREEN = { 'sec-fetch-site': 'same-origin', origin: 'http://screen.test', 'content-type': 'application/json' }
@@ -143,7 +144,7 @@ describe.each(LABS)('$name', (lab) => {
   beforeAll(async () => {
     db = await openLab(lab, 'memo_test')
     D = db.owner.db
-    await db.apply(TAGS.filter((t) => !sqlOf(t).includes('CREATE TABLE "portal"."memos"')))
+    await db.apply(TAGS.slice(0, MADE))
   }, 60_000)
   afterAll(() => db?.drop())
   const count = async () => Number((await db.owner.sql`select count(*)::int as n from portal.memos`)[0].n)
@@ -153,7 +154,7 @@ describe.each(LABS)('$name', (lab) => {
     const { ask, part } = apiOf(D, 'author')
     for (const r of [await ask('GET', '?persona=ceo'), await ask('PUT', `/${uidOf(1)}`, body('글')), await ask('POST', `/${uidOf(1)}/trash`, { base: 1 })]) expect([r.status, r.body.notYet, r.cache]).toEqual([503, true, 'no-store'])
     expect(await part.started!('same-origin')).toBe(false)
-    await db.apply(TAGS.filter((t) => sqlOf(t).includes('CREATE TABLE "portal"."memos"')))
+    await db.apply(TAGS.slice(MADE)) // 뒤의 것이 이 표를 고친다 (0021)
     expect((await ask('GET', '?persona=ceo')).body).toEqual({ items: [], more: false, live: [], trash: [] })
   })
 

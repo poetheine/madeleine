@@ -1,4 +1,4 @@
-// 읽기 거름 (docs/plan/plan-persona-home.md 단위 2 · plan-persona-home-next.md 새 4): GET /api/data/:table?filter=필드:거름&today=YYYY-MM-DD (label은 필드:label:이름 · keyword는 id:keyword:keyword:12)
+// 읽기 거름 (docs/plan/plan-persona-home.md 단위 2 · plan-persona-home-next.md 새 4): GET /api/data/:table?filter=필드:거름&today=YYYY-MM-DD (label은 필드:label:이름 · keyword는 id:keyword:keyword:12 · situation은 situationIds:situation:<상황 id>)
 // 받는 것은 그 표의 필드 이름과 HOME_FILTERS의 거름 이름뿐 — 목록 밖은 거절한다. 값(날짜)은 매개 변수로만 들어간다 (문자열을 SQL에 잇지 않음)
 // 오늘은 화면이 준 이 PC의 지역 날짜. 여기서는 시계를 보지 않는다.
 // 날짜 칸은 날짜 글자만으로 셈한다. 때 칸(시각까지 든 것)은 그 날의 첫 순간을 이 PC의 시간대로 구해 [첫 순간, 다음 날 첫 순간)으로 — API가 같은 PC에서 돈다
@@ -6,6 +6,7 @@ import { and, arrayContains, arrayOverlaps, eq, gte, isNull, lt, lte, not, or, s
 import type { PgColumn } from 'drizzle-orm/pg-core'
 import { homeLensOf } from '../../../schemas/home-reads.ts'
 import { CARD_LIMITS, HOME_FILTERS, type HomeFilter } from '../../../schemas/page-schema.ts'
+import { isSituationId } from '../../../schemas/situation-schema.ts'
 import { EditError } from './edit-error.ts'
 import { keywordRefId } from './home-pure.ts'
 import { keywordLinks } from './tables/portal/keyword-links.ts'
@@ -14,6 +15,8 @@ import { links } from './tables/portal/links.ts'
 
 const FILTERS_MAX = CARD_LIMITS.filter
 export const LABEL_FIELD = 'labelIds'
+// 거름 situation을 쓰는 칸 — 링크 · 키워드에 같은 이름으로 있다
+export const SITUATION_FIELD = 'situationIds'
 // 거름 keyword(키워드 하나에 붙은 링크)를 쓰는 자리 하나
 export const KEYWORD_TABLE = 'portal.links'
 export const KEYWORD_FIELD = 'id'
@@ -28,6 +31,9 @@ export function parseFilters(raw: readonly string[]): HomeFilter[] {
     const value = m[3]
     if (m[2] === 'keyword') {
       if (keywordRefId(value) === null) throw new EditError(400, '거름 keyword에는 키워드의 번호가 필요하다 (id:keyword:keyword:12)')
+    } else if (m[2] === 'situation') {
+      // 꼴만 본다. 상황이 있는지는 묻지 않는다 (없으면 0줄)
+      if (value === undefined || !isSituationId(value)) throw new EditError(400, '거름 situation에는 상황의 id가 필요하다 (situationIds:situation:<상황 id>)')
     } else if (m[2] === 'label' ? !value?.trim() : value !== undefined) throw new EditError(400, m[2] === 'label' ? '거름 label에는 레이블 이름이 필요하다' : `거름 ${m[2]}에는 값을 적지 않는다`)
     return { field: m[1], is: m[2] as HomeFilter['is'], ...(value !== undefined && { value }) }
   })
@@ -83,6 +89,10 @@ export function filterWhere(columns: Record<string, PgColumn>, filters: HomeFilt
       const id = keywordRefId(value)
       if (col !== links.id || id === null) throw new EditError(400, `거름 keyword는 ${KEYWORD_TABLE}의 ${KEYWORD_FIELD} 필드에서만: ${field}`)
       return sql`exists (select 1 from ${keywordLinks} where ${keywordLinks.linkId} = ${col} and ${keywordLinks.keywordId} = ${id} and ${keywordLinks.role} <> 'nav')`
+    }
+    if (is === 'situation') {
+      if ((col !== links.situationIds && col !== keywords.situationIds) || value === undefined || !isSituationId(value)) throw new EditError(400, `거름 situation은 링크 · 키워드의 situationIds 필드에서만: ${field}`)
+      return arrayContains(col, [value])
     }
     if (is === 'label') {
       if (field !== LABEL_FIELD || !labels) throw new EditError(400, `거름 label은 ${LABEL_FIELD} 필드에서만: ${field}`)

@@ -1,5 +1,5 @@
 // 책이 사는 자리 둘 (이슈 #162 둘째 덩이, docs/security/security-first-book.md FB1 · FB2 · FB20). 짓는 곳은 여기 하나 — 책 읽기(writing.ts)와 세트의 막이(apps/gliam/api/sets.ts)가 함께 쓴다.
-// 책장 = 자료 폴더의 writing/. 앱이 만들고 줄을 더한다 · 원고 폴더 = 사용자의 것. 책이나 파일을 만들지 않고, 화면에서 고친 것을 확인하고 적을 때만 그 책의 매니페스트 하나를 바꾼다 (apps/gliam/api/make/write-back.ts).
+// Spring = 자료 폴더의 writing/. 앱이 만들고 줄을 더한다 · 원고 폴더 = 사용자의 것. 책이나 파일을 만들지 않고, 화면에서 고친 것을 확인하고 적을 때만 그 책의 매니페스트 하나를 바꾼다 (apps/gliam/api/make/write-back.ts).
 // 원고 폴더는 환경 변수 MADELEINE_WRITING_ROOT → (공개판) 자료 폴더 config.json의 writing → (이 저장소) 저장소 옆의 writing 차례로 고른다
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
@@ -13,6 +13,7 @@ import { PUBLIC } from './user-folder.ts'
 export type PlaceName = 'shelf' | 'given'
 export type GivenFrom = 'env' | 'config' | 'beside'
 export type BookPlaces = { shelf: string; given: string | null; from: GivenFrom | null }
+export const SHELF_NAME = PUBLIC ? '자료 폴더' : 'Spring' // 사람이 읽는 글에서. 받은 사람의 판은 안내 글과 같은 말로
 export const FROM_TEXT: Record<GivenFrom, string> = { env: '환경 변수에서', config: '설정에서', beside: '저장소 옆' }
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -26,7 +27,7 @@ function givenAt(raw: string, what: string, home: string, env: Env): string {
   const path = raw === '~' ? home : raw.startsWith('~/') ? join(home, raw.slice(2)) : raw
   if (!isAbsolute(path)) throw stop('절대 경로나 ~/로 시작하는 경로여야 한다')
   const dir = resolve(path)
-  if (guardedDirs(home, env).some((own) => overlaps(dir, own))) throw stop('앱의 자료 폴더와 겹친다 → 그 밖의 폴더를 적는다. 앱의 책장은 적지 않아도 읽는다')
+  if (guardedDirs(home, env).some((own) => overlaps(dir, own))) throw stop(`앱의 자료 폴더와 겹친다 → 그 밖의 폴더를 적는다. 앱이 만든 책(${SHELF_NAME})은 적지 않아도 읽는다`)
   return dir
 }
 

@@ -1,7 +1,7 @@
 import { useWidgetBar, type ShellDrawer } from '@madeleine/shell'
 import { draftKey, WIDGET_MEMO_ID } from '@/entities/memo'
 import { useMock, useTerms } from '@madeleine/foundry/lib'
-import { memoTo, usePersona } from '@madeleine/foundry/persona'
+import { memoTo, useOwnPersona } from '@madeleine/foundry/persona'
 import { CaptureHidden } from '@madeleine/foundry/ui'
 import { MemoPad } from '@/widgets/memo-pad'
 import { MEMO_TEXT_ID, MEMO_TITLE_ID } from '../model/memo'
@@ -16,7 +16,7 @@ export const MEMO_DRAWER: ShellDrawer = {
   focusId: MEMO_TEXT_ID, // 손으로 열면 칸으로
   // 눌러도 "바깥"이 아닌 것 (틀의 Drawer · 여닫는 단추에 더해): 집중 모드 단추(숨었다가 있던 대로 나와야 한다) · 헤더의 글로벌 검색(메모 위에 뜬다) ·
   // 갈무리 보기 단추(켜도 메모 Drawer는 열린 채 몸만 숨김 한 줄로 — 열림 · 핀의 기억을 건드리지 않게)
-  notOutside: '[data-focus-toggle], [data-global-search], [data-capture-toggle]',
+  notOutside: '[data-focus-toggle], [data-global-search], [data-capture-toggle], [data-brunch-ask]',
   // Esc를 제가 쓰는 것 (틀의 펼친 메뉴 · [data-takes-esc]에 더해 — 글로벌 검색은 할 일이 있을 때 data-takes-esc): 터미널
   keepsEsc: '.xterm',
   body: <MemoBody />,
@@ -27,7 +27,7 @@ function MemoBody() {
   const { on } = useMock()
   const terms = useTerms()
   const { open } = useWidgetBar()
-  const { base } = usePersona()
+  const { base } = useOwnPersona()
   return (
     <>
       <p title={!terms ? undefined : `localStorage ${draftKey(WIDGET_MEMO_ID)} — 쓰다 만 글은 이 브라우저에만 있다. 남긴 메모는 쓰는 사이트에서 portal.memos로 옮긴다`}>어느 페르소나에서나 같은 글 · 페르소나 메모와 다른 글</p>

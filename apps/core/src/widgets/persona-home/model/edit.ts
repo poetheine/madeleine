@@ -26,9 +26,9 @@ export type Work = {
   show: string[]
 }
 
-export function begin(view: HomeView, sections: HomeCard[], read: HomeRead, maxRows?: (c: HomeCard) => number | undefined): Start {
+export function begin(view: HomeView, sections: HomeCard[], read: HomeRead, maxRows?: (c: HomeCard) => number | undefined, memo = true): Start {
   const cols = view.cols ?? GRID_COLS
-  return { read, cols, shown: Object.fromEntries(sections.map((s) => [s.id, s])), hidden: Object.fromEntries((view.hiddenCards ?? []).map((h) => [h.id, h])), waitingHidden: (view.hiddenCards ?? []).filter((h) => h.waiting).map((h) => h.id), grid: arrange(sections, view.layout, maxRows, cols) }
+  return { read, cols, shown: Object.fromEntries(sections.map((s) => [s.id, s])), hidden: Object.fromEntries((view.hiddenCards ?? []).map((h) => [h.id, h])), waitingHidden: (view.hiddenCards ?? []).filter((h) => h.waiting).map((h) => h.id), grid: arrange(sections, view.layout, maxRows, cols, memo) }
 }
 export const untouched = (s: Start): Work => ({ grid: s.grid, edited: {}, removed: [], hide: [], show: [] })
 
@@ -119,7 +119,7 @@ export function rebase(old: Start, w: Work, next: Start, toCard: (raw: RawCard) 
   const cards = ids.flatMap((id) => cardIn(next, work, id, toCard) ?? [])
   // 배치를 손댔으면 내 배치가 이기고, 안 댔으면 새로 읽은 배치 그대로
   const boxes = same(old.grid, w.grid) ? next.grid : { ...Object.fromEntries(Object.entries(next.grid).filter(([id]) => Object.hasOwn(next.read.layout, id))), ...regrid(w.grid, old.cols, next.cols) }
-  return { ...work, grid: arrange(cards, boxes, maxRows, next.cols) }
+  return { ...work, grid: arrange(cards, boxes, maxRows, next.cols, Object.hasOwn(next.grid, MEMO_ID)) }
 }
 // 나도 손대고 파일에서도 바뀐 것 — 끝내면 내 것이 남는다고 알린다
 export type Clash = { what: '고친' | '지운' | '감춘'; id: string } | { what: '배치' }

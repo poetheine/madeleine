@@ -5,12 +5,13 @@
 **자료를 들여오지 않고, 있는 자리를 가리켜 다시 찾는 로컬 우선(local-first) 작업 공간입니다.** React 웹 앱과 Hono API가 `127.0.0.1`에서 돌고, 데이터는 PGlite와 내 파일에 있습니다.
 
 - **다시 찾을 것을 한곳에** — 주소와 키워드를 저장하면 홈의 카드에 모입니다.
+- **하던 일 하나에 필요한 것만** — 상황을 만들어 링크와 키워드를 담고, 끝나면 치워 둡니다.
 - **책을 쓰는 자리 Gliam** — 글 목록과 인물 · 장소 · 장면 자료를 내 파일 그대로 놓고 봅니다.
 - **화면은 JSON 파일** — 카드를 끌어 옮겨도, 파일을 직접 고쳐도 같은 파일이 바뀝니다.
 
-**첫 공개판입니다.** 화면의 글은 아직 한국어뿐입니다. 주로 macOS에서 확인했습니다. Windows에서는 설치와 실행, 껐다 켠 뒤에도 자료가 남는 것을 확인했습니다. Linux는 아직 시험하지 않았습니다.
+**아직 이른 버전입니다.** 화면의 글은 아직 한국어뿐입니다. 주로 macOS에서 확인했습니다. Windows에서는 설치와 실행, 껐다 켠 뒤에도 자료가 남는 것을 확인했습니다. Linux는 아직 시험하지 않았습니다.
 
-**문서**: [시작하기](docs/ko/get-started.md) · [에이전트로부터 시작하기](docs/ko/start-with-an-agent.md) · [개념](docs/ko/concepts.md) · [내 자료가 있는 곳](docs/ko/your-data.md) · [다른 편집기로 고치기](docs/ko/other-editors.md) · [홈 카드](docs/ko/home-cards.md) · [Gliam](docs/ko/gliam.md) · [UI 라이브러리 섞어 쓰기](docs/ko/mixing-ui-libraries.md) · [자주 묻는 것](docs/ko/faq.md)
+**문서**: [시작하기](docs/ko/get-started.md) · [에이전트로부터 시작하기](docs/ko/start-with-an-agent.md) · [개념](docs/ko/concepts.md) · [내 자료가 있는 곳](docs/ko/your-data.md) · [다른 편집기로 고치기](docs/ko/other-editors.md) · [상황](docs/ko/situations.md) · [홈 카드](docs/ko/home-cards.md) · [Gliam](docs/ko/gliam.md) · [책장](docs/ko/bookshelf.md) · [UI 라이브러리 섞어 쓰기](docs/ko/mixing-ui-libraries.md) · [자주 묻는 것](docs/ko/faq.md)
 
 ## 기술 스택
 
@@ -72,11 +73,12 @@ pnpm start
 
 | 자리 | 무엇 |
 |---|---|
-| `db/` | 메모 · 키워드 · 링크 · 레이블 · 식단 · 가족, 화면에서 고친 책의 메모 |
+| `db/` | 메모 · 키워드 · 링크 · 레이블 · 책장 · 식단 · 가족, 화면에서 고친 책의 메모 |
 | `writing/books/` | 앱에서 만든 책 (책마다 `manifest.json` 하나) |
 | `sets/` | 인물 · 장소 · 장면 노트. 마크다운이라 Obsidian에서도 열립니다 |
 | `my-documents/` | 앱에서 쓰는 문서(`my-context.md` 등). 저장하기 직전의 글은 `my-documents-backups/`에 열 개까지 남습니다 |
 | `home/` | 내가 고친 홈 카드 |
+| `situations/` | 내가 만든 상황의 이름과 배지 |
 | `config.json` | 설정. 없어도 됩니다 |
 
 메모는 `남기기`를 누르면 브라우저에 먼저 저장되고 곧 `db/`로 옮겨집니다. 앱이 꺼져 있었다면 다시 켠 뒤 메모 칸을 열 때 옮겨집니다. 아직 남기지 않고 쓰던 글은 그 브라우저에만 있습니다.
@@ -98,7 +100,7 @@ pnpm start
 ### 백업 · 업데이트 · 지우기
 
 - **백업**: 앱을 끈 뒤 `~/.madeleine`을 통째로 복사해 둡니다. 앱이 알아서 매일 백업하지는 않습니다.
-- **업데이트**: `git pull` → `pnpm install` → `pnpm start`. 새 판이 데이터베이스의 모양을 바꿀 때만 그 앞의 모습을 저절로 남깁니다(최근 셋). `pnpm restore`로 되돌리며, 되돌아가는 것은 `db/`뿐입니다.
+- **업데이트**: `git pull` → `pnpm install` → `pnpm start`. 새 판이 데이터베이스의 모양을 바꿀 때만 그 앞의 모습을 저절로 남깁니다(최근 셋). 바뀐 자료는 옛 판으로 열리지 않습니다. 돌아가려면 [프로그램과 자료를 함께 되돌립니다](docs/ko/faq.md#업데이트한-뒤-되돌리고-싶습니다). `pnpm restore`로 되돌아가는 것은 `db/`뿐입니다.
 - **지우기**: 받은 폴더와 `~/.madeleine`을 지웁니다. 다른 곳에 설치되는 것은 없습니다.
 
 ## 책 쓰기: Gliam
@@ -108,6 +110,8 @@ pnpm start
 갖고 있던 원고 폴더를 `writing`에 적으면 그 책도 함께 보입니다. 그 폴더에서 앱이 바꾸는 것은 책의 `manifest.json` 하나뿐이고, **원고는 고치지 않습니다.**
 
 **세트**는 인물이 서는 무대입니다. 장면을 고르면 그 인물이 **그때 무엇을 알고 무엇을 모르는지** 보이고, 그 시점의 인물에게 질문하고 답을 적어 둘 수 있습니다.
+
+글과 장면은 카드로도 봅니다. 글 카드 옆에서 메모를 적을 수 있습니다. 읽는 책은 [책장](docs/ko/bookshelf.md)에 따로 적습니다.
 
 ## 화면은 파일입니다
 

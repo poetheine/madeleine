@@ -3,9 +3,10 @@ import { Link } from 'react-router'
 import { PLACE_LABELS, STATUS_LABELS, useBooks, type Book, type BookList } from '../../../entities/book'
 import { useCaptureLink } from '@madeleine/foundry/capture-view'
 import { MockToggle } from '@madeleine/foundry/mock-toggle'
-import { formatKst } from '@madeleine/foundry/lib'
+import { formatKst, useMock } from '@madeleine/foundry/lib'
+import { useSets } from '../../../entities/character-set'
 import { bookPath } from '../../../shared/lens'
-import { Button, DataTable, Loadable, type Column } from '@madeleine/foundry/ui'
+import { Button, DataTable, Loadable, Reads, type Column } from '@madeleine/foundry/ui'
 import { Closed, CLOSED_ID, ExampleButton, FileGuide, GivenHow, NewBook, useBringIn } from '../../../widgets/book-files'
 import { UnboundSets } from './UnboundSets'
 
@@ -37,7 +38,7 @@ const COLUMNS: Column<Book>[] = [
     render: (b) => (
       <>
         {b.place && PLACE_LABELS[b.place]}
-        {b.clash && <span className="stale-badge">책장의 같은 id가 가려짐</span>}
+        {b.clash && <span className="stale-badge">{PLACE_LABELS.shelf}의 같은 id가 가려짐</span>}
       </>
     ),
   },
@@ -53,7 +54,7 @@ function NoBooks({ list }: { list: BookList }) {
   return (
     <section className="book-files" aria-label="책을 더하는 법">
       <p>아직 책이 없다. 원고 본문은 이 앱이 만들지 않는다. 여기에는 책의 이름과 글 목록, 인물과 장면을 적은 세트가 온다.</p>
-      <p>“예시 책 만들기”를 누르면 지어낸 책 한 권의 파일이 앱의 책장에 생긴다. 그 파일을 고치며 쓰는 법을 본다. 바로 내 책을 시작하려면 “책 더하기”를 누른다.</p>
+      <p>“예시 책 만들기”를 누르면 지어낸 책 한 권의 파일이 {PLACE_LABELS.shelf}에 생긴다. 그 파일을 고치며 쓰는 법을 본다. 바로 내 책을 시작하려면 “책 더하기”를 누른다.</p>
       <ExampleButton closed={list.closed} kind="primary" />
       <p>손으로 만들 수도 있다.</p>
       <ol>
@@ -84,7 +85,9 @@ const Unread = ({ places }: Pick<BookList, 'places'>) => (
 
 export function BooksPage() {
   const { state, reload } = useBooks()
-  const [seen, setSeen] = useState(0) // "새로 보기"는 아래의 세트도 다시 읽는다
+  const { on } = useMock()
+  const sets = useSets(on)
+  const again = () => (reload(), sets.reload()) // "새로 보기"는 아래의 세트도 다시 읽는다
   const [adding, setAdding] = useState(false)
   // 다시 읽는 동안에도 단추와 결과가 그대로 서 있게 마지막 목록을 쓴다
   const last = useRef<BookList | null>(null)
@@ -100,7 +103,7 @@ export function BooksPage() {
           <MockToggle />
           {last.current && <Button ref={adder} label="책 더하기" pressed={adding} disabled={!!closed} describedBy={closed ? CLOSED_ID : undefined} onClick={() => setAdding(!adding)} />}
           {books.length > 0 && bring.button}
-          <button type="button" onClick={() => (reload(), setSeen(seen + 1))}>
+          <button type="button" onClick={again}>
             새로 보기
           </button>
         </div>
@@ -108,32 +111,34 @@ export function BooksPage() {
       <Closed why={closed} />
       {adding && <NewBook onClose={() => (setAdding(false), adder.current?.focus())} />}
       {bring.result}
-      <Loadable state={state}>
-        {(data) => (
-          <>
-            <Unread places={data.places} />
-            {data.books.length ? (
-              <>
-                <DataTable columns={COLUMNS} rows={data.books} rowKey={(b) => b.id} caption={`책 ${data.books.length}권`} />
-                <p className="muted">
-                  {data.places?.map((p) => (
-                    <span key={p.name}>
-                      {PLACE_LABELS[p.name]}: <code>{p.root}</code>
-                      {p.name === 'given' && ` (${data.from ? `${GIVEN_FROM[data.from]} · ` : ''}새 파일을 만들지 않는다)`} ·{' '}
-                    </span>
-                  ))}
-                  매니페스트: DB <code>{data.source}</code>의 사본
-                </p>
-                <ExampleButton closed={data.closed} there={data.example} />
-                <FileGuide list={data} />
-              </>
-            ) : data.places?.some((p) => p.state === 'bad') ? null : (
-              <NoBooks list={data} />
-            )}
-          </>
-        )}
-      </Loadable>
-      <UnboundSets key={seen} />
+      <Reads states={on ? [state] : [state, sets.state]}>
+        <Loadable state={state} what="책 목록을">
+          {(data) => (
+            <>
+              <Unread places={data.places} />
+              {data.books.length ? (
+                <>
+                  <DataTable columns={COLUMNS} rows={data.books} rowKey={(b) => b.id} caption={`책 ${data.books.length}권`} />
+                  <p className="muted">
+                    {data.places?.map((p) => (
+                      <span key={p.name}>
+                        {PLACE_LABELS[p.name]}: <code>{p.root}</code>
+                        {p.name === 'given' && ` (${data.from ? `${GIVEN_FROM[data.from]} · ` : ''}새 파일을 만들지 않는다)`} ·{' '}
+                      </span>
+                    ))}
+                    매니페스트: DB <code>{data.source}</code>의 사본
+                  </p>
+                  <ExampleButton closed={data.closed} there={data.example} />
+                  <FileGuide list={data} />
+                </>
+              ) : data.places?.some((p) => p.state === 'bad') ? null : (
+                <NoBooks list={data} />
+              )}
+            </>
+          )}
+        </Loadable>
+        <UnboundSets state={sets.state} />
+      </Reads>
     </div>
   )
 }

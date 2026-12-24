@@ -1,0 +1,38 @@
+{
+  "$schema": "../../page.schema.json",
+  "id": "director.home",
+  "persona": "director",
+  "route": "",
+  "title": "오늘",
+  "view": "home",
+  "sections": [
+    {
+      "id": "keywords",
+      "title": "최근 고친 키워드",
+      "weight": "normal",
+      "source": {
+        "kind": "table",
+        "ref": "portal.keywords — 고친 때 최근 것부터",
+        "table": "portal.keywords",
+        "order": ["-updatedAt"],
+        "row": { "text": "term", "meta": ["updatedAt"] }
+      },
+      "empty": "키워드 화면에서 고친 것이 최근 것부터 여기에 온다",
+      "activity": "keywords"
+    },
+    {
+      "id": "links",
+      "title": "최근 저장한 링크",
+      "weight": "normal",
+      "source": {
+        "kind": "table",
+        "ref": "portal.links — 저장한 때 최근 것부터",
+        "table": "portal.links",
+        "order": ["-createdAt"],
+        "row": { "text": "label", "meta": ["createdAt"] }
+      },
+      "empty": "링크 화면에서 저장한 것이 최근 것부터 여기에 온다",
+      "activity": "links"
+    }
+  ]
+}

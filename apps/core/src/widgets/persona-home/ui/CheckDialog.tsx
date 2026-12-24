@@ -19,31 +19,37 @@ type Props = {
   error: string
   busy: boolean
   screenName: ScreenName
+  lenderOf: (persona: string) => string // 페르소나의 이름
   onAnswer: (a: Answer) => void
   onClose: () => void
 }
 
+// 화면 밖에서 놓인, 페르소나의 자료를 읽는 새 카드 — 앞 모습이 없다. 되돌리면 지워진다 (docs/security/security-situations.md SI18)
+export const isDrawnNew = (c: HomeCard): boolean => c.check?.state === 'waiting' && c.source.kind === 'file' && !!c.pending?.source.of
+
 const ASK: Record<string, [Answer, string][]> = {
   waiting: [['accept', '받아들이기'], ['revert', '앞 모습으로']],
+  drawn: [['accept', '받아들이기'], ['revert', '카드 지우기']],
   hidden: [['accept', '다시 보이기'], ['revert', '감춘 채로']],
   gone: [['revert', '되돌려 놓기'], ['seen', '없는 채로']],
   look: [['seen', '봤다']],
 }
 
-function headline(item: CheckItem): string {
+function headline(item: CheckItem, lenderOf: Props['lenderOf']): string {
   if (item.kind === 'hidden') return '감춘 카드가 화면 밖에서 풀렸다. 답할 때까지 감춰 둔다.'
   if (item.kind === 'gone') return '확인해 둔 카드가 화면 밖에서 없어졌다.'
-  const { check, source } = item.card
+  const { check, source, pending } = item.card
+  if (isDrawnNew(item.card)) return `화면 밖에서 놓인 새 카드다. ${lenderOf(pending!.source.of!)}의 자료를 읽는다. 받아들일 때까지 읽지 않는다.`
   if (check?.state === 'waiting') return source.kind === 'shortcut' ? '화면 밖에서 바뀌었다. 갈 곳이나 그림이 바뀌어서 앞의 모습을 보이고 있다.' : '화면 밖에서 바뀌었다. 읽는 자료가 넓어져서 앞의 모습을 보이고 있다.'
   if (check?.state === 'new') return '화면 밖에서 놓인 새 카드다. 아직 확인하지 않았다.'
   if (check?.state === 'changed') return '화면 밖에서 바뀌었다. 읽는 자료가 넓어지지 않아 바로 보인다.'
   return check?.goChanged ? '확인한 뒤 링크 화면에서 주소가 다른 사이트나 앱으로 바뀌었다.' : '확인한 뒤 저장소의 기본 카드가 바뀌었다. 내 카드는 그대로다.'
 }
 
-export function CheckDialog({ item, base, error, busy, screenName, onAnswer, onClose }: Props) {
+export function CheckDialog({ item, base, error, busy, screenName, lenderOf, onAnswer, onClose }: Props) {
   const card = item?.kind === 'card' ? item.card : undefined
   const check = card?.check ?? (item?.kind === 'hidden' ? item.check : undefined)
-  const asks = !item ? [] : ASK[item.kind === 'card' ? (check?.state === 'waiting' ? 'waiting' : 'look') : item.kind]
+  const asks = !item ? [] : ASK[item.kind === 'card' ? (isDrawnNew(item.card) ? 'drawn' : check?.state === 'waiting' ? 'waiting' : 'look') : item.kind]
   return (
     <Modal
       open={!!item}
@@ -66,9 +72,9 @@ export function CheckDialog({ item, base, error, busy, screenName, onAnswer, onC
               {error}
             </p>
           )}
-          <p>{headline(item)}</p>
+          <p>{headline(item, lenderOf)}</p>
           {item.kind === 'hidden' && check && <p>카드의 글도 함께 바뀌어 읽는 자료가 넓어진다. 다시 보이면 이것까지 받아들인다.</p>}
-          {check && check.changes.length > 0 && (
+          {check && check.changes.length > 0 && !(card && isDrawnNew(card)) && (
             <ul data-changes>
               {check.changes.map((m) => (
                 <li key={m}>{m}</li>
@@ -93,6 +99,15 @@ export function CheckDialog({ item, base, error, busy, screenName, onAnswer, onC
             </p>
           )}
           {card?.pendingKeyword && <p data-pending-keyword>새 키워드: {keywordText(card.pendingKeyword)}</p>}
+          {card && isDrawnNew(card) && (
+            <ul data-drawn>
+              {describeCard(card.pending!).map((d) => (
+                <li key={d.what}>
+                  {d.what}: {d.text}
+                </li>
+              ))}
+            </ul>
+          )}
           {check?.baseChanged && base && card && <Compare mine={card} base={base} />}
           {check && check.lines.length > 0 && (
             <details>

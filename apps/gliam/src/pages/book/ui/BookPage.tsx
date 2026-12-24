@@ -18,9 +18,10 @@ import {
 } from '../../../entities/manifest'
 import { useFetch } from '@madeleine/foundry/api'
 import { formatKst, MASK, useMock } from '@madeleine/foundry/lib'
-import { Card, DataTable, Loadable, NO_CELLS, useCells, type Column } from '@madeleine/foundry/ui'
+import { Card, DataTable, Loadable, ReadFailed, Reads, NO_CELLS, useCells, type Column } from '@madeleine/foundry/ui'
 import { useCaptureLink } from '@madeleine/foundry/capture-view'
 import { MockToggle } from '@madeleine/foundry/mock-toggle'
+import { PostViews } from './PostViews'
 
 // 책의 글 목록 (<앞머리>/books/<책>/posts, 이슈 #162 걸음 2에서 책 주소에서 옮김): 매니페스트 요약 카드 + 묶음별 글 목록.
 // 브런치 글 주소는 링크로 걸지 않는다 (로그인하지 않은 열람은 조회수를 올린다). 번호만 보이고 주소는 title로
@@ -183,6 +184,7 @@ export function BookPage() {
   const manifest = useFetch(
     () => (listing ? new Promise<null>(() => undefined) : skip ? Promise.resolve(null) : getManifest(bookId)),
     [bookId, listing, skip],
+    books.state.status === 'error' && books.state.unreachable, // 책 목록이 돌아오면 저절로 다시 읽는다
   )
   const [onlyIncluded, setOnlyIncluded] = useState(true)
   const { cells, failed } = useCells(['checkbox'], !skip)
@@ -190,8 +192,7 @@ export function BookPage() {
   // 화면 글에 찍히는 책 id: 갈무리 보기에서는 가림 글자 (주소에 쓰는 bookId는 그대로)
   const shownId = seed !== null ? MASK : bookId
   const changed = () => {
-    manifest.reload()
-    books.reload()
+    books.reload() // 목록을 기다렸다가 매니페스트도 다시 읽는다 (listing)
   }
 
   return (
@@ -202,6 +203,7 @@ export function BookPage() {
           {book && <span className="page__sub">{STATUS_LABELS[book.status] ?? book.status} · v{book.version}</span>}
         </h2>
         <div className="page__actions">
+          {!skip && <PostViews bookId={bookId} now="table" />}
           {!skip && (
             <label className="checkbox">
               <input type="checkbox" checked={onlyIncluded} onChange={(e) => setOnlyIncluded(e.target.checked)} /> 책에 넣을 묶음만
@@ -226,33 +228,36 @@ export function BookPage() {
           )}
         </p>
       ) : (
-        <Loadable state={manifest.state}>
-          {(real) => {
-            if (!real) return null
-            const data = seed !== null ? mockManifest(real, seed) : real
-            const groups = onlyIncluded ? data.groups.filter((g) => g.include) : data.groups
-            const columns = columnsFor(bookId, data.groups.flatMap((g) => g.posts))
-            return (
-              <>
-                {book && <BookNotices book={book} shownId={shownId} />}
-                <p className="muted">
-                  {data.credit && <>{data.credit} · </>}
-                  {data.description}
-                  {data.source && <> · 수집 {Object.values(data.source).map((v) => formatKst(v)).join(' / ')}</>}
-                </p>
-                <Summary manifest={data} groups={groups} />
-                {failed && (
-                  <p className="error" role="alert">
-                    {NO_CELLS}
+        <Reads states={[books.state, manifest.state]}>
+          <ReadFailed state={books.state} what="책 목록을" />
+          <Loadable state={manifest.state} what="글 목록을">
+            {(real) => {
+              if (!real) return null
+              const data = seed !== null ? mockManifest(real, seed) : real
+              const groups = onlyIncluded ? data.groups.filter((g) => g.include) : data.groups
+              const columns = columnsFor(bookId, data.groups.flatMap((g) => g.posts))
+              return (
+                <>
+                  {book && <BookNotices book={book} shownId={shownId} />}
+                  <p className="muted">
+                    {data.credit && <>{data.credit} · </>}
+                    {data.description}
+                    {data.source && <> · 수집 {Object.values(data.source).map((v) => formatKst(v)).join(' / ')}</>}
                   </p>
-                )}
-                {groups.map((g, i) => (
-                  <Group key={g.slug ?? `${g.kind}-${i}`} bookId={bookId} group={g} columns={columns} cells={cells} onChanged={changed} />
-                ))}
-              </>
-            )
-          }}
-        </Loadable>
+                  <Summary manifest={data} groups={groups} />
+                  {failed && (
+                    <p className="error" role="alert">
+                      {NO_CELLS}
+                    </p>
+                  )}
+                  {groups.map((g, i) => (
+                    <Group key={g.slug ?? `${g.kind}-${i}`} bookId={bookId} group={g} columns={columns} cells={cells} onChanged={changed} />
+                  ))}
+                </>
+              )
+            }}
+          </Loadable>
+        </Reads>
       )}
     </div>
   )

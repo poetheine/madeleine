@@ -8,6 +8,7 @@ export const PAIRS = [
   ['bolt', 'zap', 'state', '일하는 중', ['번개']],
   ['book', 'book-text', 'thing', '책', ['원고', '기록']],
   ['bookmark', 'bookmark', 'do', '책갈피', ['저장']],
+  ['books', 'library', 'thing', '꽂힌 책', ['책장', '서가', '읽은 책']],
   ['briefcase', 'briefcase-business', 'thing', '서류 가방', ['일', '서비스']],
   ['building-columns', 'landmark', 'thing', '기관', ['은행', '관청']],
   ['calendar', 'calendar', 'thing', '달력', ['일정', '날짜']],

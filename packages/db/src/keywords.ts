@@ -4,11 +4,12 @@
 // - portal.links: http · https 주소만
 // - 키워드에 링크 붙이기(attachLink): 같은 주소는 links 한 줄 · 잇는 줄은 keyword_links (덩이 3)
 import { and, eq, isNull, max, ne } from 'drizzle-orm'
-import { classifyLink, DEFAULT_APP_LINKS } from './app-links.ts'
+import { APP_HREF_MAX, classifyLink, DEFAULT_APP_LINKS } from './app-links.ts'
 import type { Exec } from './client.ts'
 import { cleanCueText, cleanLens, CUE_NOTE_MAX } from './cue.ts'
 import { EditError } from './edit-error.ts'
 import { labelIdsRule, labelRules } from './labels.ts'
+import { libraryRules } from './library.ts'
 import { editLogOf } from './tables/index.ts'
 import { keywordLinks } from './tables/portal/keyword-links.ts'
 import { keywords } from './tables/portal/keywords.ts'
@@ -90,8 +91,9 @@ async function keywordRules(tx: Exec, values: Values, before: Values | null): Pr
 // portal.links: 펼친 안에서 눌리는 주소라 http · https와 허용한 앱 링크만 (javascript: · data: · file: 거절). 판정은 app-links.ts 하나 (#75)
 // - http · https: 지금처럼 앞뒤를 다듬은 글을 저장 (이미 있는 줄 · 같은 주소 유일 색인과 어긋나지 않게)
 // - 앱 링크: 들어온 글이 아니라 **다시 짠 href**를 저장
-// - 거절: 400 + 까닭 (주소의 경로 · 값은 싣지 않는다)
+// - 거절: 400 + 까닭 (주소의 경로 · 값은 싣지 않는다). 긴 주소는 자르지 않고 거절한다 — 잘린 주소는 다른 곳을 열 수 있다
 export function checkUrl(raw: string, enabled: ReadonlySet<string> = DEFAULT_APP_LINKS): string {
+  if (raw.length > APP_HREF_MAX) throw new EditError(400, `주소는 ${APP_HREF_MAX}자까지`)
   const verdict = classifyLink(raw, enabled)
   if (verdict.kind === 'blocked') throw new EditError(400, verdict.reason)
   return verdict.kind === 'app' ? verdict.href : raw.trim()
@@ -200,6 +202,7 @@ export const TABLE_RULES: Record<string, Rule> = {
   'portal.labels': labelRules,
   'portal.shortcuts': withLabelIds(shortcutRules), // 단축키 Cue (#116 덩이 2, shortcuts.ts)
   'portal.place_notes': withLabelIds(placeNoteRules), // 자리 메모 Cue (#116 덩이 2, place-notes.ts)
+  'portal.library': withLabelIds(libraryRules), // 책장 (#211, library.ts)
 }
 
 // 유일 색인에 걸렸을 때 (규칙이 먼저 보지만, 동시에 두 번 보낸 경우 등): 색인 이름 → 까닭 글

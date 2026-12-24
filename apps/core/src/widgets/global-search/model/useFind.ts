@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { getKeywordLinks, getLinks, scopeTo, type FindTables, type Keyword, type Scoped } from '@/entities/keyword'
 import { getRows, type Row } from '@/entities/page-data'
 import { loremTitle, rngFor, useMock } from '@madeleine/foundry/lib'
-import { usePersona } from '@madeleine/foundry/persona'
+import { useOwnPersona } from '@madeleine/foundry/persona'
 
 // 찾을 자료: 읽기 셋. 열 때마다 새로 읽고(다른 화면에서 고친 것이 낡지 않게), 읽는 동안은 전의 것을 보인다. 글자마다 부르지 않는다
 const TABLE = 'portal.keywords'
@@ -23,7 +23,7 @@ function mocked(t: FindTables, seed: number): FindTables {
 }
 
 export function useFind(): { scoped: Scoped | null; state: 'idle' | 'loading' | 'error'; error: string; load: () => void } {
-  const persona = usePersona()
+  const persona = useOwnPersona()
   const { seed } = useMock()
   const [tables, setTables] = useState<FindTables | null>(null)
   const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle')

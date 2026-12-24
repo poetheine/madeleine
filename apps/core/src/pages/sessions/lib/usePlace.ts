@@ -20,6 +20,8 @@ interface Taken {
 }
 
 const doc = () => document.documentElement
+// 보이는 곳의 아래 끝: 붙은 판(SessionLive)이 있으면 그 위까지
+const viewBottom = () => Math.min(window.innerHeight, document.querySelector('[data-docked]')?.getBoundingClientRect().top ?? Infinity)
 const gap = () => doc().scrollHeight - window.innerHeight - window.scrollY
 const toBottom = () => window.scrollTo({ top: doc().scrollHeight, behavior: 'instant' })
 
@@ -86,7 +88,7 @@ export function usePlace(box: RefObject<HTMLDivElement | null>, win: SessionWind
     const range = sel.getRangeAt(0)
     if (!range.intersectsNode(box.current)) return false
     const r = range.getBoundingClientRect()
-    return r.bottom > viewTop() && r.top < window.innerHeight
+    return r.bottom > viewTop() && r.top < viewBottom()
   }, [box])
 
   // 보이는 조각 · 메시지. 조각이 먼저 — 메시지는 앞에 줄이 합쳐지면 속이 밀린다.
@@ -95,9 +97,10 @@ export function usePlace(box: RefObject<HTMLDivElement | null>, win: SessionWind
   // (자라는 메시지는 답이 탭 위에 끼어들어, 탭 속을 읽는 중이면 탭 쪽을 붙들어야 한다)
   const visibleMarks = useCallback((): Mark[] => {
     const ceiling = viewTop()
+    const floor = viewBottom()
     const inView = (el: Element): Mark | null => {
       const r = el.getBoundingClientRect()
-      return r.bottom > ceiling && r.top < window.innerHeight && r.height > 0 ? { el, top: r.top, shown: Math.min(r.bottom, window.innerHeight) - Math.max(r.top, ceiling) } : null
+      return r.bottom > ceiling && r.top < floor && r.height > 0 ? { el, top: r.top, shown: Math.min(r.bottom, floor) - Math.max(r.top, ceiling) } : null
     }
     const answers: Mark[] = []
     const panels: Mark[] = []
@@ -105,7 +108,7 @@ export function usePlace(box: RefObject<HTMLDivElement | null>, win: SessionWind
     for (const item of box.current?.querySelectorAll('.message-flow__item') ?? []) {
       const r = item.getBoundingClientRect()
       if (r.bottom <= ceiling) continue
-      if (r.top >= window.innerHeight) break
+      if (r.top >= floor) break
       for (const el of item.querySelectorAll('[data-flow-part]')) {
         const m = inView(el)
         if (m) (el.closest('.message-flow__panels') ? panels : answers).push(m)
@@ -132,11 +135,12 @@ export function usePlace(box: RefObject<HTMLDivElement | null>, win: SessionWind
   const protect = useCallback((): number | null => {
     if (canPin()) return null
     const ceiling = viewTop()
+    const floor = viewBottom()
     let first = Infinity
     for (const el of box.current?.querySelectorAll<HTMLElement>('.message-flow__item') ?? []) {
       const r = el.getBoundingClientRect()
       if (r.bottom <= ceiling) continue
-      if (r.top >= window.innerHeight) break
+      if (r.top >= floor) break
       // 그 메시지의 보이는 조각, 없으면 메시지의 첫 줄
       const lines = Array.from(el.querySelectorAll<HTMLElement>('[data-flow-part]'))
         .filter((p) => p.getBoundingClientRect().bottom > ceiling)
@@ -251,5 +255,10 @@ export function usePlace(box: RefObject<HTMLDivElement | null>, win: SessionWind
     pinBottom()
   }, [pinBottom])
 
-  return { take, put, protect, goBottom, unread: Math.max(0, added - seen) }
+  // 아래의 판이 커지거나 줄었다: 맨 아래를 보던 중이면 마지막 글이 판 위에 남게
+  const stay = useCallback(() => {
+    if (follow.current) pinBottom()
+  }, [pinBottom])
+
+  return { take, put, protect, goBottom, stay, unread: Math.max(0, added - seen) }
 }

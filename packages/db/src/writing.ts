@@ -1,9 +1,9 @@
-// 책장과 원고 폴더를 읽는다. 자리는 book-places.ts가 짓고, 파일을 여는 함수는 어느 자리인지를 꼭 받는다 — 기본값을 두면 책장의 책을 원고 폴더에서 찾는다 (docs/security/security-first-book.md FB18)
+// Spring과 원고 폴더를 읽는다. 자리는 book-places.ts가 짓고, 파일을 여는 함수는 어느 자리인지를 꼭 받는다 — 기본값을 두면 Spring의 책을 원고 폴더에서 찾는다 (docs/security/security-first-book.md FB18)
 import { createHash } from 'node:crypto'
 import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { BOOK_LIST_LIMIT, checkBooks, ImportStop, parseJson } from './book-check.ts'
-import type { BookPlaces, PlaceName } from './book-places.ts'
+import { SHELF_NAME, type BookPlaces, type PlaceName } from './book-places.ts'
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 export type JsonObject = { [key: string]: Json }
@@ -21,14 +21,14 @@ export function hashOf(text: string): string {
 }
 
 // ── 두 자리의 책 목록 ──
-// 줄과 자리를 한 벌로 들고 다닌다. dir = 그 자리의 books 폴더 · clash = 같은 id가 책장에도 있다 (원고 폴더의 것이 이긴다, FB19)
+// 줄과 자리를 한 벌로 들고 다닌다. dir = 그 자리의 books 폴더 · clash = 같은 id가 Spring에도 있다 (원고 폴더의 것이 이긴다, FB19)
 export type BookAt = { place: PlaceName; dir: string; row: JsonObject; clash: boolean }
-// none = 목록이 아직 없다(책장의 첫날) · bad = 읽지 못했다
+// none = 목록이 아직 없다(Spring의 첫날) · bad = 읽지 못했다
 export type PlaceState = { name: PlaceName; root: string; state: 'ok' | 'none' | 'bad' }
-// books = 보이는 책 · hidden = 가려진 책장의 책
+// books = 보이는 책 · hidden = 가려진 Spring의 책
 export type Listed = { books: BookAt[]; hidden: BookAt[]; places: PlaceState[] }
 
-const PLACE_TEXT: Record<PlaceName, string> = { shelf: '앱의 책장', given: '원고 폴더' }
+const PLACE_TEXT: Record<PlaceName, string> = { shelf: SHELF_NAME, given: '원고 폴더' }
 const idOf = (row: JsonObject) => String(row.id).normalize('NFC')
 
 function rowsIn(dir: string, strict: boolean): JsonObject[] {
@@ -54,7 +54,7 @@ function listed(places: BookPlaces, strict: boolean): Listed {
       all.push(...rowsIn(dir, strict).map((row) => ({ place: name, dir, row, clash: false })))
       states.push({ name, root, state: 'ok' })
     } catch (e) {
-      // 책장에 목록이 없으면 첫날이다. 원고 폴더에 없으면 못 읽은 것이다 — 외장 디스크를 빼면 그렇게 보인다
+      // Spring에 목록이 없으면 첫날이다. 원고 폴더에 없으면 못 읽은 것이다 — 외장 디스크를 빼면 그렇게 보인다
       const first = name === 'shelf' && (e as NodeJS.ErrnoException).code === 'ENOENT'
       if (strict && !first) throw new ImportStop('list', `${PLACE_TEXT[name]}의 책 목록을 읽지 못해 아무것도 바꾸지 않았다. ${e instanceof ImportStop ? e.message : 'books.json을 열지 못했다'}`)
       states.push({ name, root, state: first ? 'none' : 'bad' })

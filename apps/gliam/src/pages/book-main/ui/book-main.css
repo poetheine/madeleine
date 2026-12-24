@@ -4,6 +4,7 @@
   --bm-check-min: 240px; /* 점검 카드 하나의 최소 폭 */
   --bm-pair-min: 320px; /* 세트 · 매거진 칸의 최소 폭 */
   --bm-ring: 96px; /* 고리 지름 */
+  --bm-radio: 13px; /* 라디오의 폭 */
   --bm-tall: 70vh; /* 긴 표의 높이 — 넘치면 칸 안에서 밀린다 */
 }
 .book-main .bm-note { margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
@@ -54,9 +55,42 @@
 .bm-tall .table-wrap { overflow: visible; border: 0; background: none; }
 .bm-tall .data-table th { position: sticky; top: 0; z-index: 1; background: var(--panel); box-shadow: inset 0 -1px 0 var(--line); }
 .book-main .data-table .sentence { display: inline-block; min-width: 8em; overflow-wrap: anywhere; }
+/* 작가가 고를 것: 물음마다 카드 하나 */
+.bm-choices { display: grid; gap: var(--space-4); }
+.bm-choices p { margin: 0; overflow-wrap: anywhere; }
+.bm-choice { display: grid; gap: var(--space-3); min-width: 0; margin: 0; padding: var(--space-4); border: 1px solid var(--accent); border-radius: var(--radius-box); background: var(--panel); } /* min-width: fieldset의 기본값은 긴 글에서 넘친다 */
+.bm-fold .bm-choice { border-color: var(--line); }
+.bm-choice[data-hidden] { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); border-color: var(--line); }
+.bm-choice h4 { margin: 0; font-size: var(--font-md); overflow-wrap: anywhere; }
+.bm-choice h4 .bm-chip { margin-left: var(--space-2); }
+.bm-choice__id { color: var(--muted); font-variant-numeric: tabular-nums; }
+.bm-choice__posts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); min-width: 0; font-size: var(--font-sm); overflow-wrap: anywhere; }
+.bm-choice__posts ul { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); min-width: 0; margin: 0; padding: 0; list-style: none; }
+.bm-choice__posts li { min-width: 0; }
+.bm-choice__posts li + li::before { content: '·'; margin-right: var(--space-3); color: var(--muted); }
+.bm-options { display: grid; gap: var(--space-3); min-width: 0; margin: 0; padding: 0; list-style: none; }
+.bm-options li { min-width: 0; }
+.bm-option { display: flex; align-items: baseline; gap: var(--space-3); min-height: 24px; }
+label.bm-option { cursor: pointer; }
+.bm-option input { flex: none; width: var(--bm-radio); margin: 0; }
+.bm-option__label { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bm-option .bm-chip { flex: none; border-color: var(--accent); color: var(--accent); }
+.bm-option__why { font-size: var(--font-sm); color: var(--muted); }
+label.bm-option + .bm-option__why { padding-left: calc(var(--bm-radio) + var(--space-3)); }
+.bm-line { display: grid; gap: var(--space-1); min-width: 0; padding: var(--space-3); border: 1px dashed var(--line); border-radius: var(--radius-control); font-size: var(--font-sm); }
+.bm-line p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bm-choice__do { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); font-size: var(--font-sm); }
+.bm-fold > summary { cursor: pointer; min-height: 24px; font-size: var(--font-sm); }
+.bm-choices > .bm-fold[open] > summary { margin-bottom: var(--space-3); }
+@media (max-width: 600px) {
+  /* 좁으면 제안 표시가 쪽의 글 아래로 */
+  .bm-option { flex-wrap: wrap; }
+  .bm-option__label { flex: 1 1 calc(100% - var(--bm-radio) - 2 * var(--space-3)); }
+  label.bm-option .bm-chip { margin-left: calc(var(--bm-radio) + var(--space-3)); }
+}
 .bm-items > summary { cursor: pointer; font-size: var(--font-sm); }
 .bm-items[open] > summary { margin-bottom: var(--space-3); }
-.book-main :is(.bm-tall, .bm-items > summary, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.book-main :is(.bm-tall, .bm-items > summary, .bm-fold > summary, .bm-option input, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .bm-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--bm-pair-min)), 1fr)); gap: var(--space-5); align-items: start; }
 

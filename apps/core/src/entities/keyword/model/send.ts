@@ -1,4 +1,3 @@
-import { DOCS_PORT } from '@/shared/config'
 import { sameTerm, searchUrl } from './match'
 import { SEARCH_TEMPLATES } from './search'
 import type { Keyword, SearchUrl } from './types'
@@ -15,13 +14,12 @@ const GOOGLE = SEARCH_TEMPLATES.find((t) => t.id === 'google')!
 // 구글에 보낼 말과 주소: 똑같은 키워드(이름 · 변형)가 있으면 그 키워드의 검색어, 아니면 친 글 (15절의 8 (나)). 게시판의 만들어 붙인 검색 주소와 같은 함수
 export const googleFor = (q: string, keywords: Keyword[]): SearchUrl => searchUrl(GOOGLE, sameTerm(q, keywords) ?? { term: q })
 
-// 우리 문서의 결과를 열 주소. 서버가 준 주소를 그대로 믿지 않는다 — 이 맥의 문서 사이트(pnpm docs:dev)가 아니면 null
-const DOCS_HOSTS = ['localhost', '127.0.0.1', '[::1]']
+// 우리 문서의 결과를 열 주소. 서버가 준 경로를 그대로 믿지 않는다 — 풀어 본 자리가 이 사이트의 /docs/ 아래가 아니면 null
+const HERE = 'http://here.invalid'
 export function docHref(raw: string): string | null {
   try {
-    const u = new URL(raw)
-    const web = u.protocol === 'http:' || u.protocol === 'https:'
-    return web && DOCS_HOSTS.includes(u.hostname) && u.port === String(DOCS_PORT) && !u.username && !u.password ? u.href : null
+    const u = new URL(raw, HERE)
+    return raw.startsWith('/') && u.origin === HERE && u.pathname.startsWith('/docs/') ? u.pathname : null
   } catch {
     return null
   }

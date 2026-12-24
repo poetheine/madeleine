@@ -5,12 +5,13 @@
 **A local-first workspace that points at things where they are, so you can find them again, instead of importing them.** A React web app and a Hono API run on `127.0.0.1`. The data is in PGlite and in your own files.
 
 - **One place to find things again.** Save URLs and keywords, and they gather on the cards of your home.
+- **Only what one piece of work needs.** Make a situation, put links and keywords in it, and put it away when you are done.
 - **Gliam, a place to write a book.** See the list of posts next to your characters, places and scenes, straight from your own files.
 - **Screens are JSON files.** Drag a card or edit the file by hand: the same file changes.
 
-**This is the first public version.** The screens are in Korean only for now. It is checked mainly on macOS. On Windows we have checked that it installs, starts, and keeps your data after a restart. Linux is untested.
+**This is an early version.** The screens are in Korean only for now. It is checked mainly on macOS. On Windows we have checked that it installs, starts, and keeps your data after a restart. Linux is untested.
 
-**Docs:** [Get started](docs/get-started.md) · [Start with an agent](docs/start-with-an-agent.md) · [Ideas](docs/concepts.md) · [Where your data lives](docs/your-data.md) · [Other editors](docs/other-editors.md) · [Home cards](docs/home-cards.md) · [Gliam](docs/gliam.md) · [Mixing UI libraries](docs/mixing-ui-libraries.md) · [FAQ](docs/faq.md)
+**Docs:** [Get started](docs/get-started.md) · [Start with an agent](docs/start-with-an-agent.md) · [Ideas](docs/concepts.md) · [Where your data lives](docs/your-data.md) · [Other editors](docs/other-editors.md) · [Situations](docs/situations.md) · [Home cards](docs/home-cards.md) · [Gliam](docs/gliam.md) · [Bookshelf](docs/bookshelf.md) · [Mixing UI libraries](docs/mixing-ui-libraries.md) · [FAQ](docs/faq.md)
 
 ## Tech stack
 
@@ -72,11 +73,12 @@ Everything is in a hidden folder in your home folder, **`~/.madeleine`**. **Dele
 
 | Place | What |
 |---|---|
-| `db/` | memos, keywords, links, labels, meals, family, and notes on posts edited on screen |
+| `db/` | memos, keywords, links, labels, the bookshelf, meals, family, and notes on posts edited on screen |
 | `writing/books/` | books made in the app, one `manifest.json` each |
 | `sets/` | notes on characters, places and scenes. They are Markdown, so Obsidian opens them too |
 | `my-documents/` | documents you write in the app, such as `my-context.md`. The version before each save goes to `my-documents-backups/` (the last ten) |
 | `home/` | the home cards you changed |
+| `situations/` | the names and badges of the situations you made |
 | `config.json` | settings, optional |
 
 When you press `남기기` (keep), a memo is saved in the browser first and then moved into `db/`. If the app was off, it moves the next time you open the memo box with the app running. Text you have not kept yet stays in that browser only.
@@ -98,7 +100,7 @@ Write only the fields you need in `~/.madeleine/config.json`, and start again.
 ### Back up, update, remove
 
 - **Back up:** stop the app, then copy the whole `~/.madeleine` folder. The app does not make regular backups by itself.
-- **Update:** `git pull`, `pnpm install`, `pnpm start`. Only when a new version changes the shape of the database does it keep a copy of the state before (the last three). `pnpm restore` brings one back. It restores `db/` only.
+- **Update:** `git pull`, `pnpm install`, `pnpm start`. Only when a new version changes the shape of the database does it keep a copy of the state before (the last three). Changed data does not open in an older version. To go back, [take the program and the data back together](docs/faq.md#i-want-to-go-back-after-an-update). `pnpm restore` restores `db/` only.
 - **Remove:** delete the cloned folder and `~/.madeleine`. Nothing is installed anywhere else.
 
 ## Writing a book: Gliam
@@ -108,6 +110,8 @@ A book is files. List the posts in `manifest.json`, press `파일에서 다시 �
 Put a manuscript folder you already have in `writing`, and its books are listed too. The only thing the app changes in that folder is the `manifest.json` of a book. **It never edits your manuscript.**
 
 A **set** is the stage your characters stand on. Pick a scene and you see **what a character knows and does not know at that moment**. You can also interview the character at that point and keep the answers.
+
+Posts and scenes can be seen as cards too, and you can write a memo beside the card of a post. The books you read go on a separate [bookshelf](docs/bookshelf.md).
 
 ## Screens are files
 

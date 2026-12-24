@@ -62,7 +62,27 @@ export function pinTab(tab: Area, id: string) {
 
 // 이 탭에서 페르소나를 골랐다 (페르소나 화면에 들어감). 탭의 값이 그대로면 아무것도 적지 않는다
 export function choosePersona(tab: Area, last: Area, id: string) {
-  if (read(tab, TAB_KEY) === id) return
+  if (read(tab, TAB_KEY) === id && read(tab, SITUATION_TAB_KEY) === null) return
   write(tab, TAB_KEY, id)
   write(last, LAST_KEY, id)
+  // 상황에서 나왔다
+  if (read(tab, SITUATION_TAB_KEY) !== null) write(tab, SITUATION_TAB_KEY, '')
+  if (read(last, SITUATION_LAST_KEY) !== null) write(last, SITUATION_LAST_KEY, '')
+}
+
+// ── 상황 ── 페르소나의 값과 따로 적는다: 상황에 있는 동안에도 위의 두 값은 마지막 페르소나다 (docs/security/security-situations.md SI8). 값은 상황 id 하나뿐 — 이름은 적지 않는다 (SI5)
+export const SITUATION_TAB_KEY = browserKey('situation.tab')
+export const SITUATION_LAST_KEY = browserKey('situation.current')
+
+// 이 탭에서 페르소나를 고른 적이 있으면 다른 탭의 상황을 따라가지 않는다
+export function readSituationId(tab: Area, last: Area): string | null {
+  return read(tab, SITUATION_TAB_KEY) ?? (read(tab, TAB_KEY) === null ? read(last, SITUATION_LAST_KEY) : null)
+}
+
+export function chooseSituation(tab: Area, last: Area, id: string) {
+  const persona = readPersonaId(tab, last)
+  if (persona !== null) pinTab(tab, persona)
+  if (read(tab, SITUATION_TAB_KEY) === id) return
+  write(tab, SITUATION_TAB_KEY, id)
+  write(last, SITUATION_LAST_KEY, id)
 }

@@ -1,36 +1,49 @@
 import type { FieldSchema, FormData } from '@madeleine/ligand'
 import type { Option, PageCell, PageSchema } from '@schemas/page-schema'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { getRows, type Row } from '@/entities/page-data'
+import { failedRead, stamp, useReachAgain, type FetchState } from '@madeleine/foundry/api'
 import { loremTitle, rngFor } from '@madeleine/foundry/lib'
 
 // 뷰들이 같이 쓰는 것: 칸 → ligand 칸 (옵션을 다른 표에서 채움) · 값 보이기 · 폼 값 오가기 · 목업
 
 export type ResolvedCell = FieldSchema & { options?: Option[] }
 
-// options.from이 있는 칸은 그 표를 읽어 옵션 목록으로 바꾼다 (바인딩의 두 번째 꼴)
-export function useResolvedCells(page: PageSchema, seed: number | null): ResolvedCell[] | null {
-  const [cells, setCells] = useState<ResolvedCell[] | null>(null)
+// options.from이 있는 칸은 그 표를 읽어 옵션 목록으로 바꾼다 (바인딩의 두 번째 꼴). state = 그 표들을 읽은 결과 (못 읽은 것이 여럿이면 처음 하나)
+type CellsRead = { cells: ResolvedCell[]; state: FetchState<null> }
+export const useResolvedCells = (page: PageSchema, seed: number | null): ResolvedCell[] | null => useCellsRead(page, seed)?.cells ?? null
+export function useCellsRead(page: PageSchema, seed: number | null): CellsRead | null {
+  const [read, setRead] = useState<CellsRead | null>(null)
+  const [tick, setTick] = useState(0)
+  const reload = useCallback(() => setTick((n) => n + 1), [])
+  useReachAgain(read?.state.status === 'error' && !!read.state.unreachable, reload)
   const key = JSON.stringify(page.cells)
   useEffect(() => {
     let alive = true
+    const asked = stamp()
+    let failed: FetchState<null> | undefined
+    let at: number | undefined // 하나라도 답했으면 그때. 읽을 표가 없으면 없다 — 서버에 묻지 않은 것은 답이 아니다
+    setRead((r) => r && { ...r, state: { status: 'loading' } })
     Promise.all(
       page.cells.map(async (c): Promise<ResolvedCell> => {
         if (!c.options || Array.isArray(c.options)) return c as ResolvedCell
         const from = c.options
-        const rows = await getRows(from.from, { order: from.order }).catch(() => [] as Row[]) // order 없으면 id 차례
+        const rows = await getRows(from.from, { order: from.order }).then((got) => ((at = stamp()), got), (e: unknown): Row[] => {
+          failed ??= failedRead(e, asked)
+          return []
+        }) // order 없으면 id 차례
         const options = rows.map((r) => ({
           value: String(r[from.value]),
           label: seed !== null ? loremTitle(rngFor(seed, from.from, r.id), 1, 1) : String(r[from.label] ?? ''),
         }))
         return { ...(c as object), options } as ResolvedCell
       }),
-    ).then((out) => alive && setCells(out))
+    ).then((out) => alive && setRead({ cells: out, state: { ...(failed ?? { status: 'ready', data: null, asked }), ...(at !== undefined && { at }) } }))
     return () => {
       alive = false
     }
-  }, [key, seed]) // page.cells 내용이 바뀔 때만
-  return cells
+  }, [key, seed, tick]) // page.cells 내용이 바뀔 때만
+  return read
 }
 
 const optionsOf = (cell: ResolvedCell) => (cell as { options?: Option[] }).options ?? []

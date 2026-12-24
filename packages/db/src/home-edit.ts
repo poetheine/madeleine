@@ -178,7 +178,7 @@ const kindOf = (m: string) => m.split(' — ')[0].replace(/\d+/g, '#')
 const sizeOf = (v: unknown) => (isObj(v) ? Object.keys(v).length : Array.isArray(v) ? v.length : 0)
 const rawOf = (f: HomeFile): Obj => (f.state === 'ok' ? f.raw : f.state === 'bad' ? (f.over?.raw ?? {}) : {})
 
-export function checkEdited(base: HomePageSchema, pages: PageSchema[], o: { before: HomeFile; confirmed: ConfirmedFile; edited: Edited; text: string; next: ConfirmedFile }): void {
+export function checkEdited(base: HomePageSchema, pages: PageSchema[], o: { before: HomeFile; confirmed: ConfirmedFile; edited: Edited; text: string; next: ConfirmedFile; draws?: { before: readonly string[]; after: readonly string[] } }): void {
   const after = parseHome(Buffer.from(o.text), base.persona)
   if (after.state !== 'ok') {
     // 넘친 파일에서 지우는 중이면, 아직 넘치더라도 줄었으면 된다
@@ -190,11 +190,11 @@ export function checkEdited(base: HomePageSchema, pages: PageSchema[], o: { befo
     const n = sizeOf(after.raw[k])
     if (n > HOME_LIMITS[k] && n > sizeOf(rawOf(o.before)[k])) throw new HomeEditError(400, `${k}: ${n}개는 너무 많다 — ${HOME_LIMITS[k]}개까지`)
   }
-  const seen = layer(base, pages, after, o.next)
+  const seen = layer(base, pages, after, o.next, o.draws?.after)
   const mine = o.edited.saved.flatMap((id) => (seen.cardProblems.get(id) ?? []).map((m) => `카드 "${id}" › ${m}`)) // 여럿을 한 번에 저장하므로 어느 카드인지 함께
   if (mine.length) throw new HomeEditError(400, mine.slice(0, REASONS_MAX))
   const was: HomeFile = o.before.state === 'bad' && o.before.over ? o.before.over : o.before
-  const left = layer(base, pages, was, o.confirmed).problems.map(kindOf)
+  const left = layer(base, pages, was, o.confirmed, o.draws?.before).problems.map(kindOf)
   const fresh = seen.problems.filter((m) => {
     const i = left.indexOf(kindOf(m))
     if (i >= 0) left.splice(i, 1)

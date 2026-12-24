@@ -20,7 +20,7 @@ import { useFetch } from '@madeleine/foundry/api'
 import { postsPath } from '../../../shared/lens'
 import { useCaptureLink } from '@madeleine/foundry/capture-view'
 import { formatKst, MASK, useMock } from '@madeleine/foundry/lib'
-import { Ask, Button, Cells, Head, Loadable, NO_CELLS, useLeaveGuard, useLoadCells, type LeaveGuard } from '@madeleine/foundry/ui'
+import { Ask, Button, Cells, Head, Loadable, NO_CELLS, ReadFailed, Reads, useLeaveGuard, useLoadCells, type LeaveGuard } from '@madeleine/foundry/ui'
 import './post.css'
 
 // 글 한 편 (spec-gliam-forms 8절): ligand 스키마로 그린 폼.
@@ -257,31 +257,34 @@ export function PostPage() {
         <Link {...bookLink}>← {bookTitle ?? shown(bookId)}</Link>
       </p>
       {message && <p role={message.tone === 'ok' ? 'status' : 'alert'} className={message.tone === 'ok' ? 'save-note' : 'error'}>{message.text}</p>}
-      <Loadable state={manifest.state}>
-        {(data) => {
-          const found = find(data.groups, source, id)
-          if (!found) return <p className="error">없는 글: {source}/{shown(id)}</p>
-          // 찾기는 진짜 값으로, 보이기는 목업으로 (목업 중일 때)
-          const index = data.groups.indexOf(found.group)
-          const group = seed !== null ? mockGroup(found.group, seed, index) : found.group
-          const post = seed !== null ? mockPost(found.post, seed) : found.post
-          return (
-            <PostForm
-              key={`${source}/${id}/${seed ?? 'real'}/${round}`}
-              bookId={bookId}
-              group={group}
-              post={post}
-              mocked={seed !== null}
-              guard={guard}
-              setMessage={setMessage}
-              onSaved={() => {
-                manifest.reload()
-                books.reload()
-              }}
-            />
-          )
-        }}
-      </Loadable>
+      <Reads states={[books.state, manifest.state]}>
+        <ReadFailed state={books.state} what="책 목록을" />
+        <Loadable state={manifest.state} what="글 목록을">
+          {(data) => {
+            const found = find(data.groups, source, id)
+            if (!found) return <p className="error">없는 글: {source}/{shown(id)}</p>
+            // 찾기는 진짜 값으로, 보이기는 목업으로 (목업 중일 때)
+            const index = data.groups.indexOf(found.group)
+            const group = seed !== null ? mockGroup(found.group, seed, index) : found.group
+            const post = seed !== null ? mockPost(found.post, seed) : found.post
+            return (
+              <PostForm
+                key={`${source}/${id}/${seed ?? 'real'}/${round}`}
+                bookId={bookId}
+                group={group}
+                post={post}
+                mocked={seed !== null}
+                guard={guard}
+                setMessage={setMessage}
+                onSaved={() => {
+                  manifest.reload()
+                  books.reload()
+                }}
+              />
+            )
+          }}
+        </Loadable>
+      </Reads>
     </div>
   )
 }

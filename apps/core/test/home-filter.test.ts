@@ -14,6 +14,8 @@ import { gatherCues } from '../../../packages/db/src/cue.ts'
 import { filterWhere, lensWhere, parseFilters, startOfDay, type LabelLook } from '../../../packages/db/src/row-filter.ts'
 import { HOME_LENS, homeLensOf } from '../../../schemas/home-reads.ts'
 import { keywordLinks } from '../../../packages/db/src/tables/portal/keyword-links.ts'
+import { keywords } from '../../../packages/db/src/tables/portal/keywords.ts'
+import { memos } from '../../../packages/db/src/tables/portal/memos.ts'
 import { links } from '../../../packages/db/src/tables/portal/links.ts'
 import { shopping } from '../../../packages/db/src/tables/parent/shopping.ts'
 import { getCount, getRows } from '../src/entities/page-data'
@@ -138,6 +140,24 @@ describe('거름 keyword — 키워드 하나에 붙은 링크', () => {
   })
 })
 
+describe('거름 situation — 상황에 담긴 것 (security-situations.md SI3)', () => {
+  it('링크와 키워드의 situationIds에서만. id는 매개 변수로', () => {
+    expect(sqlOf(links, ['situationIds:situation:s-aaaaaa'])).toEqual([['"portal"."links"."situation_ids" @> $1', ['{"s-aaaaaa"}']]])
+    expect(sqlOf(keywords, ['situationIds:situation:s-aaaaaa'])).toEqual([['"portal"."keywords"."situation_ids" @> $1', ['{"s-aaaaaa"}']]])
+  })
+  it('값 없음 · 꼴이 틀림 · 다른 칸 · 다른 표는 400', () => {
+    const why = (table: unknown, f: string) => {
+      try {
+        return sqlOf(table, [f])
+      } catch (e) {
+        return (e as { status: number }).status
+      }
+    }
+    for (const bad of ['situationIds:situation', 'situationIds:situation:', 'situationIds:situation:writer', 'situationIds:situation:S-AAAAAA', 'situationIds:situation: s-aaaaaa', "situationIds:situation:s-aaaaaa' or 1=1", 'situationIds:situation:s-aaaaaa,s-bbbbbb', 'situationIds:label:s-aaaaaa', 'lens:situation:s-aaaaaa', 'note:situation:s-aaaaaa']) expect([bad, why(links, bad)]).toEqual([bad, 400])
+    for (const table of [memos, shopping]) expect(why(table, 'situationIds:situation:s-aaaaaa')).toBe(400)
+  })
+})
+
 describe('렌즈 — 홈 카드가 보이는 페르소나를 따른다 (새 9-15)', () => {
   it('정하는 값은 한 곳. 작가만, 링크와 키워드만', () => {
     expect([...HOME_LENS]).toEqual(['writer'])
@@ -198,7 +218,7 @@ describe('GET /api/data/<표>/count — 가짜 저장소', () => {
     asked.length = 0
     for (const t of ['portal.received', 'portal.proposals', 'portal.local_services', 'portal.local_builtin_overrides', 'constructor']) expect((await get(`/data/${t}/count`))[0]).toBe(404)
     expect((await get(`/data/portal.links/count?filter=${encodeURIComponent('labelIds:label:없음')}`))[0]).toBe(404)
-    for (const f of ['filter=nope:empty', 'filter=updatedAt:week', 'filter=note:empty&filter=note:empty&filter=note:empty', 'filter=id:keyword:keyword:2147483648', 'lens=ceo', 'lens=parent', 'lens=nope', 'lens=']) expect([f, (await get(`/data/portal.links/count?${f}`))[0]]).toEqual([f, 400])
+    for (const f of ['filter=nope:empty', 'filter=updatedAt:week', 'filter=note:empty&filter=note:empty&filter=note:empty', 'filter=id:keyword:keyword:2147483648', 'filter=situationIds:situation', 'filter=situationIds:situation:writer', 'lens=ceo', 'lens=parent', 'lens=nope', 'lens=']) expect([f, (await get(`/data/portal.links/count?${f}`))[0]]).toEqual([f, 400])
     expect((await get('/data/parent.meals/count?lens=writer'))[0]).toBe(400)
     expect(asked.length).toBe(0)
   })
@@ -273,7 +293,7 @@ describe.each(LABS)('$name — 실제로 거르고 센다', (lab) => {
     const stamps = 'created_at timestamptz not null default now(), updated_at timestamptz not null default now(), deleted_at timestamptz'
     await c.sql.unsafe(`create schema portal;
       create table portal.labels (id serial primary key, name text not null, name_key text not null, color text not null default 'gray', description text not null default '', position integer not null default 0, ${stamps});
-      create table portal.links (id serial primary key, url text not null, label text not null default '', origin text not null default 'hand', label_ids integer[] not null default '{}', note text not null default '', lens text[] not null default '{}', fetched_at timestamptz, ${stamps});
+      create table portal.links (id serial primary key, url text not null, label text not null default '', origin text not null default 'hand', label_ids integer[] not null default '{}', note text not null default '', lens text[] not null default '{}', situation_ids text[] not null default '{}', fetched_at timestamptz, ${stamps});
       create table portal.keywords (id serial primary key, term text not null, term_key text not null, lens text[] not null default '{}', deleted_at timestamptz);
       create table portal.keyword_links (id serial primary key, keyword_id integer not null references portal.keywords, link_id integer not null references portal.links, role text not null default 'saved', under integer, position integer not null default 0);
       insert into portal.labels (name, name_key, deleted_at) values ('가마', '가마', null), ('옛것', '옛것', now());`)

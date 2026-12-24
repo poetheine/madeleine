@@ -7,7 +7,7 @@ export { Cells, CellsProvider, NO_CELLS, useCells, useLoadCells, type LoadCells 
 export { DataTable, type Column } from './DataTable'
 export { ActionGap, Head } from './Head'
 export { leaveFirst, useLeaveGuard, type Asked, type LeaveGuard } from './leave'
-export { Loadable } from './Loadable'
+export { Loadable, Opened, reachOf, ReadFailed, Reads } from './Loadable'
 export { ServerCommandProvider, ServerDown, serverDownNotice } from './ServerDown'
 export { CaptureHidden } from './CaptureHidden'
 // 떠 있는 스크롤바(ScrollArea)는 #198에서 @madeleine/shell로 옮겼다 — 셸의 옆 패널도 쓰고, 셸은 foundry에 기대지 않는다. 구현은 셸의 한 벌이고 여기서는 다시 내보내기만.

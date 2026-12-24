@@ -2,9 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { getPages } from '@/entities/page-data'
 import { MockToggle } from '@madeleine/foundry/mock-toggle'
 import { useFetch } from '@madeleine/foundry/api'
-import { useTerms, withoutRefs } from '@madeleine/foundry/lib'
+import { useMock, useTerms, withoutRefs } from '@madeleine/foundry/lib'
 import { useFocusMode } from '@madeleine/foundry/persona'
-import { leaveFirst, Loadable } from '@madeleine/foundry/ui'
+import { leaveFirst, Loadable, Opened } from '@madeleine/foundry/ui'
 import { SchemaView } from '@/widgets/schema-views'
 import { HomeScreen } from './HomeScreen'
 
@@ -16,7 +16,8 @@ export function SchemaPage({ persona, route, fallback, nav }: { persona: string;
   const { atHome, focus, opened } = useFocusMode()
   const pages = useFetch(() => (opened ? getPages(persona) : new Promise<Awaited<ReturnType<typeof getPages>>>(() => undefined)), [persona, opened])
   const terms = useTerms()
-  const [message, setMessage] = useState<string | null>(null)
+  const [heard, setMessage] = useState<string | null>(null)
+  const message = useMock().seed === null ? heard : null // 갈무리 보기에서는 실제 자료로 만든 알림을 가린다 (docs/security/security-situations.md SI9)
   useEffect(() => setMessage(null), [route])
   // 홈: 읽는 중이든 못 읽었든 같은 자리에 같은 화면을 그린다 (메모 칸이 다시 그려지지 않게)
   if (atHome && route === '') {
@@ -29,6 +30,7 @@ export function SchemaPage({ persona, route, fallback, nav }: { persona: string;
           page={home}
           pages={state.status === 'ready' ? state.data.pages : undefined}
           borrowed={state.status === 'ready' ? state.data.borrowed : undefined}
+          drawable={state.status === 'ready' ? state.data.drawable : undefined}
           rest={<Loadable state={state} retry={pages.reload} part>{() => fallback}</Loadable>}
         />
         {errors.length > 0 && (
@@ -40,61 +42,63 @@ export function SchemaPage({ persona, route, fallback, nav }: { persona: string;
     )
   }
   return (
-    <Loadable state={pages.state} retry={pages.reload}>
-      {({ pages: list, homes = [], borrowed, errors }) => {
-        // 홈 뷰 (route '', plan-persona-home.md 13-3절): 표에 묶인 화면이 아니라 섹션 목록이라 따로 온다
-        const home = homes.find((h) => h.route === route)
-        if (home)
-          return (
-            <>
-              <HomeScreen page={home} pages={list} borrowed={borrowed} />
-              {errors.length > 0 && <SchemaErrors errors={errors} />}
-            </>
-          )
-        const page = list.find((p) => p.route === route)
-        if (!page)
-          return (
-            <>
-              {fallback}
-              {errors.length > 0 && <SchemaErrors errors={errors} />}
-            </>
-          )
-        const title = (
-          <h2>
-            {page.title}
-            {terms && (
-              <span className="page__sub">
-                {page.view} ← {page.source.table}
-              </span>
-            )}
-          </h2>
-        )
-        return (
-          <div className="page">
-            <header className="page__head">
-              {nav ? (
-                <>
-                  <h2 className="sr-only">{page.title}</h2>
-                  {nav}
-                </>
-              ) : (
-                title
+    <Opened visit={route} states={[pages.state]}>
+      <Loadable state={pages.state}>
+        {({ pages: list, homes = [], borrowed, drawable, errors }) => {
+          // 홈 뷰 (route '', plan-persona-home.md 13-3절): 표에 묶인 화면이 아니라 섹션 목록이라 따로 온다
+          const home = homes.find((h) => h.route === route)
+          if (home)
+            return (
+              <>
+                <HomeScreen page={home} pages={list} borrowed={borrowed} drawable={drawable} />
+                {errors.length > 0 && <SchemaErrors errors={errors} />}
+              </>
+            )
+          const page = list.find((p) => p.route === route)
+          if (!page)
+            return (
+              <>
+                {fallback}
+                {errors.length > 0 && <SchemaErrors errors={errors} />}
+              </>
+            )
+          const title = (
+            <h2>
+              {page.title}
+              {terms && (
+                <span className="page__sub">
+                  {page.view} ← {page.source.table}
+                </span>
               )}
-              <div className="page__actions">
-                <MockToggle />
-                <button type="button" onClick={() => leaveFirst(pages.reload)}>
-                  새로 보기
-                </button>
-              </div>
-            </header>
-            {page.note && <p className="muted">{terms ? page.note : withoutRefs(page.note)}</p>}
-            {message && <p className="save-note">{message}</p>}
-            <SchemaView key={page.id} page={page} onMessage={setMessage} />
-            {errors.length > 0 && <SchemaErrors errors={errors} />}
-          </div>
-        )
-      }}
-    </Loadable>
+            </h2>
+          )
+          return (
+            <div className="page">
+              <header className="page__head">
+                {nav ? (
+                  <>
+                    <h2 className="sr-only">{page.title}</h2>
+                    {nav}
+                  </>
+                ) : (
+                  title
+                )}
+                <div className="page__actions">
+                  <MockToggle />
+                  <button type="button" onClick={() => leaveFirst(pages.reload)}>
+                    새로 보기
+                  </button>
+                </div>
+              </header>
+              {page.note && <p className="muted">{terms ? page.note : withoutRefs(page.note)}</p>}
+              {message && <p className="save-note">{message}</p>}
+              <SchemaView key={page.id} page={page} onMessage={setMessage} />
+              {errors.length > 0 && <SchemaErrors errors={errors} />}
+            </div>
+          )
+        }}
+      </Loadable>
+    </Opened>
   )
 }
 

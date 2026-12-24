@@ -12,6 +12,7 @@ export const links = portal.table(
     label: text('label').notNull().default(''), // 링크 이름 (화면 글 "이름") — 레이블(labelIds)이 아니다
     origin: text('origin').notNull().default('hand'), // hand · fetched
     labelIds: integer('label_ids').array().notNull().default([]), // 붙은 레이블 id (portal.labels). 이름 칸 label과 다르다 (plan-labels.md 10절 · 정한 것 7)
+    situationIds: text('situation_ids').array().notNull().default([]), // 담긴 상황 id. 파일이 없는 id도 남아 있을 수 있다. 화면의 칸이 아니다 (security-situations.md SI3)
     // Cue 공통 칸 셋 (#116 덩이 2, plan-cue-store.md 정한 것 4 (가)): 더하기만 — 옛 줄은 기본값, 옛 코드는 없는 칸 길(data.ts selectLive)로 돈다
     note: text('note').notNull().default(''), // 메모
     lens: text('lens').array().notNull().default([]), // 보이는 페르소나 id. 비면 지금 규칙(붙은 키워드의 렌즈, 아무 키워드에도 안 붙었으면 모두)

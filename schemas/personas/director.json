@@ -1,0 +1,26 @@
+{
+  "id": "director",
+  "label": "Director",
+  "badge": "D",
+  "group": "일",
+  "accent": "#854d0e",
+  "app": "cns",
+  "pages": true,
+  "scope": {
+    "label": "어디",
+    "items": [{ "id": "studio", "label": "스튜디오" }]
+  },
+  "activities": [
+    { "path": "", "label": "오늘", "icon": "home" },
+    { "path": "keywords", "label": "키워드", "icon": "hashtag" }
+  ],
+  "side": {
+    "label": "키워드",
+    "items": [
+      { "path": "keywords", "label": "모든 키워드" }
+    ]
+  },
+  "sideMore": [{ "label": "링크", "items": [{ "path": "links", "label": "모든 링크" }] }],
+  "tabs": [],
+  "note": "스튜디오를 이끄는 자리 — 세션 기록을 따로 모아 본다"
+}

@@ -168,7 +168,7 @@ describe.each(LABS)('$name', (lab) => {
     expect(Object.hasOwn(await seen(), 'constructor')).toBe(true)
   })
 
-  it('책장의 책이면 터미널의 글도 화면의 “고친 것을 파일에 적기”를 가리킨다', async () => {
+  it('Spring의 책이면 터미널의 글도 화면의 “고친 것을 파일에 적기”를 가리킨다', async () => {
     mkdirSync(join(places.shelf, 'books/s'), { recursive: true })
     writeFileSync(join(places.shelf, 'books/books.json'), JSON.stringify([line('s')]))
     writeFileSync(join(places.shelf, 'books/s/manifest.json'), JSON.stringify(manifest('s-1')))
@@ -179,7 +179,7 @@ describe.each(LABS)('$name', (lab) => {
     rmSync(places.shelf, { recursive: true })
   })
 
-  it('FB23 들인 책만 견준다: 책장에 책이 있거나 사본이 남아 있어도 같다', async () => {
+  it('FB23 들인 책만 견준다: Spring에 책이 있거나 사본이 남아 있어도 같다', async () => {
     const pretty = (id: string, v: object) => put(id, `${JSON.stringify(v, null, 2)}\n`)
     pretty('a', manifest('a-1'))
     await take('a')

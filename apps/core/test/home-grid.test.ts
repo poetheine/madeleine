@@ -8,7 +8,7 @@ import type { HomePageSchema } from '../../../schemas/page-schema.ts'
 import { homePages } from '../../../schemas/home-reads.ts'
 import { cardOf, draftProblems, fileOnly, goToOf, orderChoices, labelOf, patch, startSource, startTitle, tableChoices, whenChoices, whenOf, withFilter, withSource, type RawCard } from '../src/widgets/persona-home/model/decl'
 import { begin, cardIn, clashes, hiddenIn, opsOf, rawFor, rebase, untouched, withEdited, withHidden, withRemoved, withShown, type HomeRead } from '../src/widgets/persona-home/model/edit'
-import { arrange, hit, minOfCard, nudge, place, readingOrder, rowsFit, same, spotFor, without, type Box, type Grid } from '../src/widgets/persona-home/model/grid'
+import { arrange, hit, keepIn, minOfCard, nudge, place, readingOrder, roomIn, rowsFit, same, spotFor, without, type Box, type Grid } from '../src/widgets/persona-home/model/grid'
 vi.mock('../../../packages/db/src/data.ts', async (real) => (await import('./ceo-home')).withCeoHome(await real()))
 
 declare const describe: (name: string, fn: () => void) => void
@@ -214,5 +214,14 @@ describe('고치는 한 판', () => {
     expect(same(after(file, opsOf(next, r)).grid, r.grid)).toBe(true)
     // 밖에서 지운 카드를 내가 고쳤으면 새로 더하는 것이 된다
     expect(opsOf(open(), rebase(s, w, open(), toCard))[0].op).toBe('card-add')
+  })
+})
+
+describe('끄는 카드의 보이는 자리', () => {
+  it('왼쪽 · 오른쪽 · 위는 판의 끝에서 멈추고 아래는 막지 않는다. 판보다 넓은 카드는 옆으로 가지 않는다', () => {
+    const board = { left: 100, right: 1100, top: 50 }
+    const room = roomIn({ left: 600, right: 1100, top: 250 }, board)
+    expect([[900, 0], [-900, 0], [0, -900], [0, 900], [-20, 30]].map(([x, y]) => keepIn(room, x, y))).toEqual([[0, 0], [-500, 0], [0, -200], [0, 900], [-20, 30]])
+    expect(keepIn(roomIn({ left: 90, right: 1110, top: 50 }, board), 300, 0)).toEqual([0, 0])
   })
 })

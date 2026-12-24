@@ -59,4 +59,4 @@ export const DOC_GROUP_LABEL: Record<DocGroup, string> = { research: '조사', d
 export type DocHit = { path: string; heading: string; line: number; snippet: string; group: DocGroup; term: string }
 // rule: plain 들어 있음 · word 낱말 경계에서만 (영문 · 숫자 세 글자 이하) · short 한 글자라 찾지 않음
 export type DocTerm = { text: string; rule: 'plain' | 'word' | 'short'; lines: number; files: number }
-export type DocSearch = { site: string; hits: DocHit[]; total: { lines: number; files: number }; terms: DocTerm[]; scanned: number; ms: number }
+export type DocSearch = { hits: DocHit[]; total: { lines: number; files: number }; terms: DocTerm[]; scanned: number; ms: number }

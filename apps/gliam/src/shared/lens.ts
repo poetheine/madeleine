@@ -9,6 +9,7 @@ export const writerPath = (tail = '') => `${baseOf(WRITER_LENS)}${tail}`
 // ── 책 하나의 주소 (docs/plan/plan-writing-environment.md 4-1절) ── 책별 메인 = /books/<책> · 글 목록 = /books/<책>/posts (글 하나의 주소는 entities/manifest postPath)
 export const bookPath = (bookId: string) => writerPath(`/books/${encodeURIComponent(bookId)}`)
 export const postsPath = (bookId: string) => `${bookPath(bookId)}/posts`
+export const postCardsPath = (bookId: string) => `${postsPath(bookId)}/cards` // 같은 글 목록을 카드로 (이슈 #177)
 
 // ── 세트의 주소 둘 (이슈 #162 걸음 1, docs/plan/plan-writing-environment.md 4-1절) ──
 // 책 안 = /books/<책>/set/<세트>/<보기>, 책 밖 = /set/<세트>/<보기>. 같은 화면이고, 화면 안의 고리는 들어온 쪽을 지킨다 (bookId를 그대로 넘긴다)

@@ -32,6 +32,10 @@ export default defineTheme({
   enhanceApp({ router }) {
     // 지은 쪽은 머리의 파일이 먼저 건다 (../config.ts). 개발 서버에는 그 파일이 없어 여기서
     if (import.meta.env.DEV && typeof window !== 'undefined') installCover(DOCS_EDITION.cover ? browserKey('capture-view') : null, COVER_ATTR, COVER_EVENT, COVER_TEXT, document.title)
+    // 개발 서버의 문서를 같은 출처의 쪽이 틀(iframe)에 끼웠다: 셸과 문서 목록을 감춘다 (docs.css "틀 안"). 첫 그림 전에 표를 달아 깜빡이지 않는다.
+    // 지은 판은 어떤 틀에도 끼워지지 않으므로(frame-ancestors 'none') 이 갈래가 실리지 않는다
+    const framed = import.meta.env.DEV && typeof window !== 'undefined' && window.parent !== window
+    if (framed) document.documentElement.setAttribute('data-docs-framed', '')
     // 포크 문제 9-2의 2 (명세): 포크 라우터는 document의 capture 단계에서 같은 출처 <a> 누름을 모두 가로채고 수정 키를 보지 않는다
     // (node_modules/vitepress-react/dist/client/app/router.js 80 ~ 94) — Cmd · Ctrl · Shift · Alt + 누름이 새 탭이 아니라 그 자리 이동이 된다.
     // window의 capture는 document보다 먼저 돈다 → 여기서 수정 키가 있는 고리 누름만 전파를 끊어 라우터에 닿지 않게 하고, 기본 동작(새 탭 · 새 창)은 그대로 둔다
@@ -39,6 +43,9 @@ export default defineTheme({
       window.addEventListener(
         'click',
         (e) => {
+          // 틀 안에서 이 주인의 것이 아닌 고리는 새 탭으로 — 그 쪽들은 틀에 끼워지지 않는다
+          const link = framed ? (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a[href]') : null
+          if (link && !isMine(link.href)) Object.assign(link, { target: '_blank', rel: 'noopener' })
           if (e.defaultPrevented || !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)) return
           if ((e.target as Element | null)?.closest?.('a[href]')) e.stopPropagation()
         },
@@ -50,7 +57,14 @@ export default defineTheme({
     let booted = false
     router.onAfterRouteChange = () => {
       booted = true
+      if (framed) window.parent.postMessage({ docsAt: window.location.pathname }, window.location.origin) // 끼운 쪽의 주소가 따라오게
     }
+    // 끼운 쪽이 다른 문서를 부탁하면 이력을 쌓지 않고 옮긴다
+    if (framed)
+      window.addEventListener('message', (e) => {
+        const to = (e.data as { docsGo?: unknown } | null)?.docsGo
+        if (e.source === window.parent && e.origin === window.location.origin && typeof to === 'string' && isMine(to)) void router.go(to, { replace: true })
+      })
     router.onBeforeRouteChange = (to) => {
       // 미리 그리기(SSR)는 router.go(<base 없는 쪽 경로>)로 쪽을 읽는다 — 여기서 막으면 모든 쪽이 404로 그려진다. 약속은 브라우저에서만
       if (typeof window === 'undefined' || !booted) return
