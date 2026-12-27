@@ -33,6 +33,7 @@ async function main(args: string[]) {
   if (rest.length > 1 || rest.some((a) => !/^\d{1,3}$/.test(a))) throw new DbStop('쓰는 법: pnpm restore [--dev] [번호]')
   const place = dbPlaceOf(process.env, dev ? 'team' : 'author')
   if (place.kind !== 'embedded') throw new DbStop('내장 DB를 쓸 때만 되돌린다')
+  if (PUBLIC) lookUserDir(userDir()) // 더 새 버전의 폴더면 백업을 찾기 전에 멈춘다
   const list = backupsOf(place.dir)
   const kept = keptNote(place.dir) // 앞의 되돌리기가 이름을 바꾸는 사이에 끊겼다
   if (kept) console.log(tilde(`지금 자료가 제자리에 없다. 앞의 되돌리기가 끊겼으면 되돌리지 않고 되살릴 수 있다:\n${kept}`))

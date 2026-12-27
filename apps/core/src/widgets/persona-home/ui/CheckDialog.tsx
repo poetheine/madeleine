@@ -24,8 +24,8 @@ type Props = {
   onClose: () => void
 }
 
-// 화면 밖에서 놓인, 페르소나의 자료를 읽는 새 카드 — 앞 모습이 없다. 되돌리면 지워진다 (docs/security/security-situations.md SI18)
-export const isDrawnNew = (c: HomeCard): boolean => c.check?.state === 'waiting' && c.source.kind === 'file' && !!c.pending?.source.of
+// 화면 밖에서 놓인, 이 상황 밖의 자료를 읽는 새 카드 — 앞 모습이 없다. 되돌리면 지워진다 (docs/security/security-situations.md SI18 · security-home-live.md HL7)
+export const isDrawnNew = (c: HomeCard): boolean => !!c.check?.fresh && !!c.pending
 
 const ASK: Record<string, [Answer, string][]> = {
   waiting: [['accept', '받아들이기'], ['revert', '앞 모습으로']],
@@ -39,7 +39,7 @@ function headline(item: CheckItem, lenderOf: Props['lenderOf']): string {
   if (item.kind === 'hidden') return '감춘 카드가 화면 밖에서 풀렸다. 답할 때까지 감춰 둔다.'
   if (item.kind === 'gone') return '확인해 둔 카드가 화면 밖에서 없어졌다.'
   const { check, source, pending } = item.card
-  if (isDrawnNew(item.card)) return `화면 밖에서 놓인 새 카드다. ${lenderOf(pending!.source.of!)}의 자료를 읽는다. 받아들일 때까지 읽지 않는다.`
+  if (isDrawnNew(item.card)) return `화면 밖에서 놓인 새 카드다. ${pending!.source.of ? `${lenderOf(pending!.source.of)}의` : '이 상황 밖의'} 자료를 읽는다. 받아들일 때까지 읽지 않는다.`
   if (check?.state === 'waiting') return source.kind === 'shortcut' ? '화면 밖에서 바뀌었다. 갈 곳이나 그림이 바뀌어서 앞의 모습을 보이고 있다.' : '화면 밖에서 바뀌었다. 읽는 자료가 넓어져서 앞의 모습을 보이고 있다.'
   if (check?.state === 'new') return '화면 밖에서 놓인 새 카드다. 아직 확인하지 않았다.'
   if (check?.state === 'changed') return '화면 밖에서 바뀌었다. 읽는 자료가 넓어지지 않아 바로 보인다.'

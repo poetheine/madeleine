@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useBlocker } from 'react-router'
 import { LEAVE_EVENT } from '../lib/mock'
+import { onlyFolds } from '../lib/place'
 
 // 고치던 것을 말없이 잃지 않게 (docs/plan/plan-keyword-link-ui.md 받아들이는 조건 6). 화면에 하나 (라우터가 막는 것은 한 번에 하나):
 // - 화면 안의 길(줄 · 앞뒤 · 접기 · 더하기): ask(할 일) — 고치던 것이 있으면 묻고, 없으면 바로
@@ -30,7 +31,8 @@ export const DISCARD = '버리고 옮기기'
 export function useLeaveGuard(onDiscard: () => void): LeaveGuard {
   const dirty = useRef(new Set<string>())
   const [own, setOwn] = useState<{ label: string; go: () => void } | null>(null)
-  const blocker = useBlocker(useCallback(() => dirty.current.size > 0, []))
+  // 띠를 펴고 접는 이동에서는 화면이 내려가지 않고 고치던 줄도 그대로다 → 묻지 않는다. 주소가 같아도 다른 이동은 묻는다
+  const blocker = useBlocker(useCallback(({ currentLocation: a, nextLocation: b }) => dirty.current.size > 0 && !onlyFolds(a, b), []))
   const blocked = useRef(blocker)
   blocked.current = blocker
 

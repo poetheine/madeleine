@@ -6,7 +6,7 @@ import { SchemaPage } from '@/pages/schema-page'
 import { PRODUCT_NAME } from '@/shared/config'
 import { docsKo } from '@/shared/config/notice'
 import type { SideLinkTo } from '@madeleine/foundry/part'
-import { currentPersona, loadCurrentPersonaId, memoTo, orderedPersonas, resolveActivity, useCurrentPersona, usePersona, usePersonaPrefs, usePersonas, type PersonaDef } from '@madeleine/foundry/persona'
+import { currentPersona, loadCurrentPersonaId, memoTo, orderedPersonas, resolveActivity, useCurrentPersona, usePersona, usePersonaListState, usePersonaPrefs, usePersonas, type PersonaDef } from '@madeleine/foundry/persona'
 import { sideLinksOf } from './side-links'
 
 // 주소를 옮기거나 받아내는 것 (화면이 아니다). 거는 주소는 always.tsx
@@ -26,7 +26,8 @@ export const unknownNotice = (home: string): Notice => ({
 export function UnknownPage() {
   const list = usePersonas()
   const { prefs, error } = usePersonaPrefs()
-  const home = prefs === null && !error ? '/' : currentPersona(list, prefs, loadCurrentPersonaId()).home
+  const listing = usePersonaListState() === 'loading'
+  const home = listing || (prefs === null && !error) ? '/' : currentPersona(list, prefs, loadCurrentPersonaId()).home
   useEffect(() => {
     const before = document.title
     document.title = `없는 주소입니다 · ${PRODUCT_NAME}`
@@ -43,9 +44,10 @@ export function AppHop() {
   const app = useLocation().pathname.split('/')[1]
   const list = usePersonas()
   const { prefs, error } = usePersonaPrefs()
+  const listing = usePersonaListState() === 'loading'
   const now = list.find((p) => p.id === loadCurrentPersonaId())
   if (now?.app === app) return <Navigate to={now.home} replace />
-  if (prefs === null && !error) return <p className="muted">읽는 중…</p>
+  if (listing || (prefs === null && !error)) return <p className="muted">읽는 중…</p>
   const inApp = orderedPersonas(list, prefs).filter((c) => c.persona.app === app)
   const target = (inApp.find((c) => c.enabled) ?? inApp[0])?.persona ?? currentPersona(list, prefs, loadCurrentPersonaId())
   return <Navigate to={target.home} replace />

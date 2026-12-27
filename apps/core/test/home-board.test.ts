@@ -166,7 +166,7 @@ describe('머리 (plan-persona-home-next.md 새 9-18 · 새 9-20)', () => {
     expect(document.activeElement === t.$('[data-finish]')).toBe(true)
     const head = t.$('header')
     expect([t.$('[data-edit]').className, t.ui.container.querySelectorAll('[data-finish]').length, t.ui.container.querySelectorAll('[role="status"].home-say').length]).toEqual([head ? 'page__head' : 'home-bar', 1, 1])
-    if (head) expect([...head.children].map((e: Any) => e.className || e.tagName)).toEqual(['H2', 'home-bar', 'page__actions home-tools'])
+    if (head) expect([...head.children].map((e: Any) => e.className || e.tagName)).toEqual(['H2', 'home-bar', 'page__actions home-tools', 'home-outside']) // 마지막은 밖에서 홈이 바뀌었을 때의 자리 — 비어 있으면 자리를 차지하지 않는다
     // 알리는 글이 생기면 도움말 대신 선다 (머리가 있을 때)
     expect(!!t.$('.home-bar small')).toBe(true)
     await t.pick('team')

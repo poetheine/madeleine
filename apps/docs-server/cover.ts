@@ -18,14 +18,10 @@ export function installCover(key: string | null, attr: string, event: string, te
   style.textContent = `html[${attr}] body > * { display: none !important; } html[${attr}] body::before { content: ${JSON.stringify(text)}; display: block; max-width: 32rem; margin: 20vh auto 0; padding: 0 1.5rem; font: 1rem/1.7 system-ui, sans-serif; }`
   document.head.append(style)
 
-  // 창 제목: 문서의 제목은 머리의 첫 <title>이다 → 덮는 동안 고정한 제목을 맨 앞에 둔다. 쪽을 옮길 때 화면이 적는 제목도 첫 <title>에 적히므로, 적어 둔 뒤 되돌린다
+  // 창 제목: 문서의 제목은 머리의 첫 <title>이다 → 덮는 동안 고정한 제목을 맨 앞에 둔다. 쪽을 옮길 때 화면이 적는 제목(document.title)은 받아 두기만 하고, 덮개를 걷을 때 적는다.
+  // 적힌 뒤에 되돌리면 그 사이에 글의 제목이 탭으로 한 번 나간다 (docs/security/security-book-reading.md BK7)
   let mine: HTMLTitleElement | null = null
   let wanted: string | null = null
-  const watch = new MutationObserver(() => {
-    if (!mine || mine.textContent === title) return
-    wanted = mine.textContent
-    mine.textContent = title
-  })
   const put = (on: boolean) => {
     if (on === root.hasAttribute(attr)) return
     root.toggleAttribute(attr, on)
@@ -33,9 +29,9 @@ export function installCover(key: string | null, attr: string, event: string, te
       mine = document.createElement('title')
       mine.textContent = title
       document.head.prepend(mine)
-      watch.observe(mine, { childList: true, characterData: true, subtree: true })
+      Object.defineProperty(document, 'title', { configurable: true, get: () => title, set: (v) => void (wanted = String(v)) })
     } else {
-      watch.disconnect()
+      delete (document as { title?: string }).title // 가린 것을 걷으면 브라우저의 것이 다시 선다
       mine?.remove()
       mine = null
       if (wanted !== null) document.title = wanted

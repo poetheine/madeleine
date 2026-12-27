@@ -8,13 +8,15 @@ Everything you save is in one hidden folder in your home folder, **`~/.madeleine
 
 | Place | What | May I edit it by hand? |
 |---|---|---|
-| `db/` | memos, keywords, links, labels, the [bookshelf](./bookshelf.md), meals, family, session folders, and which situation holds what. Notes on a book edited on screen are here too, until you write them to the file | No. These are database files |
+| `db/` | memos, keywords, links, labels, the [bookshelf](./bookshelf.md), meals, family, session folders, which personas are on and in what order, and which situation holds what. Notes on a book edited on screen are here too, until you write them to the file | No. These are database files |
 | `writing/books/` | books made in the app. One folder and one `manifest.json` for each | Yes. Then press `파일에서 다시 들이기` (read the files again) on screen |
 | `sets/` | notes on characters, places and scenes, in Markdown | Yes. You can open them in Obsidian |
 | `my-documents/` | documents such as my context, in Markdown | Yes |
 | `home/` | the home cards you changed, in JSON | Yes. See [Home cards](./home-cards.md) |
+| `personas/` | the [personas](./personas.md) you made: a name, a badge and a color, in JSON. One file for each. A persona you delete on screen stays here, so you can bring it back | Yes. Then reload the page. Its home is `home/<id>.json` |
 | `situations/` | the [situations](./situations.md) you made: a name, a badge, and whether each is put away or deleted, in JSON. One file for each. A situation you delete on screen stays here, so you can bring it back | Yes. Its home is `home/<id>.json` and its document is `my-documents/<id>.md` |
 | `keys/` | the one-time key's records, as hashes. Not in backups | No. Use `pnpm open` or `pnpm key --reset` |
+| `layout.json` | a number that says how this folder is arranged. An older version of the app reads it and stops, instead of taking a newer folder for an empty one | No |
 | `config.json` | the port, your manuscript folder, the docs language and session records, optional | Yes. Start the app again afterwards |
 
 [Edit your files with other tools](./other-editors.md) shows how to do it in VS Code or Obsidian.
@@ -34,7 +36,7 @@ Text you deleted stays in these files for a while. If you do not want that, dele
 
 ## What is in the repository
 
-The default homes, the personas and the rules for cards are part of the app, not your data, so they are in `schemas/` in the repository you cloned. A copy of `.madeleine` does not include them, and cloning the repository again brings them back.
+The default homes, the three personas that come with the app and the rules for cards are part of the app, not your data, so they are in `schemas/` in the repository you cloned. A copy of `.madeleine` does not include them, and cloning the repository again brings them back.
 
 If you changed `schemas/` or the code yourself, commit that to your own Git repository to keep it. If you only want your own home, edit the [home card](./home-cards.md) files instead of `schemas/`. They are inside `.madeleine` and are backed up with it.
 

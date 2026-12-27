@@ -3,16 +3,19 @@
 // 여기 있는 것은 셋: 문지기(모든 요청의 검사와 차례) · 늘 싣는 공통 길 · 기능 묶음 싣기(목록은 parts.ts, 길마다의 문은 parts/<이름>.ts · 앱 꾸러미의 api/part.ts의 선언)
 import './gate/first-port.ts' // 맨 먼저 — 번호가 여기서 정해진다
 import type { Server } from 'node:http'
+import { join } from 'node:path'
 import { serve } from '@hono/node-server'
 import {
   appOfTable,
   attachLink,
   changeLinkRole,
+  CONFIRMED_DIR,
   createRow,
   DbStop,
   detachLink,
   EditError,
   hasStarted,
+  isAppPersona,
   isMissingRelation,
   LABELS_TRASH_PAGE,
   labelUsage,
@@ -53,6 +56,7 @@ import { DB_READ_ONLY, hostDenyReason, ORIGINS, readOnlyDenyReason, SITE, writeD
 import { strictDenyReason } from './gate/same-screen.ts'
 import { homeDenyReason, homeWritePlace, isHomeWrite, myHomeDir } from './home/gate.ts'
 import { keyPart } from './gate/key-routes.ts'
+import { homeLive, streamDoor } from './home/live.ts'
 import { mountHome } from './home/route.ts'
 import { mountCount, mountPages, pagesNow } from './pages.ts'
 import { PART_FILES, PARTS } from './parts.ts'
@@ -112,6 +116,7 @@ app.use('*', async (c, next) => {
   if (assembly.noStore(path)) c.header('Cache-Control', 'no-store')
   if (!door) return c.notFound()
   await next()
+  if (c.res.ok) live.wrote(assembly.routeOf(c), path) // 켜 둔 홈에 (home/live.ts). 읽는 길은 목록에 없어 아무 일도 없다
 })
 
 // ── 늘 싣는 공통 길 ── 묶음이 아니지만 같은 선언의 규칙을 지킨다: 문을 적지 않은 길이 있으면 뜨지 않는다
@@ -126,11 +131,19 @@ const homeWrite: WriteDoor = { kind: 'pressed', shape: isHomeWrite, deny: ({ sec
 const opened = new Map<string, OpenPart>() // 실은 묶음
 // 지금 있는 상황 (상황의 묶음이 준다). 그 묶음이 없는 판에서는 담을 곳이 없다
 const situationsNow: SituationStates = () => [...opened.values()].find((p) => p.situations)?.situations?.() ?? new Map()
+// 지금 있는 만든 페르소나의 id (페르소나의 묶음이 준다). 그 묶음이 없는 판에는 앱에 든 것뿐이다
+const personasNow = (): readonly string[] => [...opened.values()].find((p) => p.personas)?.personas?.() ?? []
 const drawsNow = () => [...opened.values()].find((p) => p.draws)?.draws ?? NO_DRAWS
-const situationDraws: SituationDraws = { read: (id) => drawsNow().read(id), add: (...o) => drawsNow().add(...o) }
+const situationDraws: SituationDraws = { read: (id) => drawsNow().read(id), bad: (id) => drawsNow().bad?.(id) ?? false, add: (...o) => drawsNow().add(...o) }
+// 켜 둔 홈에 알릴 파일이 든 폴더 셋: 내 카드 · 그 확인 사본 · 상황
+const live = homeLive(() => {
+  const home = myHome()
+  return [home, home && join(home, CONFIRMED_DIR), ...[...opened.values()].map((p) => p.homeFolder?.() ?? null)]
+}, undefined, async (start) => (await Promise.all([...opened.values()].map((p) => p.sessionsChanged?.(start) ?? false))).includes(true))
 // 묶음에 내려 주는 이 사이트의 이름. 사이트의 판정은 여기(origin.ts의 SITE) 한 곳 — 묶음은 이 값으로 제 스위치를 정한다 (작가 API의 세트 쓰기)
 const PART_SITE: PartSite = Object.freeze({
   id: SITE.id,
+  livePersona: (id) => isAppPersona(id) || (personasNow() as readonly unknown[]).includes(id),
   pressed: ({ method, secFetchSite, origin }) => strictDenyReason(secFetchSite, origin, ORIGINS) ?? readOnlyDenyReason(method),
 })
 
@@ -140,6 +153,7 @@ const COMMON: Part = {
   open: () => ({
     routes: {
       'GET /pages': READ,
+      'GET /home/stream': streamDoor,
       'POST /home/:persona/:action': homeWrite,
       'GET /data/:table/single': READ,
       'GET /data/portal.labels/usage': READ,
@@ -171,7 +185,8 @@ function mountCommon(road: Road) {
   // ── 페이지 스키마 · 데이터 (부모 페르소나부터, spec-parent-data.md 6절) ──
   // GET /pages와 페이지 스키마 읽기는 pages.ts
   mountPages(road, myHome, readLinksOf(db), readKeywordsOf(db), situationDraws)
-  mountHome(road, { placeOf: homePlace, origins: ORIGINS, readLinks: readLinksOf(db), situations: situationsNow, draws: situationDraws })
+  mountHome(road, { placeOf: homePlace, origins: ORIGINS, readLinks: readLinksOf(db), personas: personasNow, situations: situationsNow, draws: situationDraws })
+  live.mount(road)
 
   road.get('/data/:table/single', async (c) => c.json(await singleRow(db, c.req.param('table'))))
 
@@ -219,7 +234,7 @@ function mountCommon(road: Road) {
 
   // ── 내 페르소나 고름 (docs/spec/spec-persona-admin.md): 배지 메뉴에 보일 것 · 순서. 정의는 화면 쪽(코드 · schemas/personas) ──
   road.get('/portal/personas', async (c) => c.json(await listPersonaPrefs(db)))
-  road.put('/portal/personas', async (c) => c.json(await savePersonaPrefs(db, await jsonBody(c))))
+  road.put('/portal/personas', async (c) => c.json(await savePersonaPrefs(db, await jsonBody(c), personasNow)))
 
   // 첫 화면의 안내를 띄울지 (화면이 이 브라우저의 메모까지 함께 본다)
   road.get('/portal/started', async (c) => {

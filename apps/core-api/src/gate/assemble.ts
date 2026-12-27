@@ -124,6 +124,12 @@ export function assembler(app: Hono<any, any, any>) {
       return 'shape' in door && !door.shape(method, path) ? null : door
     },
 
+    // 이 요청이 걸린 길의 글 ('POST /api/data/:table'). 걸린 길이 없으면 null
+    routeOf(c: Context): string | null {
+      const hit = matchedRoutes(c).find((r) => r.method !== 'ALL')
+      return hit ? `${hit.method} ${hit.path}` : null
+    },
+
     noStore: (path: string) => owners.some((o) => o.noStore && under(path, BASE + o.prefix)),
   }
 }

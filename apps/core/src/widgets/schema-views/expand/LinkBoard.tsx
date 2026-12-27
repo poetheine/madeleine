@@ -8,8 +8,8 @@ import { HeldMarks, SituationChecks, useInto } from '@/entities/situation'
 import { loremTitle, rngFor } from '@madeleine/foundry/lib'
 import { failedRead, stamp, useReachAgain, type FailedRead } from '@madeleine/foundry/api'
 import { Button, Cells, Head, ReadFailed, Reads, ScrollArea, type LeaveGuard } from '@madeleine/foundry/ui'
-import { commonTo, useOwnPersona, usePersona } from '@madeleine/foundry/persona'
-import { mockRow, toForm, type ResolvedCell } from '../lib'
+import { commonTo, useOwnTo, usePersona } from '@madeleine/foundry/persona'
+import { cellsFor, mockRow, toForm, type ResolvedCell } from '../lib'
 import { Pager } from '../Pager'
 import { bandText } from '../paging'
 import { RowEditor } from '../RowEditor'
@@ -49,7 +49,7 @@ const mockLink = (r: Row, page: PageSchema, seed: number | null): Row =>
 export function LinkBoard({ page, cells, mocked, seed, onMessage }: Props) {
   const base = useId().replace(/:/g, '')
   const table = page.source.table
-  const personaBase = useOwnPersona().base // 설정으로 가는 고리에 쓴다 — 상황에는 설정이 없다
+  const settingsTo = useOwnTo()('settings', '#labels') // 상황에는 설정이 없다 — 마지막 페르소나의 것으로
   // 레이블: 페이지 스키마에 labelIds 칸이 있으면 줄에 칩 · 머리 줄 아래 거르기 줄 (키워드 게시판과 같은 길 — labelFilter.ts)
   const wantsLabels = page.cells.some((c) => c.key === 'labelIds')
   const lf = useLabelFilter(wantsLabels, seed)
@@ -197,7 +197,7 @@ export function LinkBoard({ page, cells, mocked, seed, onMessage }: Props) {
         listId={`${base}-list`}
         expanded={view.items.length > 0}
         activeId={active === undefined ? undefined : `${base}-row-${active}`}
-        filter={wantsLabels && <LabelFilterRow labels={shownLabels} filter={filter} onChange={setFilter} manageTo={`${personaBase}/settings#labels`} />}
+        filter={wantsLabels && <LabelFilterRow labels={shownLabels} filter={filter} onChange={setFilter} manageTo={settingsTo} />}
         summary={
           (filtering
             ? `${matches ? `「${q.trim()}」 맞는 줄 가운데 ` : ''}${filterSummary(filter, shownLabels, visible.length, found.length)}`
@@ -359,7 +359,7 @@ export function LinkBoard({ page, cells, mocked, seed, onMessage }: Props) {
               onSayJoins={sayOf(open)}
               held={<HeldIn table={table} row={openRaw} mocked={mocked} nameOf={nameOf} load={load} onSay={sayOf(open)} />}
               labels={wantsLabels ? shownLabels : undefined}
-              settingsTo={`${personaBase}/settings#labels`}
+              settingsTo={settingsTo}
               onSay={setSaid}
               onChanged={list.changed}
             />
@@ -434,7 +434,7 @@ type DetailProps = {
 function LinkDetail({ id, row, raw, shown, page, cells: given, mocked, guard, joined, attached, keywords, onJoins, onStale, onSayJoins, held, labels, settingsTo, onSay, onChanged }: DetailProps) {
   const root = useRef<HTMLDivElement>(null)
   const { base } = usePersona()
-  const cells = useMemo(() => longAddress(given), [given])
+  const cells = useMemo(() => cellsFor(longAddress(given), raw), [given, raw])
   const edit = useRowEdit({ root, table: page.source.table, row: raw, cells, clean: oneLine, onDone: onChanged })
   const editing = edit.editing && !mocked
   const { mark } = guard

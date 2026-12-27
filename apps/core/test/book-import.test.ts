@@ -168,6 +168,23 @@ describe.each(LABS)('$name', (lab) => {
     expect(Object.hasOwn(await seen(), 'constructor')).toBe(true)
   })
 
+  it('맨 위의 set (이슈 #218): 정확히 false만 읽고, 어떤 값이어도 들어오고 글자까지 같다. 자리와 안쪽 차례도 그대로', async () => {
+    const same = async (m: object) => {
+      put('a', `${JSON.stringify(m, null, 2)}\n`)
+      await take('a')
+      return [(await seen()).a.noSet, ...(await roundtripOf(db(), 'a', places)).map(([, file, out]) => file === out)]
+    }
+    const { title, groups } = manifest('a-1')
+    for (const set of [false, true, null, 3, 0, 'false', '', [false], { show: ['matrix', 'cards'], words: { scene: '절', character: '읽는 이' }, 0: false }]) {
+      const read = set === false ? true : undefined
+      for (const m of [{ set, title, groups }, { title, set, groups }, { title, groups, set }]) expect([set, await same(m)]).toEqual([set, [read, true, true]])
+    }
+    // 다른 깊이의 set · 다른 이름은 읽지 않는다
+    expect(await same({ title, Set: false, source: { set: false }, groups: [{ ...groups[0], set: false }] })).toEqual([undefined, true, true])
+    expect(await same({ title, groups })).toEqual([undefined, true, true])
+    expect((await seen()).b.noSet).toBeUndefined()
+  })
+
   it('Spring의 책이면 터미널의 글도 화면의 “고친 것을 파일에 적기”를 가리킨다', async () => {
     mkdirSync(join(places.shelf, 'books/s'), { recursive: true })
     writeFileSync(join(places.shelf, 'books/books.json'), JSON.stringify([line('s')]))

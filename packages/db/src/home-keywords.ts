@@ -21,7 +21,7 @@ export async function withKeywords(home: HomeView, read: ReadKeywords): Promise<
   const ids = [...new Set(home.sections.flatMap((s) => [idIn(s), idIn(s.pending)]).filter((id) => id !== null))]
   if (!ids.length) return home
   const rows = await read(ids).then((list) => new Map(list.map((r) => [r.id, r])), () => null)
-  const of = (id: number): HomeKeyword => (rows ? keywordOf(id, rows.get(id), homeLensOf(home.persona, 'portal.keywords')) : { id, why: '키워드를 읽지 못했다' })
+  const of = (id: number): HomeKeyword => (rows ? keywordOf(id, rows.get(id), homeLensOf(home.persona, 'portal.keywords')) : { id, why: '키워드를 읽지 못했다', unread: true })
   const sections = home.sections.map((s): HomeCard => {
     const [now, next] = [idIn(s), idIn(s.pending)]
     return { ...s, ...(now !== null && { keyword: of(now) }), ...(next !== null && { pendingKeyword: of(next) }) }

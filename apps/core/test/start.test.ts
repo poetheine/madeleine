@@ -9,8 +9,9 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AGAIN, greeting } from '../../core-api/start/greet.ts'
 import { portTaken } from '../../core-api/start/ports-free.ts'
-import { USER_MARK } from '../../../packages/db/src/user-dir.ts'
+import { LAYOUT_FILE, USER_MARK } from '../../../packages/db/src/user-dir.ts'
 import { plantSeat } from './key-seat'
+import { LEASH_ENV } from './leash'
 import { publicCopy } from './public-copy'
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 }) // 다른 시험과 함께 돌면 몇 배로 걸린다
@@ -49,7 +50,7 @@ async function start(h: string, env: Record<string, string> = {}, args = ['apps/
   const team = args.some((a) => a.endsWith('server.ts')) && env.MADELEINE_SITE !== 'author'
   const seat = plantSeat(keysOf(h), team ? 'team' : 'author', team ? P + 3 : P)
   for (const port of team ? [P + 3, P + 4] : [P, P + 1]) seats.set(port, seat)
-  const c = spawn(process.execPath, args, { cwd: COPY, env: { PATH: process.env.PATH!, HOME: h, USERPROFILE: h, MADELEINE_KEYS_DIR: keysOf(h), ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+  const c = spawn(process.execPath, args, { cwd: COPY, env: { ...LEASH_ENV, PATH: process.env.PATH!, HOME: h, USERPROFILE: h, MADELEINE_KEYS_DIR: keysOf(h), ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
   all.add(c)
   let out = ''
   const done = new Promise<number | string | null>((r) => c.once('close', (code, signal) => r(code ?? signal)))
@@ -167,7 +168,7 @@ describe('켜고 · 쓰고 · 끄고 · 다시 켜기', () => {
     await b.done
     await freed()
     expect(readdirSync(h)).toEqual([]) // ST1
-    expect([existsSync(join(moved, USER_MARK)), readdirSync(moved).sort()]).toEqual([true, ['config.json', 'db', 'db.lock', USER_MARK]])
+    expect([existsSync(join(moved, USER_MARK)), readdirSync(moved).sort()]).toEqual([true, ['config.json', 'db', 'db.lock', LAYOUT_FILE, USER_MARK]])
   })
 
   it('부모를 강제로 끝내면 API도 스스로 닫고, 바로 다시 켜진다. API만 죽으면 함께 끝난다', async () => {
@@ -213,7 +214,7 @@ describe('켜고 · 쓰고 · 끄고 · 다시 켜기', () => {
 describe('열쇠', () => {
   const cli = (h: string, ...args: string[]) =>
     new Promise<{ code: number | null; out: string }>((done) => {
-      const c = spawn(process.execPath, ['apps/core-api/start/start.cjs', ...args], { cwd: COPY, env: { PATH: process.env.PATH!, HOME: h, USERPROFILE: h }, stdio: ['ignore', 'pipe', 'pipe'] })
+      const c = spawn(process.execPath, ['apps/core-api/start/start.cjs', ...args], { cwd: COPY, env: { ...LEASH_ENV, PATH: process.env.PATH!, HOME: h, USERPROFILE: h }, stdio: ['ignore', 'pipe', 'pipe'] })
       all.add(c)
       let out = ''
       for (const s of [c.stdout!, c.stderr!]) s.on('data', (d: Buffer) => (out += d))
@@ -234,7 +235,7 @@ describe('열쇠', () => {
     const data = join(h, '.madeleine')
     const keyDir = join(data, 'keys')
     const run = async () => {
-      const c = spawn(process.execPath, ['apps/core-api/start/start.cjs'], { cwd: COPY, env: { PATH: process.env.PATH!, HOME: h, USERPROFILE: h }, stdio: ['ignore', 'pipe', 'pipe'] })
+      const c = spawn(process.execPath, ['apps/core-api/start/start.cjs'], { cwd: COPY, env: { ...LEASH_ENV, PATH: process.env.PATH!, HOME: h, USERPROFILE: h }, stdio: ['ignore', 'pipe', 'pipe'] })
       all.add(c)
       let out = ''
       const done = new Promise((r) => c.once('close', r))

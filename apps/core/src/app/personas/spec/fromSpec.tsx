@@ -4,6 +4,7 @@ import { getSingle, type Row } from '@/entities/page-data'
 import { baseOf, isCommonPath, resolveActivity, type PersonaDef, type ScopeItem } from '@madeleine/foundry/persona'
 import { DATA_CHANGED } from '@/widgets/schema-views'
 import { SideGroups } from '../../side-groups'
+import { isMyPersonaId } from '@schemas/my-persona-schema'
 import type { PersonaSpec } from './types'
 import { PRODUCT_NAME } from '@/shared/config'
 
@@ -28,7 +29,10 @@ export function fromSpec(spec: PersonaSpec): PersonaDef {
   const scopeOf = (pathname: string) => items.find((s) => pathname === s.to || pathname.startsWith(`${s.to}/`)) ?? items[0]
   const routeOf = (pathname: string) => {
     const tail = pathname.slice(base.length + 1)
-    return isCommonPath(tail) ? tail : pathname.slice(scopeOf(pathname).to.length + 1) // 공통 화면의 아직 없는 꼬리 (/ceo/keywords/recent)
+    if (tail === '' || isCommonPath(tail)) return tail // 공통 화면의 아직 없는 꼬리 (/ceo/keywords/recent)
+    // 깊이 2 아래만 그 뒤를 자른다. 그 밖의 주소는 '/'를 남겨 어느 route와도 맞지 않게 — scopeOf는 못 찾으면 첫 깊이 2를 주므로, 길이만큼 자르면 짧은 주소가 홈('')이 된다
+    const at = scopeOf(pathname).to
+    return pathname === at || pathname.startsWith(`${at}/`) ? pathname.slice(at.length + 1) : `/${tail}`
   }
   const [first, ...rest] = spec.activities
   const sideGroups = [spec.side, ...(spec.sideMore ?? [])] // 옆 패널의 묶음 모두 (첫 묶음 = side)
@@ -50,7 +54,7 @@ export function fromSpec(spec: PersonaSpec): PersonaDef {
     useEffect(() => {
       if (!spec.settings || paused) return
       const table = spec.settings.table
-      const load = () => getSingle(table).then(setRow, () => setRow(null))
+      const load = () => getSingle(table).then(setRow, () => undefined) // 다시 읽지 못하면 있던 것을 그대로 둔다
       load()
       const onChange = (e: Event) => (e as CustomEvent<{ table: string }>).detail?.table === table && load()
       window.addEventListener(DATA_CHANGED, onChange)
@@ -126,8 +130,9 @@ export function fromSpec(spec: PersonaSpec): PersonaDef {
     titleOf,
     base,
     home: `${items[0].to}`,
+    // 사용자가 만든 페르소나의 홈 선언은 파일이 아니라 코드가 준다 (schemas/my-persona-home.ts)
     // 깊이 2의 첫 화면마다 같은 홈이 뜬다 (route '' — 부모의 /parent/kids도)
-    homePaths: spec.pages && WITH_HOME.has(spec.id) ? items.map((s) => s.to) : undefined,
+    homePaths: spec.pages && (WITH_HOME.has(spec.id) || isMyPersonaId(spec.id)) ? items.map((s) => s.to) : undefined,
     scope: { label: spec.scope.label, items },
     scopeOf,
     activities: baseActivities,

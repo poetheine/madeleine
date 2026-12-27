@@ -1,6 +1,8 @@
 // 작가의 책 (docs/spec/spec-neurolens-db.md · spec-gliam-forms.md). 고칠 수 있는 칸은 @madeleine/db의 updatePost · updateGroup이 정한다 (잠금에 닿는 칸은 거절)
+import { lstatSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { EditError, exportManifest, listEdits, manifestStates, OvertakenError, pendingCounts, readBooks, tilde, updateGroup, updatePost, SHELF_NAME, type BookPlaces, type Db } from '@madeleine/db'
+import { BOOK_ID, EditError, exportManifest, listEdits, manifestStates, OvertakenError, pendingCounts, readBooks, tilde, updateGroup, updatePost, SHELF_NAME, type BookPlaces, type Db } from '@madeleine/db'
+import { BOOKS_FOLDER } from '@madeleine/db/book-places'
 import { PUBLIC } from '@madeleine/db/user-folder'
 import { CONFIG } from '@madeleine/db/user-dir'
 import { jsonBody, type Road } from '@madeleine/gate'
@@ -8,8 +10,22 @@ import { readDashboard } from './dashboard.ts'
 import { exampleIn } from './make/make.ts'
 import { inLine } from './make/mount.ts'
 
-// closed = 만들기 · 들이기의 단추가 눌리지 않는 까닭 (make/mount.ts의 문과 같은 답)
-export function mountBooks(app: Road, db: Db, places: BookPlaces, closed?: string) {
+// 문서 서버로 읽게 지어 둔 것이 있나 (이슈 #217 걸음 5, docs/spec/spec-book-reading.md 3절). 있음 · 없음만 — 글 · 이름 · 자리는 읽지도 싣지도 않는다. 가는 길에 고리가 있으면 없는 것으로 본다
+export type BookDocs = { desk: boolean; draft: boolean }
+export function docsOf(data: string, id: string): BookDocs {
+  const kind = (...at: string[]) => lstatSync(join(data, BOOKS_FOLDER, ...at), { throwIfNoEntry: false })
+  const has = (place: string) => {
+    try {
+      return BOOK_ID.test(id) && [[], [id], [id, place]].every((at) => kind(...at)?.isDirectory()) && !!kind(id, place, 'index.html')?.isFile()
+    } catch {
+      return false
+    }
+  }
+  return { desk: has('desk'), draft: has('draft') }
+}
+
+// closed = 만들기 · 들이기의 단추가 눌리지 않는 까닭 (make/mount.ts의 문과 같은 답) · docs = 지어 둔 책을 찾을 자료 폴더. 쓰는 사이트에서만 준다 — 없으면 칸도 없다 (part.ts)
+export function mountBooks(app: Road, db: Db, places: BookPlaces, closed?: string, docs?: string) {
   // 책 목록: 순서 · 칸은 books.json 파일(원본)에서, DB 사본의 상태(들여온 시각 · 파일과 같은지 · 파일에 안 들어간 고침)를 덧붙인다. 진척 파일은 자리를 싣지 않고 있나만 (docs/security/security-book-dashboard.md BD12)
   // root는 화면에 보이는 글이다: 홈은 ~로 줄인다 — 화면을 찍어 올리면 계정 이름이 남는다. 파일은 이 값으로 열지 않는다
   app.get('/books', async (c) => {
@@ -19,7 +35,7 @@ export function mountBooks(app: Road, db: Db, places: BookPlaces, closed?: strin
       const id = String(b.id)
       const state = Object.hasOwn(states, id) ? states[id] : undefined // 책 id가 constructor여도
       // 자리 · 가려짐은 줄을 편 뒤에 — 파일에 같은 이름의 칸을 적어도 바꾸지 못한다 (docs/security/security-first-book.md FB18)
-      return { ...b, hasDashboard: dashboard != null, hasManifest: !!state, importedAt: state?.importedAt ?? null, fresh: state?.fresh ?? null, pendingEdits: (Object.hasOwn(pending, id) && pending[id]) || 0, place, clash }
+      return { ...b, hasDashboard: dashboard != null, hasManifest: !!state, importedAt: state?.importedAt ?? null, fresh: state?.fresh ?? null, pendingEdits: (Object.hasOwn(pending, id) && pending[id]) || 0, place, clash, noSet: state?.noSet, docs: docs !== undefined && place === 'given' ? docsOf(docs, id) : undefined }
     })
     const first = places.given === null && seen.every((p) => p.state === 'none')
     const example = exampleIn(list)

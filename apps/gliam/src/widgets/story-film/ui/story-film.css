@@ -1,0 +1,64 @@
+/* 이야기와 영상 나란히. 제 폭만 보고 접힌다. 문서의 차례는 순간 → 이야기 → 영상이고, 좁을 때만 영상이 위로 온다 */
+.sf { --sf-ground: #404040; /* 영상 둘레는 테마와 상관없이 무채색 — 바탕의 색이 그림의 색을 바꿔 보이지 않게 */ flex: 1; min-height: 0; display: grid; gap: var(--space-4) var(--space-5); grid-template: 'axis axis' auto 'story film' minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
+.sf[data-has='film'], .sf[data-has='none'] { grid-template: 'axis' auto 'film' minmax(0, 1fr) / minmax(0, 1fr); }
+.sf[data-has='story'] { grid-template: 'axis axis' auto 'story film' minmax(0, 1fr) / minmax(0, 68ch) minmax(0, 1fr); }
+.sf :is(button, select, input, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sf select { min-width: 0; max-width: 100%; min-height: var(--control-h-sm); padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--panel); color: var(--text); font: inherit; font-size: var(--font-sm); }
+.sf-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; min-height: var(--control-h-sm); overflow-wrap: anywhere; }
+.sf-empty { grid-area: film; margin: 0; color: var(--muted); }
+.sf-num { font-variant-numeric: tabular-nums; }
+
+/* 순간의 줄. 고른 것은 바탕에 더해 아래 선과 굵기로도 */
+.sf-axis { grid-area: axis; display: flex; gap: var(--space-1); min-width: 0; overflow-x: auto; border-bottom: 1px solid var(--line); }
+.sf-axis button { flex: 1 0 auto; max-width: 280px; display: grid; gap: 2px; padding: var(--space-2) var(--space-4); border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; text-align: left; font-size: var(--font-sm); }
+.sf-axis button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-axis button:hover { background: var(--fill-hover-clear); }
+.sf-axis button[aria-pressed='true'] { border-bottom-color: var(--accent); background: var(--fill-selected); font-weight: 600; }
+.sf .sf-axis button:focus-visible { outline-offset: -2px; }
+.sf-axis small { color: var(--muted); font-size: var(--font-xs); font-weight: 400; }
+
+/* 영상 */
+.sf-film { grid-area: film; display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; min-height: 0; }
+.sf-ground { flex: 1; min-height: 0; border-radius: var(--radius-small); background: var(--sf-ground); overflow: hidden; }
+.sf-ground > :is(video, img) { display: block; width: 100%; height: 100%; object-fit: contain; }
+.sf-ground > p { margin: 0; padding: var(--space-4); color: #fff; }
+/* 막대 위의 순간 자리. 막대의 손잡이 반지름만큼 안으로 */
+.sf-spans { position: relative; flex: none; height: 18px; margin: 0 8px calc(-1 * var(--space-2)); font-size: var(--font-2xs); color: var(--muted); }
+.sf-spans > span { position: absolute; inset-block: 0; padding-left: 4px; border-left: 1px solid var(--line-strong); border-bottom: 3px solid var(--line); }
+.sf-spans > span[data-now] { border-bottom-color: var(--accent); color: var(--text); font-weight: 700; }
+.sf-transport { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.sf-transport input { flex: 1 1 100%; order: -1; min-width: 0; margin: 0; accent-color: var(--accent); }
+.sf-transport .sf-num { margin-left: auto; font-size: var(--font-sm); }
+
+/* 이야기 */
+.sf-story { grid-area: story; display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; min-height: 0; }
+.sf-follow { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: var(--control-h-sm); font-size: var(--font-sm); color: var(--muted); }
+.sf-follow select { max-width: 160px; }
+.sf-text { position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-right: var(--space-4); overflow-wrap: anywhere; }
+.sf-text::after { content: ''; display: block; height: 30vh; } /* 마지막 줄도 위쪽 1/4까지 올라온다 */
+.sf-lines { display: grid; margin: var(--space-3) 0; padding: 0; list-style: none; }
+.sf-lines > li { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-left: 3px solid transparent; }
+.sf-lines > li[data-now] { border-left-color: var(--accent); background: var(--fill-selected); }
+.sf-lines :is(p, dl, dd) { margin: 0; }
+.sf-lines__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); font-size: var(--font-sm); }
+.sf-lines__now { font-weight: 700; }
+.sf-lines dl > div { display: grid; grid-template-columns: 4em minmax(0, 1fr); gap: var(--space-2); font-size: var(--font-sm); }
+.sf-lines dt { color: var(--muted); }
+
+/* 좁으면 영상과 이야기가 한 줄로 서고, 이야기는 제 칸에서 구른다. 담는 쪽이 container-type을 준다 */
+@container (max-width: 680px) {
+  .sf.sf { display: flex; flex-direction: column; gap: var(--space-3); }
+  .sf-axis { order: -2; flex: none; }
+  .sf-film { order: -1; flex: none; gap: var(--space-2); }
+  .sf-ground { flex: none; height: 28dvh; }
+  .sf-story { flex: none; height: 46dvh; }
+}
+@media (max-width: 720px) {
+  .sf-axis button { min-height: var(--control-h-lg); }
+  .sf .btn.btn { --btn-h: var(--control-h-lg); }
+  .sf select { min-height: var(--control-h-lg); font-size: var(--font-base); }
+  .sf-lines__head { align-items: center; }
+  .sf-lines__head .link { min-height: var(--control-h-lg); min-width: var(--control-h-lg); text-align: left; }
+  .sf-transport .sf-num { flex-basis: 100%; font-size: var(--font-xs); text-align: right; }
+  .sf-transport input { height: var(--control-h-sm); }
+}

@@ -4,9 +4,9 @@ import { useState, type ComponentType, type ReactNode } from 'react'
 import { createBrowserRouter, Outlet, Route, Routes, useLocation } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { CaptureAddress, CaptureFocusPill, CaptureGate, CaptureShortcut, CaptureToggle, coverHrefs, rewriteAddress } from '@madeleine/foundry/capture-view'
-import { MockProvider, TermsProvider } from '@madeleine/foundry/lib'
+import { MockProvider, TermsProvider, useMock } from '@madeleine/foundry/lib'
 import { CellsProvider, ServerCommandProvider } from '@madeleine/foundry/ui'
-import { FocusModeProvider, PersonaListProvider, PersonaPrefsProvider, useFocusState, usePersona, useRememberPersona } from '@madeleine/foundry/persona'
+import { FocusModeProvider, personaMark, PersonaPrefsProvider, useFocusState, usePersona, usePersonas, useRememberPersona, useScopeItems, type PersonaDef } from '@madeleine/foundry/persona'
 import { ASSEMBLY, GOES, NAV, routesOf } from './assembly' // 화면의 CSS가 위젯의 CSS보다 앞에 오게 여기서 부른다
 import { EDITION } from './edition'
 import { EmptyContentPage } from '@/pages/empty'
@@ -24,13 +24,14 @@ import { Alone, aloneAt } from './alone'
 import { isCaptureReady } from './capture-ready'
 import { quietPath } from './key-quiet'
 import { pageMap } from './map-slot'
-import { PERSONAS } from './personas'
+import { AllPersonas, MyPersonaGate, myPersonaIdAt } from './my-persona'
 import { SideGroups } from './side-groups'
 import { hasSidePanel, screenSideOf, sideWidthOf } from './side-panel'
 import { BUTTON, FORMS } from './ui-libraries'
 import { PRODUCT_NAME } from '@/shared/config'
 import { START_COMMAND } from '@/shared/config/notice'
 import { ScreenBoundary } from './crash'
+import { MyPersonasProvider } from '@/entities/my-persona'
 import { SituationsProvider } from '@/entities/situation'
 import { SituationLens, situationRoutes } from './situation'
 import { NewSituation } from '@/widgets/situation-new'
@@ -40,6 +41,7 @@ import { BrunchAsk } from '@/widgets/brunch-ask'
 const PIECES = ASSEMBLY.pieces
 const BACKGROUNDS = PIECES.backgrounds
 const CORNERS = PIECES.corners
+const STRIPS = PIECES.strips
 const STATUSES = PIECES.statuses
 const WRAPS = PIECES.wraps
 const HOME_PIECES = { cards: PIECES.homeCards, hops: PIECES.homeHops, screens: PIECES.homeScreens, hide: EDITION.hide, button: BUTTON }
@@ -59,6 +61,8 @@ const HOME_PIECES = { cards: PIECES.homeCards, hops: PIECES.homeHops, screens: P
 const NoData = ({ children }: { children: ReactNode; paused?: boolean }) => <>{children}</>
 function PersonaFrame({ children, Provider: data, inertNav }: { children?: ReactNode; Provider?: ComponentType<{ children: ReactNode }>; inertNav?: boolean }) {
   const persona = usePersona()
+  const bases = usePersonas().map((p) => p.base)
+  const { on: covered } = useMock()
   // 페르소나 화면이 열리면 그 페르소나를 "지금 페르소나"로 적는다 (spec-entrance-modeling 3-1절 정한 것 8-①).
   // 시안용 더미 껍데기(inertNav)는 적지 않는다 — /cns/dev/plan은 페르소나 화면이 아니다 (펼침도 읽지도 적지도 않는다)
   useRememberPersona(!inertNav)
@@ -71,6 +75,7 @@ function PersonaFrame({ children, Provider: data, inertNav }: { children?: React
   // 활동 막대의 항목 (widgets/activity-bar) · 옆 패널의 깊이 2와 몸 — 틀은 @madeleine/shell (걸음 3)
   const nav = usePersonaNav(NAV, EDITION.onlyWorking)
   const scope = persona.scopeOf(pathname)
+  const scopes = useScopeItems(persona, inertNav)
   const Body = persona.SideBody
   const own = screenSideOf(persona.base, scope.to, pathname) // 화면이 제 몸을 주면 그것이 먼저 (키워드 · 링크, #201)
   return (
@@ -102,11 +107,11 @@ function PersonaFrame({ children, Provider: data, inertNav }: { children?: React
             )
           }
           focus={{ focus: mode.focus, opened: mode.opened, attrs }}
-          personaKey={persona.situation ? 'situation' : persona.id} // 상황의 id는 문서에 적지 않는다
+          personaKey={persona.situation ? 'situation' : personaMark(persona.id, covered)} // 상황의 id는 문서에 적지 않는다
           inertNav={inertNav}
           nav={nav}
           // 옆 패널: 머리 = 깊이 2 고르기 (이름은 정의가 줌: 작업 공간 · 거래소), 몸 = 화면이 준 묶음(선언의 side), 없으면 정의의 SideBody (docs/design/design-persona-switch.md). 폭 손잡이는 시안용 더미 껍데기에는 없다 (#198)
-          side={side ? { label: persona.scope.label, scope: { label: persona.scope.label, items: persona.scope.items, current: scope, addLabel: persona.scope.addLabel }, body: own ? <SideGroups groups={own} pathname={pathname} /> : <Body pathname={pathname} scope={scope} />, width: inertNav ? undefined : sideWidthOf(persona.situation ? 'situation' : persona.id) } : null}
+          side={side ? { label: persona.scope.label, scope: { label: persona.scope.label, items: scopes, current: scope, addLabel: persona.scope.addLabel }, body: own ? <SideGroups groups={own} pathname={pathname} /> : <Body pathname={pathname} scope={scope} />, width: inertNav ? undefined : sideWidthOf(persona.situation ? 'situation' : persona.id) } : null}
           // 위 줄: 메시지 줄(왼쪽, 페르소나 문구) + 탭 줄(오른쪽)을 한 영역으로. 페이지 제목과의 자리는 나중에 한 번 맞춘다
           topBar={
             <>
@@ -124,6 +129,10 @@ function PersonaFrame({ children, Provider: data, inertNav }: { children?: React
               {CORNERS.map((Corner, i) => (
                 <Corner key={i} off={inertNav} />
               ))}
+              {/* 커맨드 센터의 띠 (이슈 #111): 라우트를 감싸지 않고 옆에 선다 — 띠가 바뀌어도 페이지를 다시 그리지 않는다 */}
+              {STRIPS.map((Strip, i) => (
+                <Strip key={i} off={inertNav} />
+              ))}
               <CaptureFocusPill focus={mode.focus && !inertNav} />
               {!inertNav && <NewSituation />}
             </>
@@ -133,7 +142,7 @@ function PersonaFrame({ children, Provider: data, inertNav }: { children?: React
           {/* 화면이 그리다 던지면 본문만 안내로 바뀐다 — 셸 · 활동 막대 · 메모는 남는다 (crash.tsx) */}
           {children ?? (
             <ScreenBoundary at={pathname} place="body">
-              <CaptureGate ready={persona.situation ? isCaptureReady(pathname.replace(/\/+$/, ''), [persona.base], persona.home) : isCaptureReady(pathname, BASES)}>
+              <CaptureGate ready={persona.situation ? isCaptureReady(pathname.replace(/\/+$/, ''), [persona.base], persona.home) : isCaptureReady(pathname, bases)}>
                 <Outlet />
               </CaptureGate>
             </ScreenBoundary>
@@ -152,12 +161,12 @@ function ShellOrAlone() {
   return alone ? <Alone>{alone}</Alone> : <PersonaFrame />
 }
 
-const BASES = PERSONAS.map((p) => p.base)
 const TOOLS = { Frame: PersonaFrame, pageMap, pieces: PIECES, goes: GOES, SchemaPage, EmptyPage: EmptyContentPage } // 둘 = 앱 꾸러미의 화면이 core의 pages 대신 쓰는 페이지 (foundry PageTools)
 
 // 라우트 묶음. 밖으로 내보내는 까닭: 선언과 견주는 시험이 읽는다 (docs/plan/plan-page-map.md 7절 (나))
-export const screenRoutes = () => {
-  const lines = routesOf(ASSEMBLY, TOOLS, (shell, dev) => <GonePage bare={!shell} dev={dev} />)
+// mine = 주소가 가리키는, 사용자가 만든 페르소나. 켠 뒤에 읽으므로 선언에는 없고 그릴 때 더한다 (이슈 #21)
+export const screenRoutes = (mine?: PersonaDef) => {
+  const lines = routesOf(mine ? { ...ASSEMBLY, personas: [...ASSEMBLY.personas, { def: mine }] } : ASSEMBLY, TOOLS, (shell, dev) => <GonePage bare={!shell} dev={dev} />)
   const draw = (shell: boolean) => lines.filter((r) => r.shell === shell).map((r) => <Route key={r.path} path={r.path} element={r.element} />)
   return (
     <>
@@ -169,16 +178,20 @@ export const screenRoutes = () => {
 
 function Screens() {
   const { pathname } = useLocation()
+  const at = myPersonaIdAt(pathname)
+  const mine = usePersonas().find((p) => p.id === at)
   return (
     <SituationLens>
       {/* 갈무리 보기의 주소창: 켬이면 식별자가 든 주소를 촬영용 주소로 바꿔 쓴다 (features/capture-view) */}
       <CaptureAddress />
       {/* 셸 밖 화면이나 셸 자체가 던지면 화면을 덮는 안내 (crash.tsx). 셸 안 화면은 PersonaFrame 안의 경계가 먼저 받는다 */}
       <ScreenBoundary at={pathname} place="cover">
-        <Routes>
-          {screenRoutes()}
-          {situationRoutes(TOOLS)}
-        </Routes>
+        <MyPersonaGate>
+          <Routes>
+            {screenRoutes(mine)}
+            {situationRoutes(TOOLS)}
+          </Routes>
+        </MyPersonaGate>
       </ScreenBoundary>
     </SituationLens>
   )
@@ -202,24 +215,26 @@ export function App() {
         <MockProvider off={!EDITION.capture}>
           {/* 갈무리 보기 단축키 — 앱 어디서나 (껍데기 밖 /memo도) */}
           <CaptureShortcut />
-          <PersonaListProvider value={PERSONAS}>
-            {/* 떠 있는 앱의 페이지는 페르소나가 없다 — 그 페이지에서 다른 화면으로 가는 길도 없어 처음 주소만 본다 */}
-            <PersonaPrefsProvider off={quietPath(window.location.pathname)}>
-              <HomePiecesProvider value={HOME_PIECES}>
-                <DocSearchProvider value={PIECES.search.docs ?? null}>
-                  <TermsProvider value={EDITION.terms}>
-                    {/* 앱 서버에 닿지 못할 때의 안내가 보일 다시 켜는 명령 (foundry ServerDown) */}
-                    <ServerCommandProvider value={START_COMMAND}>
-                      <SituationsProvider off={quietPath(window.location.pathname)}>
-                        <RouterProvider router={router} />
-                        <BrunchAsk />
-                      </SituationsProvider>
-                    </ServerCommandProvider>
-                  </TermsProvider>
-                </DocSearchProvider>
-              </HomePiecesProvider>
-            </PersonaPrefsProvider>
-          </PersonaListProvider>
+          <MyPersonasProvider off={!EDITION.myPersonas || quietPath(window.location.pathname)}>
+            <AllPersonas>
+              {/* 떠 있는 앱의 페이지는 페르소나가 없다 — 그 페이지에서 다른 화면으로 가는 길도 없어 처음 주소만 본다 */}
+              <PersonaPrefsProvider off={quietPath(window.location.pathname)}>
+                <HomePiecesProvider value={HOME_PIECES}>
+                  <DocSearchProvider value={PIECES.search.docs ?? null}>
+                    <TermsProvider value={EDITION.terms}>
+                      {/* 앱 서버에 닿지 못할 때의 안내가 보일 다시 켜는 명령 (foundry ServerDown) */}
+                      <ServerCommandProvider value={START_COMMAND}>
+                        <SituationsProvider off={quietPath(window.location.pathname)}>
+                          <RouterProvider router={router} />
+                          <BrunchAsk />
+                        </SituationsProvider>
+                      </ServerCommandProvider>
+                    </TermsProvider>
+                  </DocSearchProvider>
+                </HomePiecesProvider>
+              </PersonaPrefsProvider>
+            </AllPersonas>
+          </MyPersonasProvider>
         </MockProvider>
       </CellsProvider>
     </LigandAdapterProvider>

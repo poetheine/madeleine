@@ -52,7 +52,8 @@ afterAll(() => rmSync(TMP, { recursive: true, force: true }))
 let n = 0
 let dir = ''
 let asked: { method: string; path: string; text: string }[] = []
-let cut: ((path: string) => Response | undefined) | null = null
+let cut: ((path: string, method: string) => Response | undefined | Promise<Response | undefined>) | null = null
+const gate = () => Promise.withResolvers<void>() // 답을 잡아 둔다
 const file = (id: string) => join(dir, `${id}.json`)
 const raw = (id: string) => JSON.parse(readFileSync(file(id), 'utf8'))
 const put = (id: string, over: object | string = {}) => writeFileSync(file(id), typeof over === 'string' ? over : JSON.stringify({ $schema: '../x.json', id, kind: 'situation', label: `${MARK} ${id.at(-1)}`, draws: ['ceo', 'writer'], note: '사람이 적은 글', ...over }))
@@ -220,7 +221,7 @@ let where = ''
 beforeEach(() => {
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     const { pathname, searchParams, search } = new URL(url, 'http://x')
-    const stop = cut?.(pathname + search)
+    const stop = await cut?.(pathname + search, init.method ?? 'GET')
     if (stop) return stop
     if (pathname.startsWith('/api/situations')) {
       const res = await app.request(pathname + search, { method: init.method, headers: init.headers, body: init.body } as RequestInit)
@@ -285,6 +286,19 @@ const menu = async () => {
   await until(() => all('[role=menu]').length)
   return all('[role=menuitem]')
 }
+const shut = () => {
+  press(button('그만두기'))
+  const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+  const cancel = new Event('cancel', { cancelable: true })
+  const box = all('dialog[open]')[0]
+  flushSync(() => {
+    document.body.dispatchEvent(esc) // 초점이 창 밖으로 빠진 뒤에도
+    box.dispatchEvent(cancel)
+    box.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    box.click()
+  })
+  return [esc.defaultPrevented, cancel.defaultPrevented, all('dialog[open]').length]
+}
 const heads = () => all('h3').map((x) => x.textContent)
 const status = () => all('[role=status].sr-only')[0]?.textContent
 const focused = () => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent
@@ -312,6 +326,21 @@ describe('배지 메뉴와 만드는 창', () => {
     await until(() => document.activeElement?.classList.contains('persona-badge'))
     expect(focused()).toBe(`상황: ${MARK} 하나 (바꾸기)`)
     expect((await menu()).slice(-3).map((i) => i.textContent)).toEqual([`표${MARK} 하나`, '새 상황…', '모든 상황…'])
+  })
+  it('만드는 동안에는 닫히지 않는다: 그만두기 · Esc · 바깥 누름 · 목록으로 가는 고리. 다 만들면 들어간다', async () => {
+    await open('/cns/ceo/company')
+    await until(() => asked.length)
+    press((await menu()).at(-1))
+    await until(() => all('dialog input').length)
+    type(all('dialog input')[0] as HTMLInputElement, MARK)
+    const hold = gate()
+    cut = async (_, method) => (method === 'POST' ? (await hold.promise, undefined) : undefined)
+    press(button('만들기'))
+    press(all('dialog a')[0])
+    expect([shut(), where]).toEqual([[true, true, 1], '/cns/ceo/company'])
+    hold.resolve()
+    await until(() => where !== '/cns/ceo/company')
+    expect([where, all('dialog[open]').length]).toEqual([`/cns/${look()![0][0].slice(0, -5)}`, 0])
   })
   it('못 만들면 까닭이 보이고 친 이름이 남는다. 목록을 못 읽었으면 메뉴에 "읽지 못했다"와 다시 읽기', async () => {
     await open('/cns/ceo/company')

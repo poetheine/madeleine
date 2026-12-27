@@ -8,8 +8,10 @@
 // 안내 쪽(NoticeView · 자료 Notice · 리액트 전에 그리는 drawNotice, 모양은 notice.css — base.css가 읽는다)은 #209 (docs/plan/plan-notice-pages.md)
 // 옆 패널 폭 손잡이(SideResize) · 떠 있는 스크롤바(ScrollArea — foundry에서 옮김)는 #198 (docs/spec/spec-side-panel-width.md)
 export { DRAWER_CLOSED, drawerPlace, pageDrawerStep, usePageDrawer, useWidgetBar, WidgetBarProvider, type DrawerMemory, type DrawerTab, type WidgetBarProviderProps } from './model/useWidgetBar'
+export { useBottomStrip } from './model/useBottomStrip'
 export { ActivityBar, type ActivityBarProps, type ShellActivity, type ShellHome, type ShellIdentity, type ShellLinkActivity, type ShellMark, type ShellNav, type ShellOwnActivity } from './ui/ActivityBar'
 export { HELP_IDS, HelpBody, helpDrawer, HelpToggle, pickHelp, type ShellHelpEntry, type ShellHelpLoader } from './ui/Help'
+export { Menu, type MenuEntry } from './ui/Menu'
 export { OpenTabs, openTabId, type OpenTab, type OpenTabsProps } from './ui/OpenTabs'
 export { PageDrawer, type PageDrawerProps } from './ui/PageDrawer'
 export { PageWidgets, type PageWidget } from './ui/PageWidgets'

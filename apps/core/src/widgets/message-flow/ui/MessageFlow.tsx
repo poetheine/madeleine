@@ -20,6 +20,8 @@ const PART_LABEL: Record<FlowPart['kind'], string> = { text: '글', thinking: '�
 
 // results: layout="tabs"에서 이 조각(부름)에 딸린 결과 조각들의 번호 — 펼쳤을 때 입력 아래에 그린다. stack에서는 늘 없음
 export type RenderPart = (part: FlowPart, message: FlowMessage, index: number, results?: readonly number[]) => ReactNode
+// 펼친 글 조각이 끝난 바로 아래에 그릴 것 (㉯의 글에 적힌 그림 — #227). 없으면 null
+export type RenderBelow = (part: FlowPart, message: FlowMessage, index: number) => ReactNode
 
 // stack = 조각을 원래 차례대로 위에서 아래로 (㉮ 지난 대화 보기 · 기본)
 // tabs = 답(펼친 글 · 접은 글)은 위에, 처리 과정(생각 · 도구 부름 · 도구 결과 · 그림)은 답 아래 같은 상자 안의 탭으로 (㉯ 세션 기록 보기 — spec-conversation-viewers 15-4)
@@ -75,6 +77,7 @@ const MessageItem = memo(function MessageItem({
   message,
   highlight,
   renderPart,
+  renderBelow,
   senderLabel,
   layout,
   links,
@@ -82,6 +85,7 @@ const MessageItem = memo(function MessageItem({
   message: FlowMessage
   highlight?: string
   renderPart?: RenderPart
+  renderBelow?: RenderBelow
   senderLabel: Record<FlowSender, string>
   layout: FlowLayout
   links: boolean
@@ -94,6 +98,7 @@ const MessageItem = memo(function MessageItem({
           <p className="message-flow__part-note">{part.length ? `(여기까지 — 원래 ${part.length.toLocaleString('ko-KR')}자)` : '(여기까지 — 글이 길어 잘림)'}</p>
         )}
         {!!part.hidden && <p className="message-flow__part-note message-flow__hidden">가린 곳 {part.hidden}</p>}
+        {renderBelow?.(part, message, i)}
       </div>
     ) : (
       <div key={part.key ?? i} data-flow-part={part.key}>{renderPart?.(part, message, i) ?? <DefaultPart part={part} />}</div>
@@ -147,6 +152,7 @@ export function MessageFlow({
   messages,
   highlight,
   renderPart,
+  renderBelow,
   senderLabel = SENDER_LABEL,
   pageSize = 30,
   layout = 'stack',
@@ -155,6 +161,7 @@ export function MessageFlow({
   messages: FlowMessage[]
   highlight?: string
   renderPart?: RenderPart
+  renderBelow?: RenderBelow
   senderLabel?: Record<FlowSender, string>
   pageSize?: number
   layout?: FlowLayout
@@ -180,7 +187,7 @@ export function MessageFlow({
     <div className={layout === 'tabs' ? 'message-flow message-flow--tabs' : 'message-flow'}>
       <ol className="message-flow__list">
         {messages.slice(0, shown).map((m) => (
-          <MessageItem key={m.id} message={m} highlight={highlight} renderPart={renderPart} senderLabel={senderLabel} layout={layout} links={links} />
+          <MessageItem key={m.id} message={m} highlight={highlight} renderPart={renderPart} renderBelow={renderBelow} senderLabel={senderLabel} layout={layout} links={links} />
         ))}
       </ol>
       {rest > 0 && (

@@ -13,7 +13,8 @@ function firstPort(): number | null {
     if (given !== undefined) throw new DbStop('이 저장소에서는 MADELEINE_PORT를 받지 않는다 → 변수를 지운다')
     return null
   }
-  if (given === undefined) return lookUserDir(dir) === 'none' ? null : configPort(dir)
+  const found = lookUserDir(dir) // 번호를 받았어도 본다 — 남의 폴더 · 더 새 버전의 폴더면 여기서 멈춘다 (docs/spec/spec-folder-layout.md)
+  if (given === undefined) return found === 'none' ? null : configPort(dir)
   const port = portOf(given)
   if (port === null) throw new DbStop('MADELEINE_PORT는 1024 ~ 65531의 정수여야 한다 → 변수를 지우고 자료 폴더의 config.json에 적는다')
   return port

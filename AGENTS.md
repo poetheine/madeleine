@@ -14,29 +14,27 @@ Answer in the language the person uses. Read [docs/concepts.md](docs/concepts.md
 | What | Where |
 |---|---|
 | The person's data | `~/.madeleine`, or the folder in `MADELEINE_DATA_DIR`. Outside this repository |
-| Their home cards | `~/.madeleine/home/<persona>.json` (`ceo`, `writer`, `parent`) |
-| Their situations (what they are doing now) | `~/.madeleine/situations/<id>.json`. The home cards of one are in `home/<id>.json`, its document in `my-documents/<id>.md` |
+| Their home cards | `~/.madeleine/home/<persona>.json` (`ceo`, `writer`, `parent`, or the id of one they made) |
+| Personas they made (a role) and situations (what they are doing now) | `~/.madeleine/personas/<id>.json`, `~/.madeleine/situations/<id>.json`. The home cards of one are in `home/<id>.json`, the document of a situation in `my-documents/<id>.md` |
 | The default homes and pages | `schemas/pages/`. Updates change these files. Do not edit them for one person's wish |
 | Rules for cards, with examples | `schemas/README.md` (in Korean) |
-| Web app, API, writing app | `apps/core`, `apps/core-api`, `apps/gliam` |
-| Shared parts | `packages/` |
+| Web app, API, writing app, shared parts | `apps/core`, `apps/core-api`, `apps/gliam`, `packages/` |
 | Pages for people | `docs/` |
 
 ## Commands
 
 - `pnpm install`, then `pnpm start`: the app on http://127.0.0.1:19130
-- `pnpm api:dev` and `pnpm core:dev`: for working on the code, with a database of its own
-- `pnpm typecheck`, `pnpm test`, `pnpm schema:check`: checks
+- For working on the code: `pnpm api:dev` and `pnpm core:dev`, with a database of its own, and the checks `pnpm typecheck`, `pnpm test`, `pnpm schema:check`
 
 ## Rules that protect the person's data
 
 - Never open or edit `~/.madeleine/db` or `db-dev` yourself, even when the app is stopped. If two programs open it, writes can disappear without an error. Copying the folder as a backup is fine, but only after the app has stopped.
 - Never delete or recreate the data folder to fix a problem. Stop and say what you saw.
-- Do not read `~/.madeleine/my-documents` or the person's memos unless they ask you to in this conversation.
-- Situations: `~/.madeleine/situations/<id>.json`. The name says what the person is doing now. Read or change one only when they ask in this conversation. Make a new id as `s-` plus six random letters or digits, never from the name.
+- Do not read `~/.madeleine/my-documents`, the person's memos or the bookshelf unless they ask you to in this conversation. Do not put titles or notes of books in a web search unless they ask for that.
+- Personas they made and situations: the names say who the person is and what they are doing now. Read or change one of these files only when they ask in this conversation. Make a new id as `p-` plus eight (persona) or `s-` plus six (situation) random letters or digits, never from the name.
+- Never change or delete `~/.madeleine/layout.json`, even to get past an error. It keeps an older version from opening a newer folder.
 - Do not read or change `.confirmed` and `.backups` inside `~/.madeleine/home`. They belong to the person.
 - Call the API only with `pnpm -s api <METHOD> <path> [JSON | -]`. It reads the agent key and sends it to `127.0.0.1` for you. Do not open, print or copy the files in the data folder's `keys/`, and do not put a key or a `#k=` address in a command, a message or a file. A 401 means the app is off or the keys were reset: tell the person and do not look for the key. A 403 means the route is for the screen only: stop, and do not imitate a browser with headers. Write only what the person asked for.
-- The bookshelf lists what the person reads. Read it only when they ask, and do not put titles or notes from it in a web search unless they ask for that.
 - A file of choices for a book (`dashboard` in `books.json`, shape in `docs/gliam.md`) asks the person to decide. You may write questions and suggest one answer. Set `settled` and `answer` only from what the person told you.
 - Session records (`/api/agents/sessions`) hold the person's conversations. Do not read them unless the person asks you to. Session folders change only from the screen; the agent key can read them but gets 403 on changes.
 - Do not open `.env.local` or print its values. If you need to know whether a name is set, ask the person.
@@ -48,11 +46,15 @@ Answer in the language the person uses. Read [docs/concepts.md](docs/concepts.md
 - **Do it:** the one thing the person asked for, when it can be undone. Keep a copy of the file first, and end by saying how to undo it. If something cannot be undone, say so before you do it.
 - **Ask first:** deleting, hiding, overwriting, changing several things at once, installing, updating, going back to a backup (`pnpm restore`), and sending anything outside this computer.
 
+## When the person asks to update
+
+1. Run only `git fetch`. Say what is new (`git log HEAD..origin/main`), whether the database changes (it does if `git diff --stat HEAD...origin/main -- packages/db/migrations` prints anything, and older versions cannot open the data afterwards), and whether the update touches code the person changed (`git status --short`, `git log origin/main..HEAD`).
+2. Have the app stopped, then copy the whole data folder under a new name. `db-backups` in it holds only the database, so it is not enough.
+3. After a yes: `git pull`, `pnpm install`, `pnpm start`. Then check that the app prints its address, and ask the person to look at their home.
+4. If a step fails, stop. Do not delete, reset or try again. Say what you saw and how to go back (`docs/faq.md`, "I want to go back after an update").
+
 ## Roles and skills
 
-Start with `.agents/roles/team-leader.md` when the person is new here or asks what this is. For changes to the code, follow `.agents/roles/fullstack-engineer.md`.
-
-| When | Read and follow |
-|---|---|
-| Installing, starting, or it does not start | `.agents/skills/madeleine-first-run/SKILL.md` |
-| Adding or changing a card on the home | `.agents/skills/madeleine-home-card/SKILL.md` |
+- The person is new here, or asks what this is: `.agents/roles/team-leader.md`. Changes to the code: `.agents/roles/fullstack-engineer.md`.
+- Installing, starting, or it does not start: `.agents/skills/madeleine-first-run/SKILL.md`
+- Adding or changing a card on the home: `.agents/skills/madeleine-home-card/SKILL.md`

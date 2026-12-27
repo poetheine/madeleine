@@ -5,13 +5,16 @@
 **자료를 들여오지 않고, 있는 자리를 가리켜 다시 찾는 로컬 우선(local-first) 작업 공간입니다.** React 웹 앱과 Hono API가 `127.0.0.1`에서 돌고, 데이터는 PGlite와 내 파일에 있습니다.
 
 - **다시 찾을 것을 한곳에** — 주소와 키워드를 저장하면 홈의 카드에 모입니다.
+- **맡은 역할마다 홈 하나** — 페르소나를 바꾸면 카드와 메뉴와 메모가 함께 바뀝니다. [내 것을 만들 수도 있습니다](docs/ko/personas.md).
 - **하던 일 하나에 필요한 것만** — 상황을 만들어 링크와 키워드를 담고, 끝나면 치워 둡니다.
 - **책을 쓰는 자리 Gliam** — 글 목록과 인물 · 장소 · 장면 자료를 내 파일 그대로 놓고 봅니다.
 - **화면은 JSON 파일** — 카드를 끌어 옮겨도, 파일을 직접 고쳐도 같은 파일이 바뀝니다.
 
 **아직 이른 버전입니다.** 화면의 글은 아직 한국어뿐입니다. 주로 macOS에서 확인했습니다. Windows에서는 설치와 실행, 껐다 켠 뒤에도 자료가 남는 것을 확인했습니다. Linux는 아직 시험하지 않았습니다.
 
-**문서**: [시작하기](docs/ko/get-started.md) · [에이전트로부터 시작하기](docs/ko/start-with-an-agent.md) · [개념](docs/ko/concepts.md) · [내 자료가 있는 곳](docs/ko/your-data.md) · [다른 편집기로 고치기](docs/ko/other-editors.md) · [상황](docs/ko/situations.md) · [홈 카드](docs/ko/home-cards.md) · [Gliam](docs/ko/gliam.md) · [책장](docs/ko/bookshelf.md) · [UI 라이브러리 섞어 쓰기](docs/ko/mixing-ui-libraries.md) · [자주 묻는 것](docs/ko/faq.md)
+**시작한 지 얼마 안 되어 아직 자주 바뀝니다.** 데이터베이스의 모양도, 홈과 페르소나와 상황을 적어 두는 파일의 형식도 바뀔 수 있습니다. 새 버전이 저절로 받아지게 해 두지 말고, [무엇이 바뀌는지 먼저 보고](docs/ko/faq.md#업데이트하기-전에-무엇이-바뀌는지-보려면) `~/.madeleine` 폴더를 복사해 둔 뒤에 받기를 권합니다.
+
+**문서**: [시작하기](docs/ko/get-started.md) · [에이전트로부터 시작하기](docs/ko/start-with-an-agent.md) · [개념](docs/ko/concepts.md) · [내 자료가 있는 곳](docs/ko/your-data.md) · [다른 편집기로 고치기](docs/ko/other-editors.md) · [페르소나](docs/ko/personas.md) · [상황](docs/ko/situations.md) · [홈 카드](docs/ko/home-cards.md) · [Gliam](docs/ko/gliam.md) · [책장](docs/ko/bookshelf.md) · [UI 라이브러리 섞어 쓰기](docs/ko/mixing-ui-libraries.md) · [자주 묻는 것](docs/ko/faq.md)
 
 ## 기술 스택
 
@@ -78,6 +81,7 @@ pnpm start
 | `sets/` | 인물 · 장소 · 장면 노트. 마크다운이라 Obsidian에서도 열립니다 |
 | `my-documents/` | 앱에서 쓰는 문서(`my-context.md` 등). 저장하기 직전의 글은 `my-documents-backups/`에 열 개까지 남습니다 |
 | `home/` | 내가 고친 홈 카드 |
+| `personas/` | 내가 만든 페르소나의 이름과 배지와 색 |
 | `situations/` | 내가 만든 상황의 이름과 배지 |
 | `config.json` | 설정. 없어도 됩니다 |
 
@@ -100,7 +104,7 @@ pnpm start
 ### 백업 · 업데이트 · 지우기
 
 - **백업**: 앱을 끈 뒤 `~/.madeleine`을 통째로 복사해 둡니다. 앱이 알아서 매일 백업하지는 않습니다.
-- **업데이트**: `git pull` → `pnpm install` → `pnpm start`. 새 판이 데이터베이스의 모양을 바꿀 때만 그 앞의 모습을 저절로 남깁니다(최근 셋). 바뀐 자료는 옛 판으로 열리지 않습니다. 돌아가려면 [프로그램과 자료를 함께 되돌립니다](docs/ko/faq.md#업데이트한-뒤-되돌리고-싶습니다). `pnpm restore`로 되돌아가는 것은 `db/`뿐입니다.
+- **업데이트**: [먼저 보고 복사한 뒤](docs/ko/faq.md#업데이트하기-전에-무엇이-바뀌는지-보려면) `git pull` → `pnpm install` → `pnpm start`. 새 판이 데이터베이스의 모양을 바꿀 때만 그 앞의 모습을 저절로 남깁니다(최근 셋). 바뀐 자료는 옛 판으로 열리지 않습니다. 돌아가려면 [프로그램과 자료를 함께 되돌립니다](docs/ko/faq.md#업데이트한-뒤-되돌리고-싶습니다). `pnpm restore`로 되돌아가는 것은 `db/`뿐입니다.
 - **지우기**: 받은 폴더와 `~/.madeleine`을 지웁니다. 다른 곳에 설치되는 것은 없습니다.
 
 ## 책 쓰기: Gliam
@@ -135,7 +139,7 @@ pnpm start
 }
 ```
 
-홈을 새로 고치면 카드가 나타나고, 화면 밖에서 고친 카드이니 맞는지 한 번 확인해 달라고 묻습니다. 내 파일은 기본 카드 위에 덮이므로 업데이트해도 바뀌지 않습니다. 틀린 카드는 제자리에 까닭을 보이고 나머지는 그대로 그려집니다. 쓸 수 있는 칸은 [schemas/README.md](schemas/README.md)에 있고, `pnpm schema:check`가 틀린 곳을 짚어 줍니다.
+켜 둔 홈에 2초쯤 안에 카드가 나타나고, 화면 밖에서 고친 카드이니 맞는지 한 번 확인해 달라고 묻습니다. 내 파일은 기본 카드 위에 덮이므로 업데이트해도 바뀌지 않습니다. 틀린 카드는 제자리에 까닭을 보이고 나머지는 그대로 그려집니다. 쓸 수 있는 칸은 [schemas/README.md](schemas/README.md)에 있고, `pnpm schema:check`가 틀린 곳을 짚어 줍니다.
 
 **페르소나**(CEO · 작가 · 부모)는 이런 선언의 묶음입니다. 바꾸면 셸은 그대로 있고 선언만 바뀝니다.
 

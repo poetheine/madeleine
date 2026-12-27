@@ -5,13 +5,16 @@
 **A local-first workspace that points at things where they are, so you can find them again, instead of importing them.** A React web app and a Hono API run on `127.0.0.1`. The data is in PGlite and in your own files.
 
 - **One place to find things again.** Save URLs and keywords, and they gather on the cards of your home.
+- **A home for each role you play.** Change persona, and the cards, the menu and the memos change. You can [make your own](docs/personas.md).
 - **Only what one piece of work needs.** Make a situation, put links and keywords in it, and put it away when you are done.
 - **Gliam, a place to write a book.** See the list of posts next to your characters, places and scenes, straight from your own files.
 - **Screens are JSON files.** Drag a card or edit the file by hand: the same file changes.
 
 **This is an early version.** The screens are in Korean only for now. It is checked mainly on macOS. On Windows we have checked that it installs, starts, and keeps your data after a restart. Linux is untested.
 
-**Docs:** [Get started](docs/get-started.md) · [Start with an agent](docs/start-with-an-agent.md) · [Ideas](docs/concepts.md) · [Where your data lives](docs/your-data.md) · [Other editors](docs/other-editors.md) · [Situations](docs/situations.md) · [Home cards](docs/home-cards.md) · [Gliam](docs/gliam.md) · [Bookshelf](docs/bookshelf.md) · [Mixing UI libraries](docs/mixing-ui-libraries.md) · [FAQ](docs/faq.md)
+**It is young, and things still change**, including the shape of the database and the files it keeps for homes, personas and situations. We suggest that you do not let it update by itself. Before you take a new version, [see what it changes](docs/faq.md#see-what-changes-before-you-update) and copy your `~/.madeleine` folder.
+
+**Docs:** [Get started](docs/get-started.md) · [Start with an agent](docs/start-with-an-agent.md) · [Ideas](docs/concepts.md) · [Where your data lives](docs/your-data.md) · [Other editors](docs/other-editors.md) · [Personas](docs/personas.md) · [Situations](docs/situations.md) · [Home cards](docs/home-cards.md) · [Gliam](docs/gliam.md) · [Bookshelf](docs/bookshelf.md) · [Mixing UI libraries](docs/mixing-ui-libraries.md) · [FAQ](docs/faq.md)
 
 ## Tech stack
 
@@ -78,6 +81,7 @@ Everything is in a hidden folder in your home folder, **`~/.madeleine`**. **Dele
 | `sets/` | notes on characters, places and scenes. They are Markdown, so Obsidian opens them too |
 | `my-documents/` | documents you write in the app, such as `my-context.md`. The version before each save goes to `my-documents-backups/` (the last ten) |
 | `home/` | the home cards you changed |
+| `personas/` | the names, badges and colors of the personas you made |
 | `situations/` | the names and badges of the situations you made |
 | `config.json` | settings, optional |
 
@@ -100,7 +104,7 @@ Write only the fields you need in `~/.madeleine/config.json`, and start again.
 ### Back up, update, remove
 
 - **Back up:** stop the app, then copy the whole `~/.madeleine` folder. The app does not make regular backups by itself.
-- **Update:** `git pull`, `pnpm install`, `pnpm start`. Only when a new version changes the shape of the database does it keep a copy of the state before (the last three). Changed data does not open in an older version. To go back, [take the program and the data back together](docs/faq.md#i-want-to-go-back-after-an-update). `pnpm restore` restores `db/` only.
+- **Update:** [look and copy first](docs/faq.md#see-what-changes-before-you-update), then `git pull`, `pnpm install`, `pnpm start`. Only when a new version changes the shape of the database does it keep a copy of the state before (the last three). Changed data does not open in an older version. To go back, [take the program and the data back together](docs/faq.md#i-want-to-go-back-after-an-update). `pnpm restore` restores `db/` only.
 - **Remove:** delete the cloned folder and `~/.madeleine`. Nothing is installed anywhere else.
 
 ## Writing a book: Gliam
@@ -135,7 +139,7 @@ The cards of the home are declared in JSON. Put this in `~/.madeleine/home/ceo.j
 }
 ```
 
-Reload the home, and the card appears. Because it was changed outside the screen, the app asks you to confirm it once. Your file is laid over the default cards, so an update does not change it. A card with an error shows the reason in its own place, and the rest is still drawn. The fields you can use are in [schemas/README.md](schemas/README.md) (in Korean), and `pnpm schema:check` points at mistakes.
+The card appears on the open home within a couple of seconds. Because it was changed outside the screen, the app asks you to confirm it once. Your file is laid over the default cards, so an update does not change it. A card with an error shows the reason in its own place, and the rest is still drawn. The fields you can use are in [schemas/README.md](schemas/README.md) (in Korean), and `pnpm schema:check` points at mistakes.
 
 A **persona** (CEO, writer, parent) is a set of these declarations. Switching persona swaps the declarations and keeps the shell.
 

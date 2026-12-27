@@ -10,6 +10,13 @@
    둘을 다 두면 옮긴 제목이 머리 + 52px 아래에 서고, 셈은 52px까지만 "지금 절"로 봐 조금만 밀어도 앞 절로 돌아간다 (2026-12-08 잼) */
 html:has(.docs-page) { scroll-padding-top: 0; }
 .docs-page > article :is(h1, h2, h3, h4, h5, h6)[id] { scroll-margin-top: calc(var(--app-top) + var(--space-5)); }
+.docs-page > article p[id] { scroll-margin-top: calc(var(--app-top) + var(--space-5)); } /* 원문의 자리표 (../anchors.ts) */
+.docs-page > article p[id]:empty { margin: 0; }
+/* 자리표가 절 앞에 홀로 서면 위 여백을 자리표가 가진다 → 옮긴 절의 제목이 제목 고리와 같은 높이에 서고 목차도 그 절을 가리킨다 */
+.docs-page > article p[id]:empty:has(+ h2) { margin-top: var(--page-x); }
+.docs-page > article p[id]:empty + h2 { margin-top: 0; }
+.docs-drawn { margin: 0 0 var(--space-4); color: var(--muted); font-size: var(--font-sm); } /* 원문의 쪽 위 한 줄 (Layout.tsx DRAWN) */
+.docs-drawn:empty { display: none; }
 .docs-page > article h1 { margin: 0 0 var(--space-5); font-size: var(--font-xl); }
 .docs-page > article h2 { margin: var(--page-x) 0 var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); font-size: var(--font-lg); }
 .docs-page > article a { color: var(--accent); }
@@ -89,6 +96,6 @@ html:has(.docs-page) { scroll-padding-top: 0; }
 .signals .is-retracted { text-decoration: line-through; color: var(--muted); }
 
 /* 틀 안 (theme/index.ts data-docs-framed): 셸과 문서 목록을 감춘다. 목차는 넓을 때만 서는 규칙 그대로. 검색 창은 body에 서므로 ⌘K는 그대로 열린다 */
-:root[data-docs-framed]:has(.shell) { --app-top: 0px; --app-bottom: 0px; --rightside-w: 0px; --sidebar-w: 0px; }
+:root[data-docs-framed]:has(.shell) { --app-top: 0px; --shell-bottom: 0px; --rightside-w: 0px; --sidebar-w: 0px; }
 :root[data-docs-framed] :is(.app-header, .shell-status, .widget-bar, .widget-drawer, .shell > .nav, .shell > .side-panel) { display: none; }
 :root[data-docs-framed] .shell { grid-template-columns: minmax(0, 1fr); }

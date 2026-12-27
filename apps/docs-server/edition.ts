@@ -2,7 +2,7 @@
 // 설정(Node)과 테마(브라우저)가 함께 읽으므로 값만 둔다 (Node의 것을 부르지 않는다)
 import type { IconName } from '@madeleine/icons'
 
-// 활동 막대의 고리 하나. to: 위 목록이면 그 언어의 뿌리에서 본 자리('' = 그 언어의 첫 쪽, 'faq' = …/faq), 아래 목록이면 문서 밖의 주소 그대로
+// 활동 막대의 고리 하나. to: 위 목록이면 그 언어의 뿌리에서 본 자리('' = 그 언어의 첫 쪽, 'faq' = …/faq. '/'로 시작하면 주소 그대로), 아래 목록이면 문서 밖의 주소 그대로
 export type DocsNavItem = { key: string; to: string; label: string; icon: IconName; end?: boolean }
 
 // 언어마다 다른 화면 글
@@ -30,11 +30,17 @@ export type DocsEdition = {
   locales: readonly DocsLocale[]
   // 옆 패널 첫 묶음의 차례: 글 이름(확장자 없이). 여기 없는 글은 뒤에 이름 차례로
   order: readonly string[]
-  // 첫 묶음 뒤의 묶음: 글 폴더 안의 폴더와 이름. 폴더가 없거나 비면 빠진다
-  groups: readonly { dir: string; text: string; collapsed?: boolean }[]
+  // 첫 묶음 뒤의 묶음: 글 폴더 안의 폴더와 이름. 폴더가 없거나 비면 빠진다. recent = 이름이 뒤인 것(최근 날짜)이 위
+  groups: readonly { dir: string; text: string; collapsed?: boolean; recent?: boolean }[]
   terms: boolean // 만드는 사람의 말(상태바의 주소 주인 · 쪽 파일 자리 · 페르소나 id)을 보인다
   cover: boolean // 갈무리 보기를 켜 둔 동안 문서를 덮는다
+  // 책의 원문: 지금 있는 글의 목록에 든 것만 싣고(scripts/site-books.mjs), 자리표를 문단의 id로 읽고(.vitepress-react/anchors.ts), 첫 묶음을 장의 수로 세우고, 쪽 위에 뽑은 때를 적는다(drawn.ts)
+  draft?: true
 }
+
+// 책의 줄. 우리 문서의 표(sites.ts SITES)와 따로다 — 이름을 대고 부를 때만 짓는다. 사이트로 펴는 것은 books.ts
+// dir: 원고 폴더 안에서 그 책의 자리 · src: 책 폴더 안에서 글의 자리. 맨 위의 글과 edition.groups에 적은 폴더만 싣는다 (적지 않은 폴더는 쪽 · 목차 · 색인 어디에도 없다)
+export type DocsBook = { id: string; dir: string; sites: readonly { place: 'desk' | 'draft'; src: string; edition: DocsEdition }[] }
 
 export const DOCS_EDITION: DocsEdition = {
   locales: [
@@ -97,8 +103,11 @@ export const DOCS_EDITION: DocsEdition = {
       },
     },
   ],
-  order: ['get-started', 'start-with-an-agent', 'concepts', 'your-data', 'situations', 'bookshelf', 'other-editors', 'sessions', 'home-cards', 'gliam', 'mixing-ui-libraries', 'start-at-login', 'faq'],
+  order: ['get-started', 'start-with-an-agent', 'concepts', 'your-data', 'personas', 'situations', 'bookshelf', 'other-editors', 'sessions', 'home-cards', 'gliam', 'mixing-ui-libraries', 'start-at-login', 'faq'],
   groups: [],
   terms: false,
   cover: false,
 }
+
+// 이 판에는 책의 줄이 없다
+export const BOOKS: readonly DocsBook[] = []

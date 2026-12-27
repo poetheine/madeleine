@@ -7,6 +7,8 @@ import { CommonPage } from '@/pages/schema-page'
 import { SettingsPage } from '@/pages/settings'
 import { SituationsPage } from '@/pages/situations'
 import { TrashPage } from '@/pages/trash'
+import { PUBLIC_EDITION } from '@/shared/config/notice'
+import { setAsksBrunch, useAsksBrunch } from '@/shared/outside'
 import { HAS_PRIMEUI } from '@madeleine/foundry/lib'
 import { resolveActivity, setStartInFocus, useStartInFocus, type PersonaDef } from '@madeleine/foundry/persona'
 import { APPS } from './apps'
@@ -36,6 +38,9 @@ const KEYWORD_SIDE = [
   { label: '키워드', items: [{ path: 'keywords', label: '모든 키워드' }] },
   { label: '링크', items: [{ path: 'links', label: '모든 링크' }] },
 ]
+
+// 브런치 링크를 열기 전의 물음을 끄고 켜는 항목. 받은 사람의 판에만 선다 — 이 저장소에서는 늘 묻는다
+const BRUNCH_CHECK = PUBLIC_EDITION ? [{ key: 'brunch-ask', icon: 'external-link' as const, label: '브런치 링크를 열기 전에 묻기', useOn: useAsksBrunch, set: setAsksBrunch }] : []
 
 const shellOnly = (p: PersonaDef) => p.contentReady === false // 껍데기만 있는 페르소나 (트레이더 · 직장인 · 선생님 · 학생 · 엄마 · 아빠)
 
@@ -68,7 +73,7 @@ export const ALWAYS = {
       { id: 'root', path: '/', name: '들어오는 자리', element: ({ goes }) => <EntrancePage goes={goes} />, shell: false, why: '곧바로 지금 페르소나의 홈으로 넘긴다 (?go=<공통 화면 이름>이면 그 화면)', bare: true, via: ['주소로', '문서 사이트의 고리 (?go=)'], source: `${PAGES}/entrance` },
     ],
     // 홈이 시작하는 모습 — 어느 판에나 있는 홈의 것이라 빠질 수 있는 묶음에 두지 않는다
-    pieces: { gearChecks: [{ key: 'home-start', icon: 'home', label: '홈을 집중 모드로 시작', useOn: useStartInFocus, set: setStartInFocus }] },
+    pieces: { gearChecks: [{ key: 'home-start', icon: 'home', label: '홈을 집중 모드로 시작', useOn: useStartInFocus, set: setStartInFocus }, ...BRUNCH_CHECK] },
   },
   // docs/spec/spec-memo-page.md, 이슈 #27. 옆 패널을 두지 않는다: 좁은 창에서는 본문 위로 올라가 칸을 화면 밖으로 민다
   memo: {
@@ -91,7 +96,7 @@ export const ALWAYS = {
   },
   // docs/spec/spec-persona-admin.md
   personas: {
-    screens: [{ id: 'personas', path: '<앱>/<Lens>/personas', name: '페르소나 관리', element: <PersonaAdminPage />, gear: { icon: 'users', order: 20 }, source: `${PAGES}/personas` }],
+    screens: [{ id: 'personas', path: '<앱>/<Lens>/personas', name: '페르소나 관리', element: <PersonaAdminPage folders={EDITION.sessionFolders} />, gear: { icon: 'users', order: 20 }, source: `${PAGES}/personas` }],
   },
   // docs/plan/plan-labels.md 7절, 이슈 #89 — 첫 칸은 레이블. 이름은 #76 정할 것 1의 답에 맞춰 바꾼다
   settings: {

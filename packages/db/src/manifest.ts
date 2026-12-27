@@ -1,7 +1,7 @@
 // 매니페스트 ⇄ DB (명세 6절). 들여오기는 한 트랜잭션: 그 책의 묶음 · 글을 지우고 다시 넣는다 (1단계에서 DB는 사본)
 import { existsSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { asc, eq } from 'drizzle-orm'
+import { asc, eq, sql } from 'drizzle-orm'
 import { checkManifest, ImportStop, MANIFEST_MAX } from './book-check.ts'
 import type { BookPlaces } from './book-places.ts'
 import type { Db } from './client.ts'
@@ -169,16 +169,16 @@ export async function exportManifest(db: Db, bookId: string) {
   return fromRow(m, MANIFEST_FIELDS, { groups: outGroups })
 }
 
-// 책마다 DB 사본의 상태: 들여온 시각 · 파일과 같은지
+// 책마다 DB 사본의 상태: 들여온 시각 · 파일과 같은지 · 세트를 쓰지 않는다고 적었는지(맨 위 칸 "set": false — 다른 값은 없는 것과 같다, 이슈 #218)
 export async function manifestStates(db: Db, list: BookAt[]) {
-  const rows = await db.select({ bookId: manifests.bookId, importedAt: manifests.importedAt, sourceHash: manifests.sourceHash }).from(manifests)
-  const states: Record<string, { importedAt: string; fresh: boolean; hash: string }> = {}
+  const rows = await db.select({ bookId: manifests.bookId, importedAt: manifests.importedAt, sourceHash: manifests.sourceHash, noSet: sql<boolean | null>`(${manifests.extra} -> 'set')::text = 'false'` }).from(manifests)
+  const states: Record<string, { importedAt: string; fresh: boolean; hash: string; noSet?: true }> = {}
   for (const r of rows) {
     // 풀지 않고 지문만 견준다 — 손으로 고치다 틀린 파일 하나에 책 목록 전체가 서지 않게
     const book = list.find((b) => b.row.id === r.bookId)
     if (!book) continue // 목록에서 뺐거나 지금 읽는 폴더에 없는 책 — 사본은 남아 있다
     const file = readBookFile(r.bookId, book.row.manifest, MANIFEST_MAX, book.dir)
-    states[r.bookId] = { importedAt: r.importedAt.toISOString(), fresh: file.ok && hashOf(file.text) === r.sourceHash, hash: r.sourceHash }
+    states[r.bookId] = { importedAt: r.importedAt.toISOString(), fresh: file.ok && hashOf(file.text) === r.sourceHash, hash: r.sourceHash, ...(r.noSet && { noSet: true as const }) }
   }
   return states
 }

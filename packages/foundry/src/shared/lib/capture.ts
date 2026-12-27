@@ -1,6 +1,7 @@
 // 갈무리 보기의 순수한 부분 (이슈 #103, docs/plan/plan-capture-safe.md 7절 걸음 1 ~ 3 · 13절 정한 것). React · 화면을 모른다 — 시험이 바로 읽는다.
 // 켬 값 · 기억은 shared/lib/mock.tsx(MockProvider), 단추 · 표지 · 주소창은 features/capture-view
 import { browserKey } from '@madeleine/browser-keys'
+import { isMyPersonaId } from '@schemas/my-persona-schema'
 import { looksLikeSituation, SITUATION_APP } from '@schemas/situation-schema'
 
 // ── 기억 (정한 것 3: 기본 끔 · 켜면 이 브라우저에 기억 · 다른 탭도 따라옴) ──
@@ -57,12 +58,12 @@ export const HIDDEN_TEXT = '갈무리 보기에서 숨김'
 
 // ── 촬영용 주소 (정한 것 7 (가)): 식별자가 든 주소 → 그 화면 묶음의 첫 주소. 바꿀 것이 없으면 null ──
 // 주소 규칙 /<앱>/<Lens>/<Page>/… (docs/plan/plan-route-rule.md 6절): 앞머리가 몇 칸이든 가장 앞에 나온 이름에서 자른다 — 그 뒤의 칸에 식별자가 든다.
-// 책 · 글(<앞머리>/books/<id>…) → <앞머리>/books · 묶음(<앞머리>/brunch/<slug>) → <앞머리>/brunch · 세트(<앞머리>/set/<이름>…) → <앞머리>/set · 세션(<앞머리>/sessions/<등록 이름>/<id>) → <앞머리>/sessions.
+// 책 · 글(<앞머리>/books/<id>…) → <앞머리>/books · 묶음(<앞머리>/brunch/<slug>) → <앞머리>/brunch · 작품(<앞머리>/works/<폴더 이름>…) → <앞머리>/works · 세트(<앞머리>/set/<이름>…) → <앞머리>/set · 세션(<앞머리>/sessions/<등록 이름>/<id>) → <앞머리>/sessions.
 // 문서(<앞머리>/document/<이름>)는 목록 화면이 없어 → <앞머리> (그 Lens의 홈으로 간다).
 // 이름들을 한 식으로 보는 까닭: 뒤 칸에 다른 이름이 들어도(등록 이름이 books인 세션 …) 가장 앞의 것에서 잘라 뒤 칸을 남기지 않는다
 // 라우터처럼 본다: 대소문자를 가리지 않고(i), 칸마다 퍼센트를 푼 뒤에 견준다 — 손으로 친 `Books` · `%62ooks`도 그 화면이 열리므로 (security-route-rule RT1). 푼 칸 안의 `/`는 다시 `%2F`로 둔다
 const RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
-  [/^(.*?)\/(books|brunch|set|sessions|document)\/./i, (m) => (m[2].toLowerCase() === 'document' ? m[1] : `${m[1]}/${m[2].toLowerCase()}`)],
+  [/^(.*?)\/(books|brunch|works|set|sessions|document)\/./i, (m) => (m[2].toLowerCase() === 'document' ? m[1] : `${m[1]}/${m[2].toLowerCase()}`)],
 ]
 
 const decodeSegments = (pathname: string) =>
@@ -77,10 +78,10 @@ const decodeSegments = (pathname: string) =>
     })
     .join('/')
 
-// 상황 아래의 주소(/cns/<상황 id>…)는 id째 가린다 (docs/security/security-situations.md SI9). 다른 규칙보다 먼저 — 문서 주소가 앞머리를 남긴다
+// 상황 아래의 주소(/cns/<상황 id>…)는 id째 가린다 (docs/security/security-situations.md SI9). 사용자가 만든 페르소나도 (docs/security/security-persona-create.md PC9). 다른 규칙보다 먼저 — 문서 주소가 앞머리를 남긴다
 export function situationCover(pathname: string): string | null {
   const [, app, lens = ''] = decodeSegments(pathname).toLowerCase().split('/')
-  return app === SITUATION_APP && looksLikeSituation(lens) ? `/${SITUATION_APP}` : null
+  return app === SITUATION_APP && (looksLikeSituation(lens) || isMyPersonaId(lens)) ? `/${SITUATION_APP}` : null
 }
 
 export function captureAddress(pathname: string): string | null {

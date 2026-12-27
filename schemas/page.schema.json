@@ -129,6 +129,10 @@
           "options": {
             "oneOf": [
               {
+                "const": "personas",
+                "description": "켠 페르소나 모두 (만든 페르소나까지). 화면이 채운다. checkbox-group에만"
+              },
+              {
                 "type": "array",
                 "items": {
                   "type": "object",

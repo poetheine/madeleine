@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Route, Routes, useLocation } from 'react-router'
+import { Route, Routes, useLocation, useNavigate } from 'react-router'
 import { looksLikeSituation, SITUATION_APP } from '@schemas/situation-schema'
-import { baseOf, LensAtProvider, rootOf, saveSituationId, useOwnPersona, usePersona, useRestored, withBase, type PersonaDef } from '@madeleine/foundry/persona'
+import { baseOf, forgetSituationId, LensAtProvider, rootOf, saveSituationId, useOwnPersona, useOwnUnread, usePersona, useRestored, withBase, type PersonaDef } from '@madeleine/foundry/persona'
 import { errorReason, useMock } from '@madeleine/foundry/lib'
 import { NoticeView, type Notice } from '@madeleine/shell'
 import { ALL_SITUATIONS, changeSituation, situationFrom, useSituations, type Situation } from '@/entities/situation'
@@ -69,12 +69,24 @@ function cached(make: (id: string) => PersonaDef) {
 }
 
 type Words = Pick<Notice, 'id' | 'icon' | 'title' | 'why'>
-const notice = (words: Words, own: PersonaDef, steps: Notice['steps'] = []): Notice => ({ ...words, place: 'body', steps: [...steps, { kind: 'link', to: own.home, label: `${own.label} 홈으로` }], lang: 'ko' })
+type Step = NonNullable<Notice['steps']>[number]
+const notice = (words: Words, out: Step, steps: Notice['steps'] = []): Notice => ({ ...words, place: 'body', steps: [...steps, out], lang: 'ko' })
+// 상황에서 나가는 길: 마지막 페르소나의 홈. 그 페르소나를 아직 모르면 `/` — 빌린 페르소나의 홈으로 보내면 기억이 바뀐다
+function useWayOut(): Step {
+  const own = useOwnPersona()
+  const unread = useOwnUnread()
+  const navigate = useNavigate()
+  const press = () => {
+    forgetSituationId()
+    navigate('/')
+  }
+  return unread ? { kind: 'button', label: '홈으로', press } : { kind: 'link', to: own.home, label: `${own.label} 홈으로` }
+}
 
 // 상황 아래의 화면 하나 — 목록에 있고 쓰는 중일 때만 화면을 그린다. 그 밖에는 화면을 그리지 않아 그 화면의 요청도 없다
 export function SituationScreen({ tools }: { tools: AppTools }) {
   const persona = usePersona()
-  const own = useOwnPersona()
+  const out = useWayOut()
   const all = useSituations()
   const { on } = useMock()
   const at = situationFrom(all, persona.id)
@@ -87,10 +99,10 @@ export function SituationScreen({ tools }: { tools: AppTools }) {
   useRestored(remember)
 
   if (at.state === 'loading') return <p className="muted" role="status">읽는 중…</p>
-  if (at.state === 'error') return <NoticeView notice={notice({ id: 'situations-failed', icon: 'info-circle', title: '상황의 목록을 읽지 못했다', why: errorReason(all.why, on) || undefined }, own, [{ kind: 'button', label: '다시 읽기', press: all.reload }])} />
-  if (at.state === 'away') return <Away situation={at.situation} own={own} />
-  if (at.state === 'missing') return <NoticeView notice={notice({ id: 'situation-missing', icon: 'map', title: '없는 상황이다', why: '지웠거나, 주소를 잘못 쳤다.' }, own, [{ kind: 'link', to: ALL_SITUATIONS, label: '모든 상황…' }])} />
-  const unknown = <NoticeView notice={notice({ id: 'lens-unknown', icon: 'map', title: '없는 주소입니다', why: '상황에는 이 화면이 없습니다.' }, own, [{ kind: 'link', to: persona.home, label: '상황의 홈으로' }])} />
+  if (at.state === 'error') return <NoticeView notice={notice({ id: 'situations-failed', icon: 'info-circle', title: '상황의 목록을 읽지 못했다', why: errorReason(all.why, on) || undefined }, out, [{ kind: 'button', label: '다시 읽기', press: all.reload }])} />
+  if (at.state === 'away') return <Away situation={at.situation} out={out} />
+  if (at.state === 'missing') return <NoticeView notice={notice({ id: 'situation-missing', icon: 'map', title: '없는 상황이다', why: '지웠거나, 주소를 잘못 쳤다.' }, out, [{ kind: 'link', to: ALL_SITUATIONS, label: '모든 상황…' }])} />
+  const unknown = <NoticeView notice={notice({ id: 'lens-unknown', icon: 'map', title: '없는 주소입니다', why: '상황에는 이 화면이 없습니다.' }, out, [{ kind: 'link', to: persona.home, label: '상황의 홈으로' }])} />
   return (
     <Routes>
       <Route index element={<tools.SchemaPage key={persona.id} persona={persona.id} route="" fallback={unknown} />} />
@@ -105,7 +117,7 @@ export function SituationScreen({ tools }: { tools: AppTools }) {
 }
 
 // 치워 둔 상황의 주소를 열었을 때. 다시 열면 그 자리에서 그 화면이 선다
-function Away({ situation, own }: { situation: Situation; own: PersonaDef }) {
+function Away({ situation, out }: { situation: Situation; out: Step }) {
   const { edit, reload } = useSituations()
   const { on } = useMock()
   const [why, setWhy] = useState('')
@@ -121,7 +133,7 @@ function Away({ situation, own }: { situation: Situation; own: PersonaDef }) {
         reload()
       },
     )
-  return <NoticeView notice={notice({ id: 'situation-away', icon: 'inbox', title: '치워 둔 상황이다', why: why || undefined }, own, [{ kind: 'button', label: '다시 열기', press: open }, { kind: 'link', to: ALL_SITUATIONS, label: '모든 상황…' }])} />
+  return <NoticeView notice={notice({ id: 'situation-away', icon: 'inbox', title: '치워 둔 상황이다', why: why || undefined }, out, [{ kind: 'button', label: '다시 열기', press: open }, { kind: 'link', to: ALL_SITUATIONS, label: '모든 상황…' }])} />
 }
 
 // 라우트 한 벌. 글자 그대로 적힌 주소(페르소나 · /cns/memo · /cns/situations · /cns/dev/…)와 페르소나의 앞머리 아래를 받는 것(/cns/trader/*)이 늘 먼저 맞는다 — 안의 화면을 바깥에 늘어놓으면 뒤의 것을 이긴다.

@@ -17,6 +17,7 @@ Madeleine points at your things where they are, so you can find them again, inst
 | | |
 |---|---|
 | [Where your data lives](./your-data.md) | One folder on your computer, backups, moving to another computer |
+| [Personas](./personas.md) | A home, a menu and memos for each role you play |
 | [Situations](./situations.md) | Only the links and keywords for one thing you are doing now |
 | [Bookshelf](./bookshelf.md) | A list of the books you read, and where your notes on them are |
 | [Edit your files with other tools](./other-editors.md) | Change the same files in other editors, safely |

@@ -6,7 +6,7 @@ import { errorReason, formatKst, isPublicPost, MASK, useMock } from '@madeleine/
 import { MockToggle } from '@madeleine/foundry/mock-toggle'
 import { CaptureHidden, DataTable, Loadable, ReadFailed, Reads, type Column } from '@madeleine/foundry/ui'
 import { BookNotices, HowToImport, STATUS_LABELS, useBooks, type BookList } from '../../../entities/book'
-import { SetCards, setsOfBook, useSets } from '../../../entities/character-set'
+import { SetCards, setsOfBook, useHidesSets, useSets } from '../../../entities/character-set'
 import { getDashboard, mockDashboard, postFinder, troubleOf, type Dashboard, type DashboardAnswer, type DashPost, type PostRef } from '../../../entities/dashboard'
 import { getManifest, groupId, isLocked, KIND_LABELS, mockManifest, postPath, type Manifest, type ManifestGroup, type ManifestPost } from '../../../entities/manifest'
 import { BRUNCH_BOOK } from '../../../shared/config'
@@ -72,6 +72,7 @@ function BookMain({ bookId }: { bookId: string }) {
   const closed = last.current?.closed
   const known = last.current?.books.find((b) => b.id === bookId)
   const bring = useBringIn(known ? [known] : [], reload, closed)
+  const hidesSets = useHidesSets(known && !!known.noSet, sets.state, bookId)
   const made = madeOf(useLocation().state)
   const navigate = useNavigate()
   const title = useRef<HTMLHeadingElement>(null)
@@ -135,7 +136,7 @@ function BookMain({ bookId }: { bookId: string }) {
                 {!reading && <Body bookId={bookId} d={d} m={m} />}
                 {!reading && manifest.state.status === 'ready' && !m && !d && <p className="muted">글 목록을 두면 여기에 나온다 — {book?.manifest ? <>매니페스트를 아직 DB로 들여오지 않았다 → <HowToImport shownId={shownId} /></> : <><code>books.json</code>의 <code>manifest</code> 칸에 매니페스트 파일 이름을 적는다</>}</p>}
                 <div className="bm-pair">
-                  <Section title="묶인 세트">{on ? <CaptureHidden what="세트 목록" /> : <><BoundSets bookId={bookId} state={sets.state} />{last.current && <div className="bm-more"><NewSet bookId={bookId} closed={closed} /></div>}</>}</Section>
+                  {(on || !hidesSets) && <Section title="묶인 세트">{on ? <CaptureHidden what="세트 목록" /> : <><BoundSets bookId={bookId} state={sets.state} />{last.current && <div className="bm-more"><NewSet bookId={bookId} closed={closed} /></div>}</>}</Section>}
                   {m && <Magazines bookId={bookId} m={m} />}
                 </div>
               </>

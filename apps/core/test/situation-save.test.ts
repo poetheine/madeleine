@@ -268,7 +268,7 @@ describe('친 주소', () => {
     expect(sent.at(-1)!.body.situationIds).toEqual([A])
     press($('[data-offer-undo]'))
     await until(() => said().includes('링크를 휴지통으로 옮겼다. 「봄」에서도 빠졌다'))
-    expect([sent.at(-2)?.path, ($('#x') as HTMLTextAreaElement).value].includes(URL_A)).toBe(true)
+    expect([sent.at(-2)?.path, ($('#x') as HTMLTextAreaElement).value]).toContain(URL_A)
   })
   it('끄면 다시 보고 담지 않은 채 저장한다. 다시 보는 동안 칸과 초점은 그대로이고 저장만 막힌다', async () => {
     await pad(A)

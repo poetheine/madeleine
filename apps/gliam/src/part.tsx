@@ -2,16 +2,19 @@
 // core의 실을 목록(apps/core/src/app/parts.ts)이 이 파일을 묶음 writer로 싣는다. core를 부르지 않는다 — 선언의 꼴은 foundry, core만 아는 페이지는 조립 뒤에 tools로 받는다
 import writerMessages from '@schemas/personas/writer.messages.json'
 import type { PageTools, PartOf, PlanShellPiece, ScreenChoice } from '@madeleine/foundry/part'
-import { messagesFrom, withBase, type PersonaDef, type ScopeItem } from '@madeleine/foundry/persona'
+import { messagesFrom, withBase, type Activity, type PersonaDef, type ScopeItem } from '@madeleine/foundry/persona'
 import { PUBLIC } from '@madeleine/db/user-folder'
 import { lazy } from 'react'
+import { useLocation } from 'react-router'
 import { BooksProvider } from './entities/book'
+import { watchWorks, worksOpen } from './entities/work'
 import { BookPage, PostCardsPage } from './pages/book'
 import { BookMainPage } from './pages/book-main'
 import { BooksPage } from './pages/books'
 import { BrunchPage } from './pages/brunch'
 import { PostPage } from './pages/post'
 import { SetPage } from './pages/set'
+import { LookPage, WorkPage, WorksPage } from './pages/works'
 import { WRITER_LENS, writerPath } from './shared/lens'
 import { writerHomeReads } from './widgets/writer-home'
 import { WriterSideBody } from './widgets/writer-side'
@@ -26,6 +29,33 @@ const WORKSPACES: ScopeItem[] = [
   { id: 'brunch', label: 'Brunch', note: '발행처 · 온라인', badge: 'b', to: writerPath('/brunch') },
 ]
 
+// 작업 공간 Works (이슈 #117, docs/security/security-gliam-works.md GW4): 줄 · 화면 · 요청이 개발 사이트의 화면에만 있다. 빌드와 공개판에서는 조각째 빠진다.
+// 줄은 서버가 열려 있다고 답한 뒤에만 선다 (lateScope). 화면의 주소로 바로 들어오면 답이 오기 전에도 Works 안이다
+const HERE = import.meta.env.DEV && !PUBLIC
+const WORKS: ScopeItem = { id: 'works', label: 'Works', note: '작품 · 영상과 그림', badge: 'W', to: writerPath('/works') }
+const SHOWN = [WORKS]
+const HIDDEN: ScopeItem[] = []
+const inWorks = (pathname: string) => HERE && (pathname === WORKS.to || pathname.startsWith(`${WORKS.to}/`))
+// Works 안에서는 "책" 활동의 이름만 "작품"이다 (고른 작업 공간의 첫 화면)
+function useWorksActivities(): Activity[] {
+  const works = inWorks(useLocation().pathname)
+  return works ? ACTIVITIES.map((a) => (a.to === undefined ? { ...a, label: '작품' } : a)) : ACTIVITIES
+}
+
+// 활동의 '/…'는 앞머리 뒤 (resolveActivity)
+const ACTIVITIES: Activity[] = [
+  { to: '/today', label: '오늘', icon: 'home', ready: true, end: true },
+  // to 없음 = 고른 작업 공간의 첫 화면. 세트는 책 안에 있다 (이슈 #162 걸음 1, docs/plan/plan-writing-environment.md 4-2절) — 책 밖의 세트 주소에서도 여기가 밝다
+  { label: '책', icon: 'book', ready: true, also: ['/set'] },
+  { to: '/library', label: '책장', icon: 'books', ready: true },
+  { to: '/manuscript', label: '원고', icon: 'file-edit', ready: false },
+  { to: '/preview', label: '미리보기', icon: 'eye', ready: false },
+  { to: '/team', label: '팀 보기', icon: 'sitemap', ready: false },
+  { to: '/collect', label: '브런치 수집', icon: 'cloud-download', ready: false },
+  { to: '/issues', label: '교정 이슈', icon: 'issue', ready: false },
+  { to: '/print', label: '인쇄 · PDF', icon: 'print', ready: false },
+]
+
 const writer: PersonaDef = withBase({
   ...WRITER_LENS,
   brand: 'Gliam',
@@ -36,20 +66,9 @@ const writer: PersonaDef = withBase({
   home: writerPath('/today'), // "오늘" = 페르소나 홈 (schemas/pages/writer/home.json, 이슈 #54). 책 목록은 <앞머리>/books 그대로
   homePaths: [writerPath('/today')],
   scope: { label: '작업 공간', items: WORKSPACES, addLabel: '작업 공간 더하기 (나중에, 설정에서)' },
-  scopeOf: (pathname) => WORKSPACES.find((w) => pathname === w.to || pathname.startsWith(`${w.to}/`)) ?? WORKSPACES[0],
-  // 활동의 '/…'는 앞머리 뒤 (resolveActivity)
-  activities: [
-    { to: '/today', label: '오늘', icon: 'home', ready: true, end: true },
-    // to 없음 = 고른 작업 공간의 첫 화면. 세트는 책 안에 있다 (이슈 #162 걸음 1, docs/plan/plan-writing-environment.md 4-2절) — 책 밖의 세트 주소에서도 여기가 밝다
-    { label: '책', icon: 'book', ready: true, also: ['/set'] },
-    { to: '/library', label: '책장', icon: 'books', ready: true },
-    { to: '/manuscript', label: '원고', icon: 'file-edit', ready: false },
-    { to: '/preview', label: '미리보기', icon: 'eye', ready: false },
-    { to: '/team', label: '팀 보기', icon: 'sitemap', ready: false },
-    { to: '/collect', label: '브런치 수집', icon: 'cloud-download', ready: false },
-    { to: '/issues', label: '교정 이슈', icon: 'issue', ready: false },
-    { to: '/print', label: '인쇄 · PDF', icon: 'print', ready: false },
-  ],
+  scopeOf: (pathname) => (inWorks(pathname) ? WORKS : undefined) ?? WORKSPACES.find((w) => pathname === w.to || pathname.startsWith(`${w.to}/`)) ?? WORKSPACES[0],
+  activities: ACTIVITIES,
+  ...(HERE && { useActivities: useWorksActivities, lateScope: { subscribe: watchWorks, items: () => (worksOpen() ? SHOWN : HIDDEN) } }),
   note: PUBLIC ? '원고 본문은 이 앱이 만들지도 고치지도 않는다 — 화면은 글 목록과 세트를 다룬다' : '화면은 원고를 읽기만 한다 — 고치는 일은 원고 저장소에서 한다',
   source: '코드 apps/gliam/src/part.tsx · 메시지 schemas/personas/writer.messages.json',
   messages: messagesFrom(writerMessages, 'schemas/personas/writer.messages.json'), // 메시지 줄: JSON 파일 (껍데기 스키마 쪽)
@@ -89,6 +108,14 @@ export default {
     { id: 'book-set', path: ['<앱>/<Lens>/books/:bookId/set/:name/:view', '<앱>/<Lens>/books/:bookId/set/:name'], name: '책의 세트', element: <SetPage />, via: ['옆 패널 (책 안)', '책의 세트 목록'], source: `${PAGES}/set` },
     { id: 'set', path: '<앱>/<Lens>/set', name: '세트 목록', element: <SetPage />, via: ['책 목록', '책의 세트 목록'], source: `${PAGES}/set` },
     { id: 'set-one', path: ['<앱>/<Lens>/set/:name/:view', '<앱>/<Lens>/set/:name'], name: '세트', element: <SetPage />, via: ['책 목록', '세트 목록'], source: `${PAGES}/set` },
+    // 작품 (이슈 #117): 개발 사이트에서만. captureReady를 적지 않는다 — 갈무리 보기에서는 덮개가 선다 (docs/security/security-gliam-works.md GW4)
+    ...(HERE
+      ? [
+          { id: 'works', path: '<앱>/<Lens>/works', name: '작품 목록', element: <WorksPage />, via: ['작업 공간 고르기'], source: `${PAGES}/works` },
+          { id: 'work', path: '<앱>/<Lens>/works/:work', name: '작품', element: <WorkPage />, via: ['옆 패널', '작품 목록'], source: `${PAGES}/works` },
+          { id: 'work-look', path: '<앱>/<Lens>/works/:work/look/:moment', name: '작품의 이야기와 영상', element: <LookPage />, via: ['옆 패널 (작품 안)', '작품 목록'], source: `${PAGES}/works` },
+        ]
+      : []),
     // "오늘" = 페르소나 홈 (schemas/pages/writer/home.json, docs/plan/plan-persona-home.md 13-3절). 정의의 pages를 켜지 않는다 — 휴지통이 "자기 것만"으로 바뀐다
     // 정의 파일이 그리는 화면은 core의 페이지라 조립 뒤의 tools로 받는다 (foundry PageTools)
     { id: 'writer-home', path: '<앱>/<Lens>/today', name: '작가 홈', element: ({ SchemaPage, EmptyPage }) => <SchemaPage persona="writer" route="" fallback={<EmptyPage title="오늘" app="작가" />} />, captureReady: true },

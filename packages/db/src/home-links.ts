@@ -15,8 +15,6 @@ export const readLinksOf =
   (ids) =>
     db.select({ id: links.id, url: links.url, origin: links.origin, deletedAt: links.deletedAt }).from(links).where(inArray(links.id, ids))
 
-const none = (why: string): HomeGo => ({ kind: 'none', why })
-
 // 링크 번호 → 갈 곳. 읽지 못하면 그 까닭 (홈은 그려진다)
 export async function goesOf(ids: readonly number[], read: ReadLinks): Promise<(id: number) => HomeGo> {
   if (!ids.length) return () => goOf(undefined)
@@ -24,7 +22,7 @@ export async function goesOf(ids: readonly number[], read: ReadLinks): Promise<(
     const rows = new Map((await read([...new Set(ids)])).map((r) => [r.id, r]))
     return (id) => goOf(rows.get(id))
   } catch {
-    return () => none('링크를 읽지 못했다')
+    return () => ({ kind: 'none', why: '링크를 읽지 못했다', unread: true })
   }
 }
 

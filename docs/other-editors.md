@@ -25,7 +25,7 @@ Everything is in your [data folder](./your-data.md), `~/.madeleine`.
 | Documents | Reload the home or the document page |
 | Sets | Press `새로 보기` (refresh) on the set page |
 | Books | Press `파일에서 다시 들이기` (read the files again) on the page of the book |
-| Home cards | Reload the home. There may be [cards that wait for you](./home-cards.md#cards-that-wait-for-you) |
+| Home cards | An open home shows it by itself, unless you are editing that home. There may be [cards that wait for you](./home-cards.md#cards-that-wait-for-you) |
 
 You do not need to restart the app.
 

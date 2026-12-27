@@ -16,6 +16,9 @@ export type BookPlaces = { shelf: string; given: string | null; from: GivenFrom 
 export const SHELF_NAME = PUBLIC ? '자료 폴더' : 'Spring' // 사람이 읽는 글에서. 받은 사람의 판은 안내 글과 같은 말로
 export const FROM_TEXT: Record<GivenFrom, string> = { env: '환경 변수에서', config: '설정에서', beside: '저장소 옆' }
 
+// 문서 서버로 읽게 지은 책의 자리 (이슈 #217): <자료 폴더>/docs-books/<책>/<desk · draft>. 짓고 내주는 것은 apps/docs-server, 있나만 보는 것은 apps/gliam/api/books.ts
+export const BOOKS_FOLDER = 'docs-books'
+
 const HERE = dirname(fileURLToPath(import.meta.url))
 
 // 적은 값을 자리로. 켤 때 멈춘다 — 조용히 다른 폴더를 읽지 않게. 글에 값을 싣지 않는다

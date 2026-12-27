@@ -1,0 +1,84 @@
+/* 페르소나 관리 (docs/spec/spec-persona-admin.md). 넓으면 목록과 상세를 나란히, 좁으면 하나씩 */
+.persona-page { container-type: inline-size; overflow-anchor: none; } /* 핀으로 선 메모가 본문을 좁혔을 때도 같은 줄바꿈. 줄의 자리는 화면이 스스로 지킨다 (keepPlace) */
+.persona-page > p { margin: 0; }
+.persona-page input:is([type='checkbox'], [type='radio']) { flex: none; width: var(--control-icon); height: var(--control-icon); margin: 0; }
+.persona-panes__list h3 { margin: var(--space-5) 0 var(--space-3); font-size: var(--font-sm); }
+.persona-page a { color: var(--accent); }
+.persona-page .page__head { flex-wrap: wrap; gap: var(--space-3) var(--space-5); }
+.persona-page .page__actions { margin-left: auto; }
+/* 알림과 저장. 아래로 내려 본 채 고치거나 지워도 보이게 붙어 따라온다. 비었을 때도 알림 자리(role=status)는 남고 높이 · 사이만 없다 */
+.persona-note { position: sticky; top: var(--app-top); z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); margin-top: calc(-1 * var(--space-5)); font-size: var(--font-sm); }
+.persona-note[data-on] { min-height: calc(var(--control-h) + 2 * var(--space-3) + 2px); margin-top: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-box); background: var(--panel); }
+.persona-note:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.persona-note p { margin: 0; overflow-wrap: anywhere; }
+.persona-note__text { flex: 1 1 9rem; min-width: 0; }
+.persona-note__acts { display: flex; gap: var(--space-3); margin-left: auto; }
+.persona-panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: var(--space-5); }
+.persona-panes__detail { position: sticky; top: calc(var(--app-top) + var(--control-h) + 2 * var(--space-3) + var(--space-5)); } /* 긴 목록의 아래쪽을 골라도 보이게. 알림이 떠도 자리가 바뀌지 않게 늘 그 높이를 비운다 */
+.persona-panes__back { display: none; margin: 0 0 var(--space-3); }
+
+/* 목록의 머리. 줄의 칸과 같은 자리: 손잡이 다음이 켬, 오른쪽 끝이 기본 */
+.persona-admin__head { display: flex; justify-content: space-between; padding: 0 calc(var(--space-3) + 1px) 0 calc(26px + 2 * var(--space-3) + 1px); color: var(--muted); font-size: var(--font-xs); font-weight: 600; }
+.persona-admin { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.persona-admin__row { display: grid; grid-template-columns: 26px var(--control-h-sm) minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-box); background: var(--panel); }
+.persona-admin__row.is-shown { border-color: var(--accent); background: var(--fill-selected); box-shadow: inset 0 -2px 0 var(--accent); }
+.persona-admin__row.is-off strong { color: var(--muted); }
+.persona-admin__check { display: grid; place-items: center; min-height: var(--control-h); cursor: pointer; }
+.persona-admin__name { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: var(--space-2); min-width: 0; min-height: var(--control-h); padding: 0 var(--space-2); border-radius: var(--radius-control); cursor: pointer; }
+.persona-admin__words { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); } /* 자리가 모자라면 "지금" · "고치는 중"이 이름의 아랫줄로 */
+.persona-admin__words .side-title__note { margin: 0; white-space: nowrap; }
+.persona-admin__name strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.persona-admin__name:hover { background: var(--fill-hover-clear); }
+.persona-admin__name:focus-visible, .persona-detail h3:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.persona-admin__handle { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: var(--radius-control); color: var(--muted); cursor: grab; }
+.persona-admin__handle:hover { color: var(--text); background: var(--line); }
+.persona-admin__handle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.persona-admin__handle svg { width: 14px; height: 14px; }
+.persona-admin__row.is-dragging { opacity: 0.4; }
+.persona-admin__row.is-drop-before { box-shadow: 0 -3px 0 var(--accent); }
+.persona-admin__row.is-drop-after { box-shadow: 0 3px 0 var(--accent); }
+.persona-admin__default { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--space-2); min-width: var(--control-h-sm); min-height: var(--control-h); font-size: var(--font-sm); color: var(--muted); cursor: pointer; white-space: nowrap; }
+.persona-admin__row.is-shown :is(strong, .side-title__note, .persona-admin__default:not(.is-default)) { color: var(--text); } /* 고름의 바탕 위에서는 --muted가 4.5를 넘지 못한다 */
+.persona-admin__default.is-default { color: var(--accent); font-weight: 600; }
+.persona-admin__unset { display: flex; padding: 0 calc(var(--space-3) + 1px); text-align: right; white-space: normal; }
+
+.persona-gone { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.persona-gone li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-box); }
+.persona-gone__name { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.persona-gone small { color: var(--muted); font-size: var(--font-xs); }
+.persona-bad { margin: 0; padding-left: var(--space-5); font-size: var(--font-xs); overflow-wrap: anywhere; }
+
+.persona-detail { padding: var(--space-5); border: 1px solid var(--line); border-radius: var(--radius-box); background: var(--panel); }
+.persona-detail h3 { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); font-size: var(--font-md); overflow-wrap: anywhere; }
+.persona-detail > p { margin: var(--space-4) 0; }
+.persona-detail > :last-child { margin-bottom: 0; }
+.persona-detail__order { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
+.persona-detail__facts { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: var(--space-1) var(--space-4); margin: 0; font-size: var(--font-sm); }
+.persona-detail__facts dt { color: var(--muted); }
+.persona-detail__facts dd { margin: 0; overflow-wrap: anywhere; }
+.persona-detail__source { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--font-xs); }
+.persona-detail__edit { display: flex; flex-wrap: wrap; align-items: start; gap: var(--space-4) var(--space-3); margin: var(--space-4) 0; padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.persona-detail__field { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.persona-detail__mark { flex: 0 1 140px; }
+.persona-detail__acts { flex: 1 1 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); }
+.persona-colors { flex: 1 1 100%; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: var(--space-1) var(--space-3); margin: 0; padding: 0; border: 0; font-size: var(--font-sm); }
+.persona-colors legend { padding: 0; font-size: var(--font-xs); font-weight: 600; }
+.persona-colors label { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--control-h-sm); cursor: pointer; }
+.persona-colors__dot { width: 14px; height: 14px; border-radius: 999px; }
+.persona-detail__ask ul { margin: 0; padding-left: var(--space-4); }
+.persona-detail__ask p { flex-basis: 100%; margin: 0; font-size: var(--font-sm); }
+
+@container (max-width: 760px) {
+  .persona-panes { grid-template-columns: minmax(0, 1fr); }
+  .persona-panes:not([data-opened]) .persona-panes__detail, .persona-panes[data-opened] .persona-panes__list { display: none; }
+  .persona-panes .persona-panes__detail { position: static; }
+  .persona-panes__back { display: block; }
+}
+@container (max-width: 480px) { /* 이름이 먼저 보이게: "기본으로"는 머리의 "기본"이 대신하고, 이름은 두 줄까지 */
+  .persona-admin__row { gap: var(--space-1); padding-inline: var(--space-2); }
+  .persona-admin__row .persona-admin__default > span { display: none; }
+  .persona-admin__head { padding: 0 calc(var(--space-2) + 1px) 0 calc(26px + var(--space-1) + var(--space-2) + 1px); }
+  .persona-admin__unset { padding: 0 calc(var(--space-2) + 1px); }
+  .persona-admin__name { padding: 0 var(--space-1); }
+  .persona-admin__name strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: var(--control-line); white-space: normal; overflow-wrap: anywhere; }
+}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useLocation } from 'react-router'
 import type { Row } from '@/entities/page-data'
+import { usePlaceKey } from '@madeleine/foundry/lib'
 import { usePersona } from '@madeleine/foundry/persona'
 import { Button } from '@madeleine/foundry/ui'
 
@@ -16,7 +17,8 @@ function writeScope(all: boolean) {
 
 export function useHeldScope(rows: readonly Row[]) {
   const persona = usePersona()
-  const { key, search } = useLocation()
+  const { search } = useLocation()
+  const key = usePlaceKey()
   const [got, setGot] = useState({ key, all: isAll(search) })
   if (got.key !== key) setGot({ key, all: isAll(search) }) // 주소가 바뀌었다 (고리 · 뒤로 가기)
   const id = persona.situation ? persona.id : null

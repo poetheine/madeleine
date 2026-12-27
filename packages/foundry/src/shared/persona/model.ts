@@ -1,6 +1,7 @@
 import type { IconName } from '@madeleine/icons'
-import { createContext, useContext, type ComponentType, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
+import { isMyPersonaId } from '@schemas/my-persona-schema'
 import { isCommonPath } from './common'
 import { readPersonaId, type Area } from './tab'
 
@@ -44,6 +45,8 @@ export type PersonaDef = {
   homePaths?: string[] // 홈 화면(페이지 스키마 home 뷰)이 뜨는 주소들. 없으면 홈 선언이 없는 페르소나 — 집중 모드가 없다 (focus.ts)
   scope: Scope
   scopeOf: (pathname: string) => ScopeItem // 주소 → 지금 깊이 2
+  // 켜진 뒤에 서는 깊이 2의 항목 (서버에 물어봐야 열렸는지 아는 작업 공간, 이슈 #117). 훅이 아니라 값과 알림이다 — 페르소나마다 훅 차례가 달라지지 않게. items는 바뀌지 않았으면 같은 배열을 준다
+  lateScope?: { subscribe: (changed: () => void) => () => void; items: () => ScopeItem[] }
   activities: Activity[]
   endActivities?: Activity[] // 활동 막대 아래쪽 (문서 · 바깥 고리)
   note: string // 활동 막대 맨 아래 ⓘ
@@ -87,6 +90,15 @@ export const isShellOnly = (p: PersonaDef) => p.contentReady === false && !p.pag
 const PersonaListContext = createContext<PersonaDef[]>([])
 export const PersonaListProvider = PersonaListContext.Provider
 
+// 사용자가 만든 페르소나까지 목록을 다 읽었나 (이슈 #21) — 앱이 준다. loading · error인 동안 목록에 없는 id는 "없는 페르소나"가 아니라 아직 모르는 것이다
+export type PersonaListState = 'loading' | 'error' | 'ready'
+const PersonaListStateContext = createContext<PersonaListState>('ready')
+export const PersonaListStateProvider = PersonaListStateContext.Provider
+export const usePersonaListState = () => useContext(PersonaListStateContext)
+
+// 문서에 남기는 표지(data-persona). 갈무리 보기에서는 만든 페르소나의 id를 적지 않는다 (docs/security/security-persona-create.md PC9)
+export const personaMark = (id: string, covered: boolean) => (covered && isMyPersonaId(id) ? 'mine' : id)
+
 export function usePersonas() {
   return useContext(PersonaListContext)
 }
@@ -104,6 +116,15 @@ export const LensHold = LensHoldContext.Provider
 const LensAtContext = createContext<(pathname: string) => PersonaDef | undefined>(() => undefined)
 export const LensAtProvider = LensAtContext.Provider
 
+// 깊이 2에 보일 항목 모두: 정의에 적힌 것 + 켜진 뒤에 선 것 (lateScope). off = 묻지 않는다 (시안용 더미 껍데기)
+const NONE: ScopeItem[] = []
+const never = () => () => undefined
+const none = () => NONE
+export function useScopeItems({ scope, lateScope }: PersonaDef, off = false): ScopeItem[] {
+  const late = useSyncExternalStore((!off && lateScope?.subscribe) || never, (!off && lateScope?.items) || none)
+  return late.length ? [...scope.items, ...late] : scope.items
+}
+
 // 지금 있는 곳(Lens): 페르소나이거나 상황.
 // 주소가 Lens를 가리키지 않으면 정해 둔 Lens(LensHold) → 이 탭의 지금 페르소나(tab.ts — 탭의 값 → 마지막에 고른 값) → 첫 정의.
 // 이 값을 기억에 다시 적지 않는다 (current.ts useRememberPersona)
@@ -120,6 +141,25 @@ export function useOwnPersona(): PersonaDef {
   const hold = useContext(LensHoldContext)
   const { pathname } = useLocation()
   return personaOf(list, pathname) ?? list.find((p) => p.id === hold) ?? heldPersona(list)
+}
+
+// 돌아갈 페르소나가 만든 페르소나인데 그 목록을 아직(또는 끝내) 못 읽었나. 이 동안 useOwnPersona는 다른 페르소나를 빌려 준다 → 그 id를 적거나 그 홈으로 보내지 않는다 (docs/security/security-persona-create.md PC10)
+export function useOwnUnread(): boolean {
+  const list = usePersonas()
+  const state = usePersonaListState()
+  const hold = useContext(LensHoldContext)
+  const { pathname } = useLocation()
+  if (state === 'ready' || hold !== null || personaOf(list, pathname)) return false
+  const id = readPersonaId(storage('sessionStorage'), storage('localStorage'))
+  return isMyPersonaId(id) && !list.some((p) => p.id === id)
+}
+
+// 상황 안에서 마지막 페르소나의 화면(설정 · 키워드 …)으로 가는 주소. 그 페르소나를 아직 모르면 빌린 페르소나의 주소 대신 `/?go=<화면>` — 들어오는 자리가 목록을 기다렸다가 보내고, 기억이 바뀌지 않는다
+// tail = 화면 뒤에 붙는 것: ?open=<번호> · #<절>. 들어오는 자리(EntrancePage)가 그대로 옮긴다
+export function useOwnTo(): (screen: string, tail?: string) => string {
+  const { base } = useOwnPersona()
+  const unread = useOwnUnread()
+  return useCallback((screen, tail = '') => (unread ? `/?go=${screen}${tail.replace('?', '&')}` : `${base}/${screen}${tail}`), [base, unread])
 }
 
 const storage = (name: 'sessionStorage' | 'localStorage'): Area => () => window[name]

@@ -13,6 +13,10 @@
 /* 이름을 적는 칸 (만드는 창 · 모든 상황) */
 .sit-field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; font-size: var(--font-xs); font-weight: 600; }
 .sit-field input { box-sizing: border-box; width: 100%; min-height: var(--control-h); padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-small); background: var(--panel); color: var(--text); font: inherit; font-size: var(--font-sm); font-weight: 400; }
+.sit-field input::placeholder { color: var(--muted); opacity: 1; } /* 브라우저의 색은 어두운 화면에서 3.61 */
+.sit-field input[aria-invalid='true'] { border-color: var(--error); }
+.sit-why { display: flex; align-items: flex-start; gap: var(--space-1); margin: 0; font-size: var(--font-xs); overflow-wrap: anywhere; } /* 틀린 칸 바로 아래의 까닭 */
+.sit-why svg { flex: none; width: var(--control-icon-sm); height: var(--control-icon-sm); margin-top: 3px; }
 .sit-new { display: flex; flex-direction: column; gap: var(--space-3); }
 .sit-new p { margin: 0; }
 .sit-new a { color: var(--accent); }

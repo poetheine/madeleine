@@ -21,6 +21,7 @@ import { CardFace, isReceived, markOf, placeOf, spoken } from './CardFace'
 import { CheckDialog, isDrawnNew, type CheckItem } from './CheckDialog'
 import { Modal } from './Modal'
 import { choosable, useHomePieces } from './pieces'
+import { holdSpot, readingSpot } from './reading-spot'
 import { useGlide } from './useGlide'
 
 // 홈의 12칸 격자와 고치기 (docs/plan/plan-persona-home-next.md 새 7 · 새 9-2 ~ 새 9-10, 이슈 #56 · #57).
@@ -53,6 +54,9 @@ export type BoardProps = {
   reload: () => Promise<HomeView | null>
   onDirty: (dirty: boolean) => void // 저장하지 않은 것이 있다
   discards: number // 바뀌면 고치던 것을 버린다 (다른 화면으로 가며 버리기로 했을 때)
+  news?: { say: boolean } | null // 바뀌면 켜 둔 사이 밖에서 바뀐 홈으로 갈아 끼운 것이다 (docs/spec/spec-home-live.md 5-4절). say = 알리는 한 줄을 낸다
+  onWait?: (wait: 'edit' | 'busy' | null) => void // 지금 홈을 갈아 끼우면 안 된다: 고치는 중 · 저장하는 중이거나 확인 창이 열림 (HL11)
+  outside?: boolean // 고치는 사이에 화면 밖에서 홈이 바뀌었다 (같은 명세 6절)
   asked: { label: string; go: () => void; stay: () => void } | null // 저장하지 않은 채 떠나려 할 때 묻는 중
   ready: boolean // 홈을 읽었다 (아니면 메모만 — 고치기는 아직)
 }
@@ -66,7 +70,7 @@ const TIP_GAP = 120 // ms. 말풍선으로 건너갈 틈
 const maxRows = (c: HomeCard) => homeReadOf(c.source.table ?? '')?.max
 const MEMO_TITLE = '메모'
 
-export function HomeBoard({ header, framed, children, footer, persona, personaName, view, sections, sectionsOf, pages, lenders, screens, memo, actions, focus, covered, sample = false, pageNote, hrefOf, renderRows, getLinks, getKeywords, reload, onDirty, discards, asked, ready }: BoardProps) {
+export function HomeBoard({ header, framed, children, footer, persona, personaName, view, sections, sectionsOf, pages, lenders, screens, memo, actions, focus, covered, sample = false, pageNote, hrefOf, renderRows, getLinks, getKeywords, reload, onDirty, discards, asked, ready, news = null, onWait, outside = false }: BoardProps) {
   const hasMemo = memo !== undefined
   const [links, setLinks] = useState<LinkRowView[] | null>(null)
   const { cards: ownCards, hide } = useHomePieces()
@@ -86,7 +90,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
 
   const lenderOf = (id: string) => lenders?.find((l) => l.id === id)?.label ?? id
   // 확인을 기다리는 페르소나의 새 카드: 서버는 페르소나의 이름을 몰라 여기서 채운다
-  const named = (c: HomeCard): HomeCard => (isDrawnNew(c) ? { ...c, empty: `${lenderOf(c.pending!.source.of!)}의 자료를 읽는 새 카드다. 확인하면 자료를 읽는다` } : c)
+  const named = (c: HomeCard): HomeCard => (isDrawnNew(c) && c.pending!.source.of ? { ...c, empty: `${lenderOf(c.pending!.source.of)}의 자료를 읽는 새 카드다. 확인하면 자료를 읽는다` } : c)
 
   const [narrow, setNarrow] = useState(false)
   const [live, setLive] = useState<Grid | null>(null) // 옮기는 동안의 배치
@@ -210,6 +214,23 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
   const dirty = !!session && opsOf(session.start, session.work).length > 0
   useEffect(() => onDirty(dirty), [dirty, onDirty])
   useEffect(() => () => onDirty(false), [onDirty])
+
+  const wait = busy || check || asked ? 'busy' : session ? 'edit' : null
+  useLayoutEffect(() => onWait?.(wait), [wait, onWait])
+  // 밖에서 바뀐 홈: 읽던 자리와 초점을 그대로 두고, 머리의 알리는 자리에 한 줄. 이름을 넣지 않고, 갈무리 보기에서는 쓰지 않는다 (HL10)
+  const last = useRef<{ news: typeof news; ids: string[] }>({ news, ids: [] })
+  const spotNow = useRef<ReturnType<typeof readingSpot> | null>(null)
+  if (news !== last.current.news && root.current) spotNow.current = readingSpot(root.current) // 갈아 끼우기 바로 앞의 화면
+  useLayoutEffect(() => {
+    const { news: before, ids } = last.current
+    last.current = { news, ids: sections.map((s) => s.id) }
+    if (before === news || !news) return
+    if (spotNow.current && root.current) holdSpot(root.current, spotNow.current)
+    if (spotNow.current?.focused && !spotNow.current.focused.isConnected) focusOn(...(spotNow.current.card ? [`[data-open="${spotNow.current.card}"]`] : []), '.home-say')
+    spotNow.current = null
+    const more = sections.filter((s) => !ids.includes(s.id)).length
+    if (!covered && news.say) setSay(more ? `홈에 카드 ${more}개가 새로 왔다` : '홈이 바뀌었다')
+  })
 
   const cellPx = (): [number, number] => {
     const style = getComputedStyle(board.current!)
@@ -762,7 +783,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
   const told = covered ? '' : say
   // 볼 때와 고칠 때가 같은 요소다 — 낭독기가 읽는 자리(role="status")가 끝내기 · 그만두기를 지나도 남아, 그때 생긴 글이 읽힌다
   const status = (
-    <p role="status" className="home-say">
+    <p role="status" className="home-say" tabIndex={-1}>
       {told}
     </p>
   )
@@ -779,6 +800,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
           </div>
           <div className="page__actions home-tools">{open ? editTools() : !sample && viewTools()}</div>
           {!covered && troubleNote()}
+          {outsideNote()}
         </header>
       )}
       {children}
@@ -794,6 +816,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
           )}
           {status}
           {!covered && troubleNote()}
+          {outsideNote()}
         </div>
       )}
       {items.length > 0 && (
@@ -949,6 +972,22 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
       </Modal>
     </div>
   )
+
+  // 고치는 사이에 화면 밖에서 홈이 바뀌었다. 급한 일이 아니라 status로 읽힌다. 카드를 쥐거나 든 동안에는 머리의 높이를 바꾸지 않는다
+  function outsideNote() {
+    if (!open) return null
+    const note = outside && !trouble?.again && !held && !lift
+    return (
+      <div role="status" className="home-outside">
+        {note && (
+          <>
+            <span>화면 밖에서 홈이 바뀌었다</span>
+            <Button label="다시 읽기 — 고치던 것은 그대로 둔다" size="lg" data-read-again disabled={busy} onClick={() => void readAgain()} />
+          </>
+        )}
+      </div>
+    )
+  }
 
   // 저장 · 읽기가 안 된 까닭 — 바로 그 자리에. 파일이 바뀐 것이면 손댄 것을 지닌 채 다시 읽는 길을 준다
   function troubleNote() {

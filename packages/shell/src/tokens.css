@@ -120,7 +120,9 @@
   --statusbar-bg: #000000; /* 상태바 바탕: 밝은 · 어두운 화면 모두 검정 */
   --statusbar-fg: #e6e6e6;
   --ssh-panel-h: 40vh; /* 상태바 위 터미널 Drawer 높이 */
-  --app-bottom: var(--statusbar-h); /* 본문 · 바닥 Drawer가 비워 둘 바닥 높이 = 상태바 (터미널 Drawer는 열린 동안 본문을 덮으므로 더하지 않음, spec-ssh-gate 10-5절 7) */
+  --shell-bottom: var(--statusbar-h); /* 활동 막대 · 옆 패널 · 위젯 막대가 서는 바닥 = 상태바의 위 */
+  --strip-h: 0px; /* 본문 바닥에 붙어 선 것(커맨드 센터의 띠 · 세션 이력의 입력부)의 실제 높이. 선 동안 셸의 useBottomStrip이 html에 적는다 */
+  --app-bottom: calc(var(--shell-bottom) + var(--strip-h)); /* 본문 · 바닥 Drawer가 비워 둘 바닥 높이 = 상태바 + 붙어 선 것 (터미널 Drawer는 열린 동안 본문을 덮으므로 더하지 않음, spec-ssh-gate 10-5절 7) */
   /* 페르소나 홈 (plan-persona-home.md 3절 · 13-3절, 이슈 #54): 두 줄 폭 1 : 1, 섹션마다 Card */
   --home-max: none; /* 홈 전체 최대 폭 */
   --home-focus-w: 552px; /* 집중 모드 메모 카드의 최대 폭 — --home-max와 따로 */

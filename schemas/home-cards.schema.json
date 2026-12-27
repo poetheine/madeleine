@@ -14,13 +14,21 @@
       "description": "이 파일의 자리 (편집기가 설명을 띄우게)"
     },
     "persona": {
-      "enum": [
-        "ceo",
-        "director",
-        "parent",
-        "writer"
+      "oneOf": [
+        {
+          "enum": [
+            "ceo",
+            "director",
+            "parent",
+            "writer"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^p-[a-z0-9]{8}$"
+        }
       ],
-      "description": "누구의 홈인가. 파일 이름과 같아야 한다"
+      "description": "누구의 홈인가. 앱에 든 페르소나의 이름이거나 만든 페르소나의 id(p- + 여덟 자). 파일 이름과 같아야 한다"
     },
     "cards": {
       "type": "array",

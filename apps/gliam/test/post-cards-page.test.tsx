@@ -104,12 +104,14 @@ describe('카드', () => {
     expect(q.cards().length).toBe(4)
     expect([...q.at.querySelectorAll('.sc-lane__head')].map((h) => h.textContent)).toEqual(['사실 점검: 찬성 1편', '사실 점검: 미점검 3편'])
     expect(q.side()!.textContent).toContain('있던 메모')
+    expect((await draw('?card=a')).side()!.textContent).toContain('사실 점검미점검') // 다른 글에라도 점검이 있으면 말한다
   })
   it('아무것도 적히지 않은 책도 서고 까닭을 말한다', async () => {
     groups = [{ title: null, kind: 'none', slug: null, url: null, include: true, posts: [{ key: 'x', title: null }] }]
     const p = await draw('?card=x')
     expect(p.text()).toContain('아직 적히지 않은 것: 묶음 · 발행일 · 메모. 묶지 않고 적힌 차례로 이었다')
     expect(p.side()!.textContent).toContain('제목 없음')
+    expect(p.side()!.textContent).not.toMatch(/점검/) // 점검한 글이 하나도 없는 책
     groups = [{ ...GROUPS[1] }]
     expect((await draw()).text()).toContain('“책에 넣을 묶음만”을 끄면 모든 글이 보인다')
   })

@@ -2,10 +2,10 @@
    apps/core/src/app/styles.css에서 옮김 — 값 · 선택자 · 변수 이름 · 겹침 숫자 그대로 (기획안 10절).
    셸 변수 약속(--app-top · --app-bottom · --sidebar-w · --rightside-w)은 앱 CSS 여러 곳이 읽는다 — 이름을 바꾸지 않는다 (3-9 #56).
    읽는 차례: tokens.css → 이 파일 → base.css → 앱 CSS (까닭은 base.css 머리). @layer 밖 (레이어 안에 든 부품의 CSS보다 이 파일이 이긴다). 모양 값은 tokens.css의 이름으로만 */
-body { padding-top: var(--app-top); padding-bottom: var(--app-bottom); } /* 헤더 · 상태바는 fixed라 문서의 처음과 끝이 가리지 않게 */
+body { padding-top: var(--app-top); padding-bottom: var(--shell-bottom); } /* 헤더 · 상태바는 fixed라 문서의 처음과 끝이 가리지 않게 */
 /* 헤더가 있는 화면 = 껍데기가 있는 화면 (집중 모드에서도 헤더가 선다). 껍데기 밖은 0 */
 :root:has(.shell) { --app-top: var(--header-h); }
-html { scroll-padding-top: var(--app-top); } /* 앵커 · 초점 · scrollIntoView가 헤더 밑에 서지 않게. 코드는 apps/core shared/lib/viewTop.ts로 읽는다 */
+html { scroll-padding: var(--app-top) 0 var(--strip-h); } /* 앵커 · 초점 · scrollIntoView가 헤더 밑에 서지 않게. 코드는 apps/core shared/lib/viewTop.ts로 읽는다 */
 
 /* 최상위 헤더 (ui/TopHeader.tsx): 창 전체 폭. z-index는 상태바와 같게 — Drawer(1300)보다 위, 늘 보임 */
 .app-header { position: fixed; inset: 0 0 auto; z-index: 1400; height: var(--header-h); display: grid; grid-template-columns: 1fr minmax(0, var(--finder-w)) 1fr; align-items: center; gap: var(--space-4); padding: 0 var(--space-4); border-bottom: 1px solid var(--line); background: var(--bg); } /* 가운데 = 글로벌 검색, 창 가운데 */
@@ -20,7 +20,7 @@ html { scroll-padding-top: var(--app-top); } /* 앵커 · 초점 · scrollIntoVi
    핀으로 선 메모(data-docked)만 본문을 밀어낸다. 집중 모드에서도 자리는 그대로 (펼칠 때 본문이 튀지 않게). z-index: 부품 Drawer(1100~) · 터미널(1150) < 메모 < 막대 < 헤더 */
 :root:has(.shell) { --rightside-w: var(--widget-bar-w); }
 :root:has(.widget-drawer[data-docked]) { --rightside-w: calc(var(--widget-bar-w) + var(--memo-drawer-w)); }
-.widget-bar { position: fixed; top: var(--app-top); right: 0; bottom: var(--app-bottom); z-index: 1200; width: var(--widget-bar-w); display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-1); padding: var(--space-3) 0; box-shadow: inset 1px 0 0 var(--line); background: var(--panel); overflow: hidden auto; scrollbar-width: none; }
+.widget-bar { position: fixed; top: var(--app-top); right: 0; bottom: var(--shell-bottom); z-index: 1200; width: var(--widget-bar-w); display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-1); padding: var(--space-3) 0; box-shadow: inset 1px 0 0 var(--line); background: var(--panel); overflow: hidden auto; scrollbar-width: none; }
 .widget-bar__group { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); }
 .widget-bar button { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--radius-control); background: none; color: var(--muted); }
 .widget-bar button:hover { color: var(--text); }
@@ -28,7 +28,7 @@ html { scroll-padding-top: var(--app-top); } /* 앵커 · 초점 · scrollIntoVi
 .widget-bar svg { width: 18px; height: 18px; }
 .widget-bar__dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--msg-warn-fg); }
 .widget-bar__dot[data-state='blocked'] { background: var(--msg-danger-fg); }
-.widget-drawer { position: fixed; top: var(--app-top); right: var(--widget-bar-w); bottom: var(--app-bottom); z-index: 1190; width: min(var(--memo-drawer-w), 100vw - var(--widget-bar-w)); display: flex; flex-direction: column; border-left: 1px solid var(--line); border-radius: var(--radius-drawer); background: var(--panel); color: var(--text); }
+.widget-drawer { position: fixed; top: var(--app-top); right: var(--widget-bar-w); bottom: var(--shell-bottom); z-index: 1190; width: min(var(--memo-drawer-w), 100vw - var(--widget-bar-w)); display: flex; flex-direction: column; border-left: 1px solid var(--line); border-radius: var(--radius-drawer); background: var(--panel); color: var(--text); }
 /* 여닫힘 (docs/plan/plan-micro-interactions.md 7절, 이슈 #146): hidden은 바로 붙고 사라지는 때만 CSS가 늦춘다(display의 allow-discrete) — "닫는 중" 상태도 타이머도 없다. 닫는 중에 다시 열면 있던 자리에서 되돌아온다.
    손으로 여닫을 때만(data-slide). allow-discrete를 모르는 브라우저는 transition 줄을 통째로 버려 바로 여닫힌다 */
 .widget-drawer { --drawer-move: var(--motion-base); }
@@ -96,7 +96,7 @@ html { scroll-padding-top: var(--app-top); } /* 앵커 · 초점 · scrollIntoVi
 .widget-drawer__body .shell-help__text :is(ul, ol) { padding-left: var(--space-5); }
 
 /* 껍데기: 활동 막대 | 옆 패널 | 본문 | 오른쪽 끝(빈 칸). 본문 왼쪽 시작(--sidebar-w)은 Drawer가 같이 씀 → 옆 패널이 열리면 :root에서 바꿈 (Drawer는 body에 그려져서) */
-.shell { display: grid; grid-template-columns: var(--activity-w) 1fr var(--rightside-w); min-height: calc(100vh - var(--app-top) - var(--app-bottom)); }
+.shell { display: grid; grid-template-columns: var(--activity-w) 1fr var(--rightside-w); min-height: calc(100vh - var(--app-top) - var(--shell-bottom)); }
 /* 옆 패널 폭(#198): 손잡이가 바꾸는 --side-panel-w를 창에 맞춰 줄인 값(--side-panel-now)을 칸과 --sidebar-w가 함께 읽는다 — 본문이 --side-panel-main-min-w보다 좁아지지 않게 */
 .shell--side { grid-template-columns: var(--activity-w) var(--side-panel-now) 1fr var(--rightside-w); }
 :root:has(.shell--side) {
@@ -105,7 +105,7 @@ html { scroll-padding-top: var(--app-top); } /* 앵커 · 초점 · scrollIntoVi
 }
 
 /* 활동 막대 */
-.nav { position: sticky; top: var(--app-top); height: calc(100vh - var(--app-top) - var(--app-bottom)); box-shadow: inset -1px 0 0 var(--line); padding: var(--space-3) 0; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden auto; scrollbar-width: none; } /* 낮은 창: 막대 안에서 스크롤 (쪽의 스크롤을 늘리지 않게). 오른쪽 선이 그림자인 까닭: 테두리면 아이콘 칸(--activity-w)이 1px 넘쳐 옆으로도 스크롤된다 */
+.nav { position: sticky; top: var(--app-top); height: calc(100vh - var(--app-top) - var(--shell-bottom)); box-shadow: inset -1px 0 0 var(--line); padding: var(--space-3) 0; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden auto; scrollbar-width: none; } /* 낮은 창: 막대 안에서 스크롤 (쪽의 스크롤을 늘리지 않게). 오른쪽 선이 그림자인 까닭: 테두리면 아이콘 칸(--activity-w)이 1px 넘쳐 옆으로도 스크롤된다 */
 .nav__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); }
 .nav__list a, .nav__note, .nav__off { display: flex; align-items: center; justify-content: center; width: var(--activity-w); height: 40px; color: var(--muted); text-decoration: none; }
 .nav__list svg { width: 20px; height: 20px; } /* 격자 20의 값(Icon grid={20})과 같은 크기 — 1배 모니터에서 선이 점에 맞는다 (docs/plan/plan-icon-policy.md 12절) */
@@ -117,7 +117,7 @@ html { scroll-padding-top: var(--app-top); } /* 앵커 · 초점 · scrollIntoVi
 /* 옆 패널 (ui/SidePanel.tsx): 머리(깊이 2 고르기)는 서 있고 몸만 스크롤된다. 한 줄의 높이는 줄 높이 + 위아래 여백 (--row = 32px) */
 .side-panel, .shell-menu { --row: calc(var(--control-line) + 2 * var(--space-2)); font-size: var(--font-sm); line-height: var(--control-line); }
 /* 가로는 넘침을 보인다: 폭 손잡이가 경계 밖으로 반쯤 나온다 (#198). 세로는 몸(떠 있는 스크롤바)이 민다 */
-.side-panel { position: sticky; top: var(--app-top); height: calc(100vh - var(--app-top) - var(--app-bottom)); border-right: 1px solid var(--line); padding: 0; display: flex; flex-direction: column; overflow: visible clip; background: var(--panel); }
+.side-panel { position: sticky; top: var(--app-top); height: calc(100vh - var(--app-top) - var(--shell-bottom)); border-right: 1px solid var(--line); padding: 0; display: flex; flex-direction: column; overflow: visible clip; background: var(--panel); }
 .side-panel__head { flex: none; padding: var(--space-3); }
 .side-panel__body { flex: 1; min-width: 0; min-height: 0; } /* 떠 있는 스크롤바(.scroll-area) — 넘칠 때만 손잡이 */
 /* 폭 손잡이 (ui/SideResize.tsx): 경계선 위 8px의 누르는 자리, 올리거나 끌거나 초점이 오면 강조색 선 */
@@ -167,9 +167,9 @@ html { scroll-padding-top: var(--app-top); } /* 앵커 · 초점 · scrollIntoVi
 }
 
 /* 본문 자리 */
-.main { padding: var(--page-y) var(--page-x); min-width: 0; }
+.main { padding: var(--page-y) var(--page-x) calc(var(--page-y) + var(--strip-h)); min-width: 0; }
 /* 본문이 창 높이에 맞는 화면 ([data-fill] — 본문 자리의 바로 아래 요소에 적는다): 셸은 늘어나지 않고 속에서만 밀린다 */
-.shell:has(> .main > [data-fill]) { height: calc(100dvh - var(--app-top) - var(--app-bottom)); min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.shell:has(> .main > [data-fill]) { height: calc(100dvh - var(--app-top) - var(--shell-bottom)); min-height: 0; grid-template-rows: minmax(0, 1fr); }
 .main:has(> [data-fill]) { display: flex; flex-direction: column; min-height: 0; }
 .main > .top-bar:has(~ [data-fill]) { flex: none; }
 .main > [data-fill] { flex: 1; min-height: 0; }
@@ -184,7 +184,7 @@ html { scroll-padding-top: var(--app-top); } /* 앵커 · 초점 · scrollIntoVi
   .side-panel { flex-direction: column; flex-wrap: nowrap; }
   .side-panel__title { display: none; }
   .side-panel__resize { display: none; } /* 옆 패널이 위로 접히면 폭 손잡이가 없다 (#198 정한 것 6) */
-  .main { padding: var(--space-5); }
+  .main { padding: var(--space-5) var(--space-5) calc(var(--space-5) + var(--strip-h)); }
   /* 막대가 본문 위로 올라가 함께 밀린다 — 본문은 창 하나의 높이를 그대로 갖는다 */
   .shell:has(> .main > [data-fill]) { height: auto; grid-template-rows: none; }
   .main > [data-fill] { flex: none; height: calc(100dvh - var(--app-top) - var(--app-bottom) - 2 * var(--space-5)); }
@@ -193,7 +193,7 @@ html { scroll-padding-top: var(--app-top); } /* 앵커 · 초점 · scrollIntoVi
 /* 집중 모드 (docs/spec/spec-entrance-modeling.md 9절, apps/core shared/persona/focus.ts): data-focus인 동안 껍데기와 홈의 나머지(data-focus-rest)가 숨는다.
    자리는 그대로 두고 투명도만 바뀐다. 메모 카드가 창의 가운데로 나오는 것은 앱의 persona-home.css. fade는 펼치고 접은 자리에서만 (data-toggled).
    켜는 값(data-focus · data-toggled · 움직임 변수 --focus-move · --focus-ease)은 앱이 준다. 통합 검색 칸의 빛 번짐은 앱 styles.css */
-.shell[data-focus] { height: calc(100dvh - var(--app-top) - var(--app-bottom)); min-height: 0; overflow: clip; } /* 숨은 섹션이 스크롤을 만들지 않게 */
+.shell[data-focus] { height: calc(100dvh - var(--app-top) - var(--shell-bottom)); min-height: 0; overflow: clip; } /* 숨은 섹션이 스크롤을 만들지 않게 */
 .shell[data-toggled] > :is(.nav, .side-panel), .shell[data-toggled] > .main > .top-bar, .shell[data-toggled] [data-focus-rest], .shell-status[data-toggled], :is(.widget-bar, .widget-drawer)[data-toggled] { transition: opacity var(--focus-move) var(--focus-ease), visibility var(--focus-move); }
 /* 위젯 Drawer는 여닫힘의 transition도 쓴다 — 나중 것이 앞의 것을 통째로 덮으므로 둘을 합쳐 적는다 */
 .widget-drawer[data-slide][data-toggled] { transition: translate var(--drawer-move) var(--motion-ease), box-shadow var(--drawer-move) var(--motion-ease), display var(--drawer-move) allow-discrete, opacity var(--focus-move) var(--focus-ease), visibility var(--focus-move); }
@@ -222,10 +222,10 @@ html { scroll-padding-top: var(--app-top); } /* 앵커 · 초점 · scrollIntoVi
 .nav__home { padding-bottom: var(--space-2); margin-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
 /* 선택부 두 깊이: 깊이 1 페르소나 배지 (입구 바로 아래) · 깊이 2 작업 공간 (옆 패널 머리) */
 .nav__persona { padding-bottom: var(--space-2); margin-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
-.persona-badge { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--radius-control); background: var(--accent); color: #fff; font-size: var(--font-sm); font-weight: 700; cursor: pointer; }
+.persona-badge { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: var(--radius-control); background: var(--accent); color: #fff; font-size: var(--font-sm); font-weight: 700; white-space: nowrap; cursor: pointer; }
 .persona-badge:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .persona-badge--mark { cursor: default; } /* 페르소나 없는 앱의 표지 (ui/ActivityBar의 IdentityMark, 4절 · 정할 것 4): 같은 자리 · 같은 크기, 누르지 않는다 */
-.side-title__badge--persona { background: var(--accent); color: #fff; } /* 페르소나 배지 (선택 목록 · 페르소나 관리): 바탕은 페르소나의 accent, 없으면 이 값(작가). 글자는 모두 흰색 */
+.side-title__badge--persona { box-sizing: border-box; width: auto; min-width: 22px; padding: 0 2px; background: var(--accent); color: #fff; white-space: nowrap; } /* 페르소나 배지 (선택 목록 · 페르소나 관리): 바탕은 페르소나의 accent, 없으면 이 값(작가). 글자는 모두 흰색. 두 글자 배지는 글자만큼 넓어진다 */
 /* 테두리 배지: 페르소나가 아닌 곳 (ShellPersona.outline). 두 글자까지 한 줄로 — 옆 패널 · 메뉴의 작은 배지는 글자만큼 넓어진다 */
 :is(.persona-badge--outline, .side-title__badge--outline) { box-sizing: border-box; border: 2px solid var(--text); background: var(--panel); color: var(--text); font-size: var(--font-2xs); white-space: nowrap; }
 .side-title__badge--outline { width: auto; min-width: 22px; padding: 0 2px; }

@@ -8,7 +8,7 @@ import 'react-dom/client'
 import { defineTheme } from 'vitepress-react'
 import { browserKey } from '@madeleine/browser-keys'
 import { COVER_ATTR, COVER_EVENT, COVER_TEXT, installCover } from '../../cover.ts'
-import { DOCS_EDITION } from '../../edition.ts'
+import type { DocsEdition } from '../../edition.ts'
 import Layout from './Layout'
 import { isMine } from './owners'
 // CSS 차례는 NeuroLens 앱(apps/core/src/app/main.tsx)과 같다: ligand 토큰 → 셸 토큰 → 셸 칸 → 전역 기본 · 조각 → ligand 잇기 → 이 주인의 CSS
@@ -23,6 +23,8 @@ import 'vitepress-react/dist/client/theme-default/styles/icons.css'
 import './vp-bridge.css'
 import './docs.css'
 
+declare const __DOCS_EDITION__: DocsEdition // 이 사이트의 글과 차례 (../config.ts의 define)
+
 // 문서 쪽 주인의 테마 (docs/spec/spec-vitepress-react-host.md 5절 5 · 6-2).
 // 주소 주인 약속: 이 주인(`/docs/`)이 아닌 앞머리로 가는 길은 SPA로 읽지 않고 멈춘 뒤 문서 통째로 옮긴다.
 // VitePress React 라우터는 같은 출처 <a> 누름을 모두 가로채므로(capture 단계) 막을 자리는 여기 한 곳이다.
@@ -31,7 +33,7 @@ export default defineTheme({
   Layout,
   enhanceApp({ router }) {
     // 지은 쪽은 머리의 파일이 먼저 건다 (../config.ts). 개발 서버에는 그 파일이 없어 여기서
-    if (import.meta.env.DEV && typeof window !== 'undefined') installCover(DOCS_EDITION.cover ? browserKey('capture-view') : null, COVER_ATTR, COVER_EVENT, COVER_TEXT, document.title)
+    if (import.meta.env.DEV && typeof window !== 'undefined') installCover(__DOCS_EDITION__.cover ? browserKey('capture-view') : null, COVER_ATTR, COVER_EVENT, COVER_TEXT, document.title)
     // 개발 서버의 문서를 같은 출처의 쪽이 틀(iframe)에 끼웠다: 셸과 문서 목록을 감춘다 (docs.css "틀 안"). 첫 그림 전에 표를 달아 깜빡이지 않는다.
     // 지은 판은 어떤 틀에도 끼워지지 않으므로(frame-ancestors 'none') 이 갈래가 실리지 않는다
     const framed = import.meta.env.DEV && typeof window !== 'undefined' && window.parent !== window

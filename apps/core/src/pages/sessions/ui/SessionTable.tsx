@@ -1,11 +1,8 @@
 import { DESK_SESSIONS_MAX, keyOf, type SessionDesk, type SessionKey, type SessionState } from '@madeleine/db/session-desk'
 import { useRef, useState } from 'react'
 import { formatKst } from '@madeleine/foundry/lib'
-import { isLive } from '../lib/follow'
-import { useRootWord } from '../lib/rootWord'
-import type { SessionRow } from '../model/desk-view'
+import { Badges, FolderSelect, isLive, NO_FOLDER, type PersonaLite, type SessionRow, sizeText, titleOf, useRootWord } from '@/entities/session'
 import type { Run } from './ManageTab'
-import { Badges, FolderSelect, NO_FOLDER, sizeText, titleOf, type PersonaLite } from './parts'
 
 // 관리 탭의 세션 표: 거르기 · 여럿 고르기 · 다른 폴더로 옮기기 · Live와 Archived.
 // 한꺼번에 하는 것은 보이는 줄 가운데 고른 것에만 — 거르기로 가려진 줄은 바뀌지 않는다

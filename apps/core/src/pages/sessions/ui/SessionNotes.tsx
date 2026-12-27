@@ -1,6 +1,5 @@
 import { mockSessionFolder, useMock } from '@madeleine/foundry/lib'
-import type { SessionRow } from '../model/desk-view'
-import { Note, personaLabel, type PersonaLite } from './parts'
+import { Note, personaLabel, type PersonaLite, type SessionRow } from '@/entities/session'
 
 // 고른 세션 위의 한 줄 (이슈 #139 단위 8): 다른 페르소나의 세션 · 보관한 세션. 막지 않고 알리기만 한다
 export function SessionNotes({

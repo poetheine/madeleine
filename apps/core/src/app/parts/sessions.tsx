@@ -1,7 +1,8 @@
 // 세션 기록 보기 (docs/spec/spec-conversation-viewers.md 7절 ㉯, 이슈 #40)
 import { usePersona, usePersonas } from '@madeleine/foundry/persona'
+import type { SessionLive } from '@/entities/session'
 import { GonePage } from '@/pages/gone'
-import { SessionsPage, type SessionLive } from '@/pages/sessions'
+import { SessionsPage } from '@/pages/sessions'
 import { EDITION } from '../edition'
 import { PAGES, type Part } from '../part'
 
@@ -21,7 +22,7 @@ export default {
     {
       id: 'sessions',
       // 폴더 하나의 주소 /sessions/<폴더 id> (이슈 #139) · 세션 하나의 주소 /sessions/<등록 이름>/<세션 id> (이슈 #86) — 라우트 하나(/*)라 세션을 바꿔도 화면이 다시 서지 않는다.
-      // 뒤의 칸은 화면이 읽고, 꼴이 깨지면(칸 셋 …) 화면이 /sessions로 갈아 끼운다 (pages/sessions/model/address)
+      // 뒤의 칸은 화면이 읽고, 꼴이 깨지면(칸 셋 …) 화면이 /sessions로 갈아 끼운다 (entities/session/model/address)
       path: '<앱>/<Lens>/sessions/*',
       name: '세션 기록',
       element: ({ pieces }) => <SessionsScreen live={pieces.sessionLive} />, // 판은 웹 터미널을 가진 묶음이 끼운다 (parts/agents.tsx)

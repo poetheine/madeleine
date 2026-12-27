@@ -55,6 +55,7 @@ describe('촬영용 주소 (정한 것 7)', () => {
     expect(captureAddress('/gliam/writer/books/some-book')).toBe('/gliam/writer/books')
     expect(captureAddress('/gliam/writer/books/some-book/posts/brunch/12')).toBe('/gliam/writer/books')
     expect(captureAddress('/gliam/writer/brunch/some-group')).toBe('/gliam/writer/brunch')
+    expect(captureAddress('/gliam/writer/works/some-work/look/2')).toBe('/gliam/writer/works')
     expect(captureAddress('/gliam/writer/set/name/table')).toBe('/gliam/writer/set')
     expect(captureAddress('/cns/ceo/document/my-context')).toBe('/cns/ceo') // 목록 화면이 없다 → 그 Lens의 홈으로 가는 주소
     expect(captureAddress('/gliam/writer/books/some-book/set/name/table')).toBe('/gliam/writer/books')
@@ -135,7 +136,7 @@ describe('갈무리 준비됨 (덮개 — 기본이 가림)', () => {
       expect(isCaptureReady(p, bases)).toBe(true)
   })
   it('그 밖은 덮인다 (휴지통 · 받은 것 · 스키마 페이지 · 세트 · 에이전트 공간 · 서비스 · 설정 · 키워드 · 다른 페르소나 홈 · 모르는 주소)', () => {
-    for (const p of ['/gliam/writer/trash', '/cns/parent/trash', '/gliam/writer/received', '/cns/parent/received', '/gliam/writer/set', '/gliam/writer/set/a', '/gliam/writer/books/x/set', '/gliam/writer/books/x/set/a', '/gliam/writer/books/x/set/a/sheet', '/gliam/writer/agents', '/gliam/writer/services', '/gliam/writer/settings', '/gliam/writer/personas', '/gliam/writer/keywords', '/gliam/writer/links', '/gliam/writer/conversations', '/cns/parent/home', '/cns/parent/meals', '/cns/ceo/keywords', '/cns/trader/overview', '/cns/dev/ligand', '/new-screen', '/books', '/books/x', '/today', '/sessions/r/i', '/gliam/writer/books/x/posts/k'])
+    for (const p of ['/gliam/writer/trash', '/cns/parent/trash', '/gliam/writer/received', '/cns/parent/received', '/gliam/writer/works', '/gliam/writer/works/x/look/1', '/gliam/writer/set', '/gliam/writer/set/a', '/gliam/writer/books/x/set', '/gliam/writer/books/x/set/a', '/gliam/writer/books/x/set/a/sheet', '/gliam/writer/agents', '/gliam/writer/services', '/gliam/writer/settings', '/gliam/writer/personas', '/gliam/writer/keywords', '/gliam/writer/links', '/gliam/writer/conversations', '/cns/parent/home', '/cns/parent/meals', '/cns/ceo/keywords', '/cns/trader/overview', '/cns/dev/ligand', '/new-screen', '/books', '/books/x', '/today', '/sessions/r/i', '/gliam/writer/books/x/posts/k'])
       expect(isCaptureReady(p, bases)).toBe(false)
   })
 })

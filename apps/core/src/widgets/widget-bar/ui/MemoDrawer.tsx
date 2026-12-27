@@ -1,7 +1,7 @@
 import { useWidgetBar, type ShellDrawer } from '@madeleine/shell'
 import { draftKey, WIDGET_MEMO_ID } from '@/entities/memo'
 import { useMock, useTerms } from '@madeleine/foundry/lib'
-import { memoTo, useOwnPersona } from '@madeleine/foundry/persona'
+import { useOwnTo } from '@madeleine/foundry/persona'
 import { CaptureHidden } from '@madeleine/foundry/ui'
 import { MemoPad } from '@/widgets/memo-pad'
 import { MEMO_TEXT_ID, MEMO_TITLE_ID } from '../model/memo'
@@ -27,11 +27,11 @@ function MemoBody() {
   const { on } = useMock()
   const terms = useTerms()
   const { open } = useWidgetBar()
-  const { base } = useOwnPersona()
+  const ownTo = useOwnTo()
   return (
     <>
       <p title={!terms ? undefined : `localStorage ${draftKey(WIDGET_MEMO_ID)} — 쓰다 만 글은 이 브라우저에만 있다. 남긴 메모는 쓰는 사이트에서 portal.memos로 옮긴다`}>어느 페르소나에서나 같은 글 · 페르소나 메모와 다른 글</p>
-      {on ? <CaptureHidden what="메모" /> : <MemoPad persona={WIDGET_MEMO_ID} id={MEMO_TEXT_ID} labelledBy={MEMO_TITLE_ID} autoFocus={false} open={open} all={memoTo(base)} rows={4} />}
+      {on ? <CaptureHidden what="메모" /> : <MemoPad persona={WIDGET_MEMO_ID} id={MEMO_TEXT_ID} labelledBy={MEMO_TITLE_ID} autoFocus={false} open={open} all={ownTo('memo')} rows={4} />}
     </>
   )
 }

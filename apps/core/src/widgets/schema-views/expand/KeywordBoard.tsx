@@ -4,9 +4,9 @@ import { useLocation } from 'react-router'
 import { getKeywordLinks, getLinks, match, renameHints, sameTerm, SEARCH_TEMPLATES, takeForBoard, type Keyword, type Match } from '@/entities/keyword'
 import { filterSummary, LabelChips, labelsOfRow, type LabelFilter } from '@/entities/label'
 import { createRow, getRows, type Row } from '@/entities/page-data'
-import { formatKst } from '@madeleine/foundry/lib'
+import { formatKst, usePlaceKey } from '@madeleine/foundry/lib'
 import { HeldMarks, SituationChecks, useInto } from '@/entities/situation'
-import { useOwnPersona, usePersona } from '@madeleine/foundry/persona'
+import { useOwnTo, usePersona } from '@madeleine/foundry/persona'
 import { failedRead, stamp, useReachAgain, type FailedRead } from '@madeleine/foundry/api'
 import { ReadFailed, Reads, ScrollArea, useLeaveGuard } from '@madeleine/foundry/ui'
 import { announceChange, display, mockRow, type ResolvedCell } from '../lib'
@@ -52,7 +52,7 @@ function viaText(q: string, m: Match): string {
 
 export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
   const base = useId().replace(/:/g, '')
-  const personaBase = useOwnPersona().base // 설정으로 가는 고리에 쓴다 — 상황에는 설정이 없다
+  const settingsTo = useOwnTo()('settings', '#labels') // 상황에는 설정이 없다 — 마지막 페르소나의 것으로
   const table = page.source.table
   const hasDocs = useHasDocs() // 검색 묶음이 없는 판에서는 문서 덩이를 그리지 않는다
   const parts = useMemo(() => EXPAND_PARTS.filter((p) => page.expand?.includes(p)), [page.expand])
@@ -255,19 +255,20 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
   // 주소의 ?open=<id> (글로벌 검색에서 고른 줄, docs/plan/plan-top-header.md 나-3): 그 줄을 펼치고 보이는 데로. 없는 id면 아무 일 없음.
   // 주소가 바뀔 때 한 번만 — 그 뒤에 손으로 접고 펴는 것은 그대로. 게시판 안에서 뒤로 가면 그 자리에서 펼쳐 두었던 줄로
   const location = useLocation()
+  const placeKey = usePlaceKey() // 띠를 펴고 접는 것은 자리가 그대로다
   const place = useRef({ key: '', opened: new Map<string, number | null>() })
   const [wanted, setWanted] = useState<number | null>(null)
   const [arrived, setArrived] = useState(false) // 글로벌 검색이 넘긴 말이 막 들어왔다 — 초점은 칸이 받는다
   const asked = useRef<number | null>(null) // 목록에 없어 한 번 다시 읽은 id (다른 탭에서 막 더한 줄)
   useEffect(() => {
     const p = place.current
-    if (p.key === location.key) return
+    if (p.key === placeKey) return
     if (p.key) p.opened.set(p.key, openId)
-    p.key = location.key
+    p.key = placeKey
     asked.current = null
     // 주소의 ?labels= (고리로 받은 거르기). 레이블을 아직 안 받았으면 받을 때 쓴다
     lf.fromAddress(location.search)
-    const before = p.opened.get(location.key)
+    const before = p.opened.get(placeKey)
     if (before !== undefined) {
       setWanted(null)
       setQ('') // 넘겨받은 말이 앞뒤로 다니는 동안 남지 않게
@@ -292,7 +293,7 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
     }
     const id = /^\d+$/.exec(new URLSearchParams(location.search).get('open') ?? '')
     setWanted(id ? Number(id[0]) : null)
-  }, [location.key]) // eslint-disable-line react-hooks/exhaustive-deps -- 주소가 바뀐 그때의 펼친 줄을 적는다
+  }, [placeKey]) // eslint-disable-line react-hooks/exhaustive-deps -- 주소가 바뀐 그때의 펼친 줄을 적는다
   useEffect(() => {
     if (wanted === null || !rows) return
     if (!rows.some((r) => r.id === wanted)) {
@@ -465,7 +466,7 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
         listId={`${base}-list`}
         expanded={items.length > 0}
         activeId={active ? `${base}-row-${active}` : undefined}
-        filter={wantsLabels && <LabelFilterRow labels={shownLabels} filter={filter} onChange={setFilter} manageTo={`${personaBase}/settings#labels`} />}
+        filter={wantsLabels && <LabelFilterRow labels={shownLabels} filter={filter} onChange={setFilter} manageTo={settingsTo} />}
         summary={
           filtering
             ? `${matches ? `「${q.trim()}」 맞는 줄 가운데 ` : ''}${filterSummary(filter, shownLabels, visible.length, found.length)}${showNew ? (mocked ? ' · 목업 표시 중에는 더하지 않는다' : ' · Enter로 새로 더할 수 있음') : ''}`
@@ -628,7 +629,7 @@ export function KeywordBoard({ page, cells, mocked, seed, onMessage }: Props) {
               }}
               keywords={keywords}
               labels={wantsLabels ? shownLabels : undefined}
-              settingsTo={`${personaBase}/settings#labels`}
+              settingsTo={settingsTo}
               held={<HeldIn table={table} row={openRaw} mocked={mocked} nameOf={nameOf} load={load} onSay={sayOf(openKw)} />}
               onOpen={(id) => ask(() => goTo(id))}
               onAdd={add}

@@ -1,0 +1,62 @@
+/* 세션 하나의 기록: 머리 · 흐름 · 접힌 조각 · 끝의 판. 모양 값은 tokens.css의 이름만 */
+.sessions__view { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.sessions__view[data-boxed] { --app-top: 0px; --app-bottom: 0px; --page-y: 0px; } /* 제 상자 안: 쪽의 띠와 여백이 없다 */
+.sessions__view-head { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-3); border-bottom: 1px solid var(--line); }
+.sessions__view-title { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); font-size: var(--font-xl); overflow-wrap: anywhere; }
+.sessions__view-title code { font-family: var(--font-mono, ui-monospace, monospace); }
+.sessions__view-meta { margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--font-sm); color: var(--muted); }
+.sessions__view-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.sessions__modes { display: flex; gap: var(--space-1); }
+.sessions__modes button, .sessions__edge button { padding: var(--space-1) var(--space-3); font-size: var(--font-sm); }
+.sessions__view button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sessions__status { margin: 0; font-size: var(--font-sm); overflow-wrap: anywhere; }
+.sessions__edge { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2) var(--space-3); font-size: var(--font-sm); }
+.sessions__flow { min-width: 0; }
+.sessions__flow-end:focus { outline: none; }
+/* 본문 끝의 판 (entities/session의 SessionLive). 짝이 있으면([data-docked]) 커맨드 센터의 띠와 같은 자리에 붙는다: 본문의 온 너비, 상태바 위. 높이는 --strip-h로 셸에 알린다 */
+.sessions__dock:empty { display: none; }
+.sessions__dock:has(> [data-docked]) { position: fixed; right: var(--rightside-w); bottom: var(--shell-bottom); left: var(--sidebar-w); z-index: 3; border-top: 1px solid var(--line-strong); }
+.sessions__view > :not(.sessions__dock) :is(a, button) { scroll-margin-bottom: var(--space-3); }
+/* "새 글 n ↓": 높이 0이라 나타나고 사라져도 읽던 자리가 밀리지 않는다 */
+.sessions__new { position: sticky; bottom: calc(var(--app-bottom) + var(--space-5)); z-index: 1; height: 0; display: flex; justify-content: center; align-items: flex-end; pointer-events: none; }
+.sessions__new button { flex: none; padding: var(--space-1) var(--space-4); border: 1px solid var(--accent); border-radius: var(--radius-pill); background: var(--panel); color: var(--accent); font-size: var(--font-sm); font-weight: 600; pointer-events: auto; }
+.sessions__follow-state { font-size: var(--font-xs); }
+
+/* 시스템 줄: 흐린 한 줄 (상자를 얇게) */
+.sessions__flow .message-flow__item--system .message-flow__box { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); padding: var(--space-1) var(--space-3); }
+.sessions__flow .message-flow__item--system .message-flow__box > div { flex: 1 1 240px; min-width: 0; }
+.sessions__flow .message-flow__item--system { contain-intrinsic-size: auto 40px; }
+
+/* 접힌 한 줄 */
+.sessions__fold { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--bg); }
+.sessions__fold--tool_result { margin-left: var(--space-4); } /* 짝인 부름 아래로 들인다 */
+.sessions__fold.is-error { border-color: var(--msg-danger-line); }
+/* 종류 색 (#49 · spec 13-4 정한 것 3): 새 상자 · 바탕 없이 왼쪽 가는 띠 + 종류 이름 글자색만. 생각 = 옅은 보라, 도구 부름과 그 결과 = 같은 파랑, 실패 = 빨강 */
+.sessions__fold--thinking { --fold-tone: var(--part-thinking); }
+.sessions__fold--tool_use, .sessions__fold--tool_result { --fold-tone: var(--accent); }
+.sessions__fold.is-error { --fold-tone: var(--msg-danger-fg); }
+.sessions__fold--thinking, .sessions__fold--tool_use, .sessions__fold--tool_result { border-left: 2px solid var(--fold-tone); }
+.sessions__fold.is-error { border-left-color: var(--fold-tone); } /* 실패: 테두리는 옅은 빨강 그대로, 띠만 진하게 */
+.sessions__fold--thinking .sessions__fold-kind, .sessions__fold--tool_use .sessions__fold-kind, .sessions__fold--tool_result .sessions__fold-kind { color: var(--fold-tone); }
+.sessions__fold-head { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: baseline; gap: var(--space-2); padding: var(--space-1) var(--space-3); cursor: pointer; font-size: var(--font-sm); min-width: 0; }
+.sessions__fold-head:hover { background: var(--panel); }
+.sessions__fold-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sessions__fold-mark { flex: none; width: 1em; color: var(--muted); }
+.sessions__fold-kind { flex: none; font-weight: 600; }
+.sessions__fold-name { flex: none; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono, ui-monospace, monospace); }
+.sessions__fold-size { flex: none; color: var(--muted); font-size: var(--font-xs); }
+.sessions__fold-flag { flex: none; color: var(--msg-danger-fg); font-size: var(--font-xs); font-weight: 600; }
+.sessions__fold-hidden { flex: none; color: var(--msg-warn-fg); font-size: var(--font-xs); font-weight: 600; }
+.sessions__fold-snippet { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--font-xs); }
+.sessions__fold-body { padding: 0 var(--space-3) var(--space-3); min-width: 0; }
+.sessions__fold-pre { margin: 0; padding: var(--space-3); max-height: 60vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--panel); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--font-xs); line-height: 1.5; }
+.sessions__fold-pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sessions__fold-note { margin: var(--space-1) 0 0; font-size: var(--font-sm); color: var(--muted); }
+/* 탭 안의 부름을 펼치면 입력 아래에 짝인 결과 (spec-conversation-viewers 15-4). 이미 부름 안에 있어 따로 들이지 않는다 */
+.sessions__fold-results { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); min-width: 0; }
+.sessions__fold-results .sessions__fold--tool_result { margin-left: 0; }
+
+@media (max-width: 720px) {
+  .sessions__fold--tool_result { margin-left: var(--space-2); }
+  .sessions__fold-name { max-width: 8em; }
+}

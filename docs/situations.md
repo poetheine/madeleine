@@ -8,7 +8,7 @@ Putting something in a situation does not move or copy it. One link can be in se
 
 | | What it divides by | Example |
 |---|---|---|
-| Persona | The role you play | CEO, writer, parent |
+| [Persona](./personas.md) | The role you play | CEO, writer, parent |
 | Label | The kind of material | `to read`, `tools` |
 | Situation | What you are doing now | Spring market |
 

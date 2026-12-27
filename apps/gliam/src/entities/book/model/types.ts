@@ -16,6 +16,8 @@ export type Book = {
   fresh: boolean | null // 사본이 지금 파일과 같은지 (false면 다시 들인다)
   place?: 'shelf' | 'given' // Spring · 원고 폴더 (읽기만 하는 내 폴더)
   clash?: boolean // 같은 id의 책이 Spring에도 있어 그쪽이 가려졌다
+  noSet?: true // 매니페스트에 "set": false — 이 책은 세트를 쓰지 않는다 (이슈 #218). 묶인 세트가 있으면 그래도 보인다
+  docs?: { desk: boolean; draft: boolean } // 문서 서버로 읽게 지어 둔 것이 있나 (이슈 #217). 쓰는 사이트의 답에만 있다
   pendingEdits: number // 화면에서 고친 것 중 파일에 아직 안 들어간 것
 }
 

@@ -1,4 +1,4 @@
-// 홈 카드를 저장하는 길 — POST /api/home/<페르소나나 상황 id>/<동작> (docs/security/security-home-cards.md HC1 ~ HC25, 이슈 #57 조각 3).
+// 홈 카드를 저장하는 길 — POST /api/home/<페르소나 · 만든 페르소나 · 상황의 id>/<동작> (docs/security/security-home-cards.md HC1 ~ HC25, 이슈 #57 조각 3).
 // 쓰는 것은 이 PC의 파일 둘뿐: 내 카드 파일과 확인 사본. 상황의 홈에 페르소나의 카드를 놓을 때만 그 상황 파일의 draws도 (docs/security/security-situations.md SI19). DB에는 쓰지 않는다 (바로가기의 링크를 읽기만).
 // 파일 통째 JSON은 받지 않는다 — 동작만 받고, 서버가 날것 파일에서 그 자리만 바꾼 뒤 결과 전체를 읽는 쪽과 같은 함수로 검사한다.
 // 답은 no-store. 오류는 여기서 모두 잡아 까닭 낱말로 (server.ts의 onError에 닿지 않게). 터미널에는 동작과 결과 낱말만 — 카드 이름 · 선언 · 경로를 남기지 않는다 (HC14)
@@ -47,6 +47,7 @@ import {
   type SituationDraws,
 } from '@madeleine/db'
 import type { Context } from 'hono'
+import { myPersonaHome } from '../../../../schemas/my-persona-home.ts'
 import { situationHome } from '../../../../schemas/situation-home.ts'
 import type { Road } from '@madeleine/gate'
 import { readCapped } from '../gate/read-capped.ts'
@@ -61,6 +62,7 @@ type Deps = {
   placeOf: () => HomePlace | null // 요청마다 다시 (HC3)
   origins: Set<string>
   readLinks: ReadLinks
+  personas?: () => readonly string[] // 지금 있는 만든 페르소나 (지운 것 · 틀린 파일은 없다)
   situations?: () => ReadonlyMap<string, unknown> // 지금 있는 상황 (지운 것 · 틀린 파일은 없다)
   draws?: SituationDraws // 상황의 홈 카드가 읽어도 되는 페르소나
   io?: Io
@@ -97,7 +99,7 @@ function parseBody(text: string, action: HomeAction): Obj {
 // 화면이 준 날것으로 다시 만들지 않으므로 틀린 카드 · 링크가 휴지통인 카드도 그대로 돌아오고, 사본도 함께 앞으로 돌아가 새로 확인되는 것이 없다. API를 다시 켜면 사라진다
 type Undo = { file: Uint8Array | null; copy: ConfirmedFile; copyChanged: boolean; filePrint: string; copyPrint: string }
 
-export function mountHome(app: Road, { placeOf, origins, readLinks, situations = () => new Map(), draws = NO_DRAWS, io = REAL_IO, log = console.log }: Deps) {
+export function mountHome(app: Road, { placeOf, origins, readLinks, personas = () => [], situations = () => new Map(), draws = NO_DRAWS, io = REAL_IO, log = console.log }: Deps) {
   const undos = new Map<string, Undo>()
 
   const run = async (c: Context, action: HomeAction, place: HomePlace, base: HomePageSchema, pages: PageSchema[]): Promise<Response> => {
@@ -296,11 +298,12 @@ export function mountHome(app: Road, { placeOf, origins, readLinks, situations =
       const denied = homeDenyReason(place, c.req.header('sec-fetch-site'), c.req.header('origin'), origins)
       if (denied || !place) return c.json({ detail: denied }, 403)
       const { pages, homes } = loadPages()
-      // 요청의 글은 견주기만 하고, 파일 이름은 이 두 목록에서 (HC10 · SI15). 페르소나가 먼저다
+      // 요청의 글은 견주기만 하고, 파일 이름은 세 목록에서 (HC10 · SI15 · security-persona-create.md PC16). 앱에 든 홈 → 만든 페르소나 → 상황
       const name = c.req.param('persona')
       const persona = homes.find((h) => h.persona === name)
-      const situation = persona || !action ? undefined : [...situations().keys()].find((id) => id === name)
-      const base = persona ?? (situation === undefined ? undefined : situationHome(situation))
+      const made = persona || !action ? undefined : personas().find((id) => id === name)
+      const situation = persona || made !== undefined || !action ? undefined : [...situations().keys()].find((id) => id === name)
+      const base = persona ?? (made !== undefined ? myPersonaHome(made) : situation === undefined ? undefined : situationHome(situation))
       if (!action || !base) return c.json({ detail: '없는 길' }, 404)
       return await run(c, action, place, base, pages)
     } catch (e) {

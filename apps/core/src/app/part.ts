@@ -1,6 +1,6 @@
 import type { ComponentType, CSSProperties, ReactNode } from 'react'
 import type { TrashKind } from '@/entities/page-data'
-import type { SessionLive } from '@/pages/sessions'
+import type { SessionLive } from '@/entities/session'
 import type { SettingsSection } from '@/pages/settings'
 import type { PageTools, PartOf, PartPersona, PartScreen, PlanShellPiece, ScreenChoice, SideLinkTo } from '@madeleine/foundry/part'
 import type { GearCheck } from '@/widgets/activity-bar'
@@ -35,6 +35,7 @@ export type Pieces = {
   gearChecks?: GearCheck[] // 톱니 메뉴의 켜고 끄는 항목
   background?: ComponentType<{ off?: boolean; style?: CSSProperties }> // 셸 머리 앞 형제 (집중 모드 바탕)
   corner?: ComponentType<{ off?: boolean }> // 셸 오른쪽 아래 구석
+  strip?: ComponentType<{ off?: boolean }> // 본문 바닥에 붙어 페이지를 따라다니는 띠 (widgets/command-center) — 하나만
   status?: ComponentType // 상태바 오른쪽 끝의 칸 (widgets/status-bar)
   wrap?: ComponentType<{ off?: boolean; children: ReactNode }> // 셸의 몸 전체를 감싸는 것 (에이전트 공간의 맥박). off = 시안용 더미 껍데기라 읽지 않는다
   sessionLive?: SessionLive // 세션 이력에서 이어 열고 보내는 판 (pages/sessions) — 하나만

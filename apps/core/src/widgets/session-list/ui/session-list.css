@@ -1,0 +1,28 @@
+/* 세션 목록의 줄과 묶음. 모양 값은 tokens.css의 이름만. 목록이 서는 칸(.sessions__side)은 부르는 쪽의 것 */
+.sessions__roots { display: flex; flex-direction: column; gap: var(--space-4); }
+.sessions__root { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.sessions__root-name { margin: 0; font-size: var(--font-sm); font-weight: 700; overflow-wrap: anywhere; }
+.sessions__empty { margin: 0; font-size: var(--font-sm); }
+.sessions__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.sessions__row { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 2px; padding: var(--space-2) var(--space-3); border: 1px solid transparent; border-radius: var(--radius-control); cursor: pointer; }
+.sessions__row:hover { border-color: var(--line); background: var(--panel); }
+.sessions__row.is-selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
+.sessions__row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sessions__row-top { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.sessions__row-top:has(> :is(.sessions__badge, .sessions__live)) { flex-wrap: wrap; } /* 긴 이름 옆에 딱지까지 서면 딱지와 용량이 아랫줄로 */
+.sessions__row-id { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--font-md); font-weight: 600; }
+.sessions__row-size { margin-left: auto; font-size: var(--font-xs); color: var(--muted); }
+.sessions__row-meta { font-size: var(--font-xs); color: var(--muted); overflow-wrap: anywhere; }
+.sessions__row-name { font-size: var(--font-md); font-weight: 600; min-width: 0; word-break: keep-all; overflow-wrap: break-word; }
+
+/* 폴더 묶음 (이슈 #139) */
+.sessions__folder, .sessions__shelf { all: unset; cursor: pointer; }
+.sessions__folder:hover { text-decoration: underline; }
+.sessions__shelf { align-self: flex-start; padding: var(--space-1) 0; font-size: var(--font-sm); font-weight: 700; }
+.sessions__side :is(.sessions__folder, .sessions__shelf):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sessions__shelf-name { margin: var(--space-2) 0 0; font-size: var(--font-xs); font-weight: 600; color: var(--muted); overflow-wrap: anywhere; }
+.sessions__only { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--font-sm); color: var(--muted); }
+.sessions__outside { margin: 0; padding-top: var(--space-3); border-top: 1px solid var(--line); font-size: var(--font-sm); color: var(--muted); }
+.sessions__none { margin: 0; padding: var(--space-4); border: 1px dashed var(--line); border-radius: var(--radius-box); font-size: var(--font-sm); }
+.sessions__none p { margin: 0 0 var(--space-2); }
+.sessions__roots button:not(.sessions__row, .sessions__folder, .sessions__shelf, .link) { padding: var(--space-1) var(--space-3); font-size: var(--font-sm); }

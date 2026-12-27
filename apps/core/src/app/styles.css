@@ -26,6 +26,7 @@ button.selected { border-color: var(--accent); color: var(--accent); font-weight
 .empty-content p { margin: 0 0 var(--space-2); }
 .side-title__badge--books { background: var(--accent); color: #fff; }
 .side-title__badge--brunch { background: var(--text); color: var(--bg); }
+.side-title__badge--works { background: var(--line); color: var(--text); }
 /* 페이지 스키마 뷰 (form · list · week-grid, spec-parent-data 10절) */
 .row-editor { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-box); background: var(--panel); }
 .row-editor__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
@@ -97,26 +98,6 @@ button.selected { border-color: var(--accent); color: var(--accent); font-weight
 .message-roll__line { display: flex; align-items: center; gap: var(--space-2); margin: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .message-roll__line svg { flex: none; width: 14px; height: 14px; }
 .message-roll__line span { overflow: hidden; text-overflow: ellipsis; }
-/* 페르소나 관리 (docs/spec/spec-persona-admin.md) */
-.persona-admin { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.persona-admin__row { display: grid; grid-template-columns: 26px 230px 130px minmax(0, 1fr) auto; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-box); background: var(--panel); }
-.persona-admin__row.is-off { opacity: 0.55; }
-.persona-admin__toggle { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; }
-.persona-admin__meta { display: flex; flex-direction: column; gap: 2px; font-size: var(--font-sm); min-width: 0; }
-.persona-admin__source { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--font-2xs); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.persona-admin__open { font-size: var(--font-sm); }
-.persona-admin__handle { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: var(--radius-control); color: var(--muted); cursor: grab; }
-.persona-admin__handle:hover { color: var(--text); background: var(--line); }
-.persona-admin__handle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.persona-admin__handle svg { width: 14px; height: 14px; }
-.persona-admin__row.is-dragging { opacity: 0.4; }
-.persona-admin__row.is-drop-before { box-shadow: 0 -3px 0 var(--accent); }
-.persona-admin__row.is-drop-after { box-shadow: 0 3px 0 var(--accent); }
-.persona-admin__default { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--font-sm); color: var(--muted); cursor: pointer; white-space: nowrap; }
-.persona-admin__default.is-default { color: var(--accent); font-weight: 600; }
-@media (max-width: 720px) { .persona-admin__row { grid-template-columns: auto 1fr auto; } .persona-admin__meta, .persona-admin__open { grid-column: 1 / -1; } }
-.persona-admin { container-type: inline-size; } /* 핀으로 선 메모가 본문을 좁혔을 때도 같은 줄바꿈 (넘친 것은 메모에 가린다) */
-@container (max-width: 600px) { .persona-admin__row { grid-template-columns: auto 1fr auto; } .persona-admin__meta, .persona-admin__open { grid-column: 1 / -1; } }
 /* 에이전트 연결 단추 (docs/spec/spec-agent-space-live.md 4단계): 페르소나 배지와 첫 활동 사이, 연결 상태 점 */
 .nav__agents { position: relative; }
 .nav__agents-dot { position: absolute; top: 6px; right: 6px; min-width: 8px; height: 8px; padding: 0; border-radius: 999px; background: #9ca3af; font-size: 9px; line-height: 12px; font-weight: 700; color: #1f1300; text-align: center; box-shadow: 0 0 0 2px var(--panel); }

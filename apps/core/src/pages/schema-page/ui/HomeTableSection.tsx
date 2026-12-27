@@ -2,13 +2,13 @@ import { goOf, webPlaceOf } from '@madeleine/db/home'
 import { homeReadOf } from '@schemas/home-reads'
 import type { HomeRowShow, HomeSection, PageSchema } from '@schemas/page-schema'
 import { DATA_CHANGED, type Row } from '@/entities/page-data'
-import { useFetch } from '@madeleine/foundry/api'
+import { ApiError, useFetch } from '@madeleine/foundry/api'
 import { formatKst, loremTitle, rngFor, useMock } from '@madeleine/foundry/lib'
 import { usePersona, usePersonas } from '@madeleine/foundry/persona'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { countFor, sortByOptions, type HomeRowsState } from '@/widgets/persona-home'
 import { display, mockRow, useResolvedCells } from '@/widgets/schema-views'
-import { readSection } from '../model/read-section'
+import { namesOf, readSection, tablesOf } from '../model/read-section'
 
 // 표에서 줄을 읽는 홈 섹션 (docs/plan/plan-persona-home.md 8절 단위 2). 읽기만 — 고치는 일은 활동 화면에서.
 // 무엇을 읽나(표 · 거름 · 차례)와 무엇을 보이나(row)는 모두 선언에서. 값을 글로 바꾸는 칸(옵션 이름 · 끼니 차례)은 그 활동 화면의 페이지 스키마를 빌린다
@@ -18,6 +18,7 @@ import { readSection } from '../model/read-section'
 // fit = 카드 높이에 들어가는 줄 수 (widgets/persona-home model/grid.ts rowsFit) · show = 읽은 줄로 카드를 그리는 일
 type Props = { section: HomeSection; page: PageSchema | undefined; today: string; fit: number; show: (state: HomeRowsState) => ReactNode }
 
+type Got = Awaited<ReturnType<typeof readSection>> & { seed: number | null; at: Date; key: string }
 const NO_ROW: HomeRowShow = { text: 'id' }
 
 const shownFields = (show: HomeRowShow) => [...(show.label ? [show.label] : []), show.text, ...(show.meta ?? [])]
@@ -30,7 +31,8 @@ export function HomeTableSection({ section, page, today, fit, show: draw }: Prop
   const fields = new Set([...shownFields(show), ...order.map((k) => k.replace(/^-/, ''))])
   const used = (page?.cells ?? []).filter((c) => fields.has(c.key))
   // 보일 칸만 옵션을 푼다 (홈에 안 보이는 칸의 표는 읽지 않음)
-  const cells = useResolvedCells({ cells: used } as PageSchema, seed)
+  const [again, setAgain] = useState(0)
+  const cells = useResolvedCells({ cells: used } as PageSchema, seed, again)
   const persona = usePersona()
   const personas = usePersonas()
   const of = source.of // 상황의 카드가 끌어온 자료면 그 페르소나의 읽는 길과 렌즈로
@@ -38,19 +40,35 @@ export function HomeTableSection({ section, page, today, fit, show: draw }: Prop
   // 페르소나의 읽는 길(own)은 씨앗을 받아 이미 바뀐 글을 돌려준다 — 받은 때의 씨앗을 함께 쥐고, 지금 씨앗과 다르면(갈무리 보기를 막 켜고 끔) 다시 읽는 동안 줄을 그리지 않는다.
   // useFetch는 그린 뒤에야 "읽는 중"으로 바뀌어, 켜는 순간 앞서 받은 실제 줄이 한 번 그려졌다
   const key = JSON.stringify([source, today, own ? seed : null])
+  const kept = useRef<Got | null>(null) // 마지막으로 읽은 것
   const { state: read, reload } = useFetch(
     async () => {
-      const rows = own && ((await own(seed)) as Row[])
-      return { ...(rows ? { rows, counted: [], count: rows.length } : await readSection(section, today, of ?? persona.id)), seed, at: new Date(), key }
+      try {
+        const rows = own && ((await own(seed)) as Row[])
+        return { ...(rows ? { rows, counted: [], count: rows.length } : await readSection(section, today, of ?? persona.id)), seed, at: new Date(), key }
+      } catch (e) {
+        // 다시 읽다 못 읽었으면 보던 줄을 그대로 둔다 (읽은 때도 그때 것). 서버가 거절한 것(4xx)은 까닭을 보인다
+        const refused = e instanceof ApiError && e.status >= 400 && e.status < 500
+        if (!refused && kept.current?.key === key) return kept.current
+        throw e
+      }
     },
     [key],
   )
-  // 이 화면에서 그 표가 바뀌면(친 주소를 링크로 저장) 그 자리에서 다시 읽는다. 읽는 동안에는 앞의 줄을 그대로 둔다
+  if (read.status === 'ready') kept.current = read.data
+  // 이 카드가 읽는 표가 바뀌면(이 화면에서 저장했거나 켜 둔 홈의 알림 — model/useHomeLive.ts) 그 자리에서 다시 읽는다. 읽는 동안에는 앞의 줄을 그대로 둔다.
+  // 표 여럿이 한 번에 와도 카드마다 읽기는 한 번이다 (React가 한 묶음으로 그린다)
+  const [reads, names] = [[...tablesOf(section)].join(), [...namesOf(used)].join()]
   useEffect(() => {
-    const onChange = (e: Event) => (e as CustomEvent<{ table?: string }>).detail?.table === source.table && reload()
+    const onChange = (e: Event) => {
+      const table = (e as CustomEvent<{ table?: string }>).detail?.table
+      if (!table) return
+      if (reads.split(',').includes(table)) reload()
+      if (names.split(',').includes(table)) setAgain((n) => n + 1)
+    }
     window.addEventListener(DATA_CHANGED, onChange)
     return () => window.removeEventListener(DATA_CHANGED, onChange)
-  }, [source.table, reload])
+  }, [reads, names, reload])
   const last = useRef(read)
   if (read.status !== 'loading') last.current = read
   const before = last.current

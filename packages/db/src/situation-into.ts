@@ -9,6 +9,7 @@ export type SituationStates = () => ReadonlyMap<string, 'open' | 'away'>
 // add = 파일이 seen 그대로일 때만 more를 더한다. 돌려주는 것 = 못 쓴 까닭, 됐으면 null (docs/security/security-situations.md SI19). io는 시험이 사이에 끼어드는 자리
 export type SituationDraws = {
   read: (id: string) => { draws: readonly string[]; seen: string } | null
+  bad?: (id: string) => boolean // 파일이 있는데 읽지 못하거나 틀렸다 (없는 것 · 지운 것은 아니다)
   add: (id: string, seen: string, more: readonly string[], io?: unknown) => string | null
 }
 export const NO_DRAWS: SituationDraws = { read: () => null, add: () => '이 판에는 상황이 없다' }

@@ -10,14 +10,16 @@ One request is one card. Change only what was asked.
 ## 1. Read
 
 - `schemas/README.md`. It has every field, the limits, and examples to copy.
-- The person's file, `~/.madeleine/home/<persona>.json`, if it exists. The folder is in `MADELEINE_DATA_DIR` instead when that is set. Which persona? Ask if it is not clear: `ceo`, `writer` or `parent`.
-- `schemas/pages/<persona>/home.json` for the ids of the default cards. Only read it. Updates replace it.
+- The person's file, `~/.madeleine/home/<persona>.json`, if it exists. The folder is in `MADELEINE_DATA_DIR` instead when that is set. Which persona? Ask if it is not clear: `ceo`, `writer`, `parent`, or the id of one the person made (`p-` plus eight characters, in `personas/`).
+- `schemas/pages/<persona>/home.json` for the ids of the default cards. Only read it. Updates replace it. A persona the person made has no such file: its default cards are `keywords` and `links`.
 
 ## 2. Keep a copy
 
 Copy the file first to `~/.madeleine/home-copies/<persona>-<date and time>.json`. Create that folder if it is not there. Do not put the copy in `home` itself, where the check counts it as a mistake. The app does not keep a copy when a file is edited by hand. Never write over an earlier copy. If there is no file yet, say that undoing means renaming the new one to `<persona>.json.off`.
 
 ## 3. Change one card
+
+An open home shows the change by itself within a couple of seconds, and the person may be sharing that screen. Write the file once, when it is complete. Put on it only what they asked for.
 
 - Read the file again just before you write. The person may have saved on screen in the meantime.
 - Leave the other cards, `layout`, `hidden`, `grid` and any field you do not know as they are.
@@ -37,8 +39,8 @@ Run `pnpm schema:check --my-home`. In Claude Code it refuses to read the person'
 
 ## 5. Tell the person
 
-- Reload the home. The app does not need to be restarted.
-- A new card is marked as not confirmed. A changed card may wait with its earlier look. Only the person can confirm it, on screen: press the name of the card in the line `확인할 카드` above the cards, then `봤다` for a new card, or `받아들이기` for one that waits. Tell them so. Do not touch `.confirmed`.
+- The open home has already changed. The app does not need to be restarted. While the person is editing the home on screen, it does not change by itself: the line `화면 밖에서 홈이 바뀌었다` appears, and `다시 읽기 — 고치던 것은 그대로 둔다` reads your change and keeps their edits.
+- A new card is marked as not confirmed. On the home of a situation, a new card that reads something from outside that situation waits and shows no data until the person accepts it. A changed card may wait with its earlier look. Only the person can confirm it, on screen: press the name of the card in the line `확인할 카드` above the cards, then `봤다` for a new card, or `받아들이기` for one that waits. Tell them so. Do not touch `.confirmed`.
 - Say what you changed, and give the command that puts the copy back. Putting it back also drops later edits. The person can delete the copy when they no longer need it.
 
 ## Finished when

@@ -8,6 +8,8 @@ import { getTableConfig, type PgColumn, type PgTable } from 'drizzle-orm/pg-core
 import { FILE_CARDS_PERSONA, isFileCard } from '../../../schemas/home-cards.ts'
 import { CODE_SCREENS, HOME_READS, homePages, homeReadOf, LENS_TABLES, SITUATION_GOES, situationGoes } from '../../../schemas/home-reads.ts'
 import { CARD_TEXT_MAX, type HomeSection, type PageSchema } from '../../../schemas/page-schema.ts'
+import { MY_PERSONA_SHELL } from '../../../schemas/my-persona-home.ts'
+import { isMyPersonaId } from '../../../schemas/my-persona-schema.ts'
 import { looksLikeSituation } from '../../../schemas/situation-schema.ts'
 import { PERSONA_IDS } from '../../../schemas/persona-schema.ts'
 import { hint, quote } from '../../../schemas/unknown-keys.ts'
@@ -25,7 +27,7 @@ const columnsNamed = (name: string) => {
   return t && (getTableColumns(t) as Record<string, PgColumn>)
 }
 
-type PersonaSpec = { activities?: { path: string; area?: string }[]; side?: { items?: { path: string }[] } }
+type PersonaSpec = { activities?: readonly { path: string; area?: string }[]; side?: { items?: readonly { path: string }[] } }
 export type BindContext = {
   persona: string
   pages: PageSchema[] // 이 페르소나의 표에 묶인 화면 + 빌린 공통 화면 (home-reads.ts HOME_BORROWS)
@@ -38,6 +40,8 @@ export type BindContext = {
 
 export function bindContext(persona: string, pages: PageSchema[], draws: readonly string[] | null = []): BindContext {
   if (looksLikeSituation(persona)) return { persona, spec: null, pages: homePages(persona, pages), code: false, situation: true, all: pages, draws }
+  // 사용자가 만든 페르소나: 파일을 찾지 않는다 — 껍데기는 어느 것이나 같다. 그 페르소나가 있는지는 여기서 모른다
+  if (isMyPersonaId(persona)) return { persona, spec: MY_PERSONA_SHELL, pages: homePages(persona, pages), code: false, situation: false, all: pages, draws: [] }
   let spec: PersonaSpec | null = null
   try {
     spec = JSON.parse(readFileSync(join(SCHEMAS_ROOT, 'personas', `${persona}.json`), 'utf8'))
@@ -108,6 +112,8 @@ function ownProblems(s: HomeSection, ctx: BindContext): string[] {
   const areas = [...new Set((spec?.activities ?? []).flatMap((a) => (a.area ? [a.area] : [])))]
   if (spec && s.activity !== undefined && !paths.includes(s.activity)) bad('activity', `${quote(s.activity)}은 ${persona} 페르소나의 화면이 아니다 — ${hint(s.activity, paths.filter(Boolean))}`)
   if (spec && s.area !== undefined && !areas.includes(s.area)) bad('area', `${quote(s.area)}은 ${persona} 페르소나 활동의 영역이 아니다 — ${hint(s.area, areas)}`)
+  // 정의를 찾지 못했으면 화면도 영역도 모른다 → 가리키는 카드를 받지 않는다 (docs/security/security-persona-create.md PC11)
+  if (!spec && !code && !situation) for (const k of ['activity', 'area'] as const) if (s[k] !== undefined) bad(k, `${persona} 페르소나의 정의가 없어 확인할 수 없다`)
   const screensOfCode = CODE_SCREENS[persona] ?? []
   if (code && s.activity !== undefined && !screensOfCode.some((p) => s.activity === p || s.activity!.startsWith(`${p}/`))) bad('activity', `${quote(s.activity)}은 ${persona} 페르소나의 화면이 아니다 — ${hint(s.activity, screensOfCode)}`)
 

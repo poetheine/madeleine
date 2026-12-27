@@ -1,4 +1,4 @@
-/* 세션 기록의 관리 탭 (이슈 #138). 모양 값은 tokens.css의 이름만. 딱지 · 알림 · 빈 자리 상자는 sessions.css의 것 */
+/* 세션 기록의 관리 탭 (이슈 #138). 모양 값은 tokens.css의 이름만. 딱지 · 알림은 entities/session, 빈 자리 상자는 widgets/session-list의 것 */
 .manage { display: flex; flex-direction: column; gap: var(--space-5); }
 .manage > section { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .manage h3 { margin: 0; font-size: var(--font-md); }

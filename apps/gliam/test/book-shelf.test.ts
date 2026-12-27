@@ -103,6 +103,18 @@ describe('원고 폴더에는 한 글자도 쓰지 않는다 (FB1 · FB21)', () 
   })
 })
 
+it('세트를 쓰지 않는 책 (이슈 #218): 목록에 noSet이 실리고, books.json에 적은 같은 이름의 칸은 화면에 닿지 않는다. 화면에서 고쳐도 남는다', async () => {
+  const w = world()
+  put(join(w.given, 'books/books.json'), [line('g1'), line('g2', { noSet: true })])
+  put(join(w.given, 'books/g1/m.json'), { set: false, ...manifest('g1-a') })
+  const seen = async () => (await w.ask('GET', '')).json.books.map((b: any) => [b.id, b.noSet, 'noSet' in b])
+  expect(await seen()).toEqual([['g1', undefined, false], ['g2', undefined, false]]) // 들이기 전
+  for (const id of ['g1', 'g2']) expect((await w.ask('POST', `/${id}/import`)).status).toBe(200)
+  expect(await seen()).toEqual([['g1', true, true], ['g2', undefined, false]])
+  expect((await w.ask('PATCH', '/g1/posts/g1-a', { description: '메모' })).status).toBe(200)
+  expect([(await seen())[0], (await w.ask('GET', '/g1/manifest')).json.set]).toEqual([['g1', true, true], false])
+})
+
 describe('들이기는 다른 책을 지우지 않는다 (FB11)', () => {
   it('원고 폴더를 바꾸거나 · 줄을 빼거나 · 못 읽어도 다른 책의 사본과 고침이 그대로이고, 되돌리면 이어진다', async () => {
     const w = world()

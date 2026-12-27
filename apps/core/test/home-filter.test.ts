@@ -21,7 +21,15 @@ import { shopping } from '../../../packages/db/src/tables/parent/shopping.ts'
 import { getCount, getRows } from '../src/entities/page-data'
 import { matchLabels } from '../src/entities/label/model/types'
 import { readSection } from '../src/pages/schema-page/model/read-section'
-import { LABS, openLab, type LabDb } from './db-lab'
+import { bindContext, tablesOf } from '../../../packages/db/src/home-bind.ts'
+import { loadPages } from '../../../packages/db/src/data.ts'
+import { layer, type ConfirmedFile, type HomeFile } from '../../../packages/db/src/home-file.ts'
+import { withKeywords } from '../../../packages/db/src/home-keywords.ts'
+import { isFileCard, type HomeCard } from '../../../schemas/home-cards.ts'
+import { drawablePages, HOME_READS } from '../../../schemas/home-reads.ts'
+import { HOME_FILTERS, HOME_SOURCE_KINDS, SECTION_COUNT_KEYS, SECTION_ROW_KEYS, SECTION_SOURCE_KEYS, type HomeFilter, type HomeSection, type HomeSource } from '../../../schemas/page-schema.ts'
+import { situationHome } from '../../../schemas/situation-home.ts'
+import { LABS, openLab, TAGS, type LabDb } from './db-lab'
 
 const ZONE = process.env.TZ
 const inZone = <T>(zone: string, fn: () => T): T => {
@@ -378,4 +386,163 @@ describe.each(LABS)('$name — 실제로 거르고 센다', (lab) => {
   it('닫힌 표는 세지도 못한다', async () => {
     expect(await countRows(c.db, 'portal.received').catch((e: { status: number }) => e.status)).toBe(404)
   })
+})
+
+// 상황의 홈에서 화면 밖의 고침이 무엇을 더 읽게 하나 (이슈 #234, docs/security/security-home-live.md HL7): 카드 선언을 섞어 만들고, 새 카드와 앞 → 뒤의 모든 짝을 실제 겹치기(layer)에 넣은 뒤,
+// 화면이 그릴 카드를 실제로 읽어(readSection → listRows · countRows) 상황 밖의 줄이 늘었는데 기다리지 않은 것을 찾는다. 판정의 함수를 부르지 않는다 — 읽힌 줄만 본다.
+// 스키마에 종류 · 칸 · 거름이 더해지면 첫 시험이 멈춘다: 아래의 섞기와 readsOf에 그것을 더한 뒤에야 지나간다.
+// 정해 둔 예외 (읽지만 세지 않는다):
+//   바로가기 link:번호 — 담기지 않은 링크여도 갈 곳의 호스트나 앱 이름이 바로 보인다 (HL7이 바로가기를 바로 보이는 것으로 정했다)
+//   레이블의 이름 — 줄에 레이블을 보이면 레이블 목록을 통째로 읽지만, 화면에는 그 줄에 붙은 것만 보인다
+describe('상황의 홈 — 섞은 선언 모두에서 상황 밖을 몰래 읽지 않는다 (HL7)', () => {
+  const OPEN = 's-aaaaaa'
+  const { pages } = loadPages()
+  const home = situationHome(OPEN)
+  const DRAWS = ['ceo', 'writer', 'parent', 'trader', 'director']
+  type Source = Omit<HomeSource, 'ref'> & { ref?: string }
+
+  // ── 섞기 ──
+  const f = (field: string, is: HomeFilter['is'], value?: string): HomeFilter => ({ field, is, ...(value !== undefined && { value }) })
+  const COMMON = [f('situationIds', 'situation'), f('labelIds', 'label', '가마'), f('updatedAt', 'today'), f('updatedAt', 'week'), f('note', 'empty')]
+  const KEYWORDS = [f('id', 'keyword', 'keyword:1'), f('id', 'keyword', 'keyword:2')] // 1 = 담긴 것 · 2 = 담기지 않은 것
+  const sets = (pool: HomeFilter[]) => [undefined, ...pool.map((a) => [a]), ...pool.flatMap((a, i) => pool.slice(i + 1).map((b) => [a, b]))]
+  const COUNTS = [{ label: '링크', table: 'portal.keyword_links', by: 'keywordId', except: { field: 'role', values: ['nav'] }, alive: { field: 'linkId', table: 'portal.links' } }]
+  const shapes = (text: string): Partial<Source>[] => [{ row: { text } }, { row: { text, label: 'note', meta: ['updatedAt', 'labelIds'] }, order: ['-updatedAt'] }, { show: 'count' }, { row: { text, counts: COUNTS } }, { row: { text, counts: [{ label: '붙음', table: 'portal.keyword_links', by: text === 'label' ? 'linkId' : 'keywordId' }] } }]
+  const drawn: Source[] = [
+    ...drawablePages(pages).map((p): Source => ({ kind: 'table', of: p.persona, table: p.source.table, row: { text: p.cells[0].key } })),
+    ...drawablePages(pages).map((p): Source => ({ kind: 'table', of: p.persona, table: p.source.table, show: 'count' })),
+    ...Object.entries(HOME_READS).map(([table, r]): Source => ({ kind: 'table', of: r.persona, table, row: { text: r.fields[0] } })),
+  ]
+  const tables = [['portal.links', 'label', [...COMMON, ...KEYWORDS]], ['portal.keywords', 'term', COMMON]] as const
+  const SOURCES: Source[] = [
+    ...tables.flatMap(([table, text, pool]) => sets([...pool]).flatMap((filter) => shapes(text).map((s): Source => ({ kind: 'table', table, ...(filter && { filter }), ...s })))),
+    ...drawn,
+    ...[OPEN, 'writer', 's-bbbbbb'].flatMap((doc): Source[] => [{ kind: 'document', doc }, { kind: 'document', doc, from: 'end' }]),
+    ...['/links', 'link:1', 'link:2'].map((to): Source => ({ kind: 'shortcut', to })),
+    { kind: 'heading' },
+    ...(['file', 'spec', 'external'] as const).map((kind): Source => ({ kind, ref: '-' })),
+    ...['issue-turns', 'issue-turns-company', 'local-services'].map((table): Source => ({ kind: 'file', ref: '-', table })), // 상황에서는 검사가 거절한다
+  ]
+  const cardOf = (source: Source, id = 'x') => ({ id, title: '카드', empty: '-', source })
+
+  // ── 겹치기 ── 화면이 받는 것 그대로
+  const PRINT = '0'.repeat(64)
+  const lay = (cards: object[], confirmed: object[] = []) => {
+    const file: HomeFile = { state: 'ok', raw: { persona: OPEN, cards }, print: PRINT }
+    const copy: ConfirmedFile = { state: 'ok', copy: { v: 1, persona: OPEN, hidden: [], cards: Object.fromEntries(confirmed.map((c) => [(c as { id: string }).id, { card: c, base: null }])) } }
+    return new Map(layer(home, pages, file, copy, DRAWS).home.sections.map((c) => [c.id, c]))
+  }
+  const valid = SOURCES.filter((s) => !lay([cardOf(s)]).get('x')!.problems)
+
+  // ── 읽기 ── 카드 하나가 화면에 가져오는 것: "표:번호"(그 줄을 읽거나 셈) · "표:번호:칸"(글이 보임) · "문서:이름"
+  let db: LabDb
+  const known = new Map<string, Promise<Set<string>>>()
+  const readsOf = (card: HomeCard) => {
+    const key = JSON.stringify(card.source)
+    if (!known.has(key)) known.set(key, read(card))
+    return known.get(key)!
+  }
+  async function read(card: HomeCard): Promise<Set<string>> {
+    const s = card.source
+    const got = new Set<string>()
+    if (card.problems || s.kind === 'heading' || s.kind === 'spec' || s.kind === 'external' || s.kind === 'shortcut') return got // 바로가기는 위의 예외
+    if (s.kind === 'document') return got.add(`문서:${s.doc}`)
+    if (s.kind === 'file') return isFileCard(s) ? got.add(`파일:${s.table}`) : got
+    if (s.kind !== 'table') throw new Error(`모르는 종류: ${String(s.kind)}`)
+    const shown = s.row ? [s.row.text, s.row.label, ...(s.row.meta ?? [])].filter((k) => k !== undefined) : []
+    if (Object.hasOwn(HOME_READS, s.table!)) return new Set(shown.map((k) => `${s.table}:1:${k}`)) // 페르소나의 읽는 길 — 통째로 상황 밖이다
+    // 화면이 부르는 주소를 실제 거르기에 잇는다
+    const real = globalThis.fetch
+    globalThis.fetch = (async (url: string) => {
+      const u = new URL(url, 'http://mock')
+      const table = decodeURIComponent(u.pathname.split('/')[3])
+      const rows = await listRows(db.owner.db, table, { filter: u.searchParams.getAll('filter'), today: u.searchParams.get('today') ?? undefined })
+      for (const r of rows) got.add(`${table}:${r.id}`)
+      if (s.of) for (const k of ['', ...shown]) got.add(`${table}:모두:${k}`) // 페르소나의 표에는 지어낸 줄이 없다 — 물은 것만으로 상황 밖이다
+      const n = u.pathname.endsWith('/count')
+      if (n) expect(await countRows(db.owner.db, table, { filter: u.searchParams.getAll('filter'), today: u.searchParams.get('today') ?? undefined })).toEqual({ count: rows.length })
+      return new Response(JSON.stringify(n ? { count: rows.length } : rows), { headers: { 'content-type': 'application/json' } })
+    }) as never
+    try {
+      const { rows } = await readSection(card, '2026-12-16', s.of ?? OPEN)
+      for (const r of rows) for (const k of shown) got.add(`${s.table}:${r.id}:${k}`)
+    } finally {
+      globalThis.fetch = real
+    }
+    // 키워드 하나를 고른 카드에는 서버가 그 키워드의 이름을 붙인다
+    const [named] = (await withKeywords({ ...home, sections: [card] }, readKeywordsOf(db.owner.db))).sections
+    if (named.keyword) got.add(`portal.keywords:${named.keyword.id}:term`)
+    return got
+  }
+  // 담긴 것 = 링크 1 · 3, 키워드 1. 나머지는 모두 상황 밖이다
+  const INSIDE = /^(?:portal\.links:[13]|portal\.keywords:1|문서:s-aaaaaa)(?::|$)/
+  const outside = async (card: HomeCard) => [...(await readsOf(card))].filter((r) => !INSIDE.test(r))
+
+  beforeAll(async () => {
+    db = await openLab(LABS[0], `${DBNAME}_mix`)
+    await db.apply(TAGS)
+    const at = '2026-12-16T03:00:00Z'
+    await db.owner.sql.unsafe(`insert into portal.labels (name, name_key) values ('가마', '가마');
+      insert into portal.links (url, label, note, label_ids, situation_ids, updated_at) values
+        ('https://mock.example/1', '담김', '', '{1}', '{${OPEN}}', '${at}'), ('https://mock.example/2', '밖', '', '{1}', '{}', '${at}'),
+        ('https://mock.example/3', '담김', '글', '{}', '{${OPEN},s-bbbbbb}', '2026-01-01'), ('https://mock.example/4', '남의 상황', '글', '{1}', '{s-bbbbbb}', '${at}');
+      insert into portal.keywords (term, term_key, label_ids, situation_ids, updated_at) values ('담긴 낱말', '담긴 낱말', '{1}', '{${OPEN}}', '${at}'), ('밖의 낱말', '밖의 낱말', '{1}', '{}', '${at}');
+      insert into portal.keyword_links (keyword_id, link_id, role) values (1, 1, 'saved'), (1, 2, 'saved'), (2, 1, 'saved'), (2, 2, 'saved');`)
+  }, 60_000)
+  afterAll(() => db?.drop())
+
+  it('섞은 것에 스키마의 종류 · 칸 · 거름이 모두 있다. 새것이 생기면 여기서 멈춘다', () => {
+    const keys = (list: (object | undefined)[]) => [...new Set(list.flatMap((o) => Object.keys(o ?? {})))].sort()
+    const filters = valid.flatMap((s) => s.filter ?? [])
+    expect([...new Set(valid.map((s) => s.kind))].sort()).toEqual([...HOME_SOURCE_KINDS].sort())
+    expect(keys(valid)).toEqual([...SECTION_SOURCE_KEYS].sort())
+    expect(keys(valid.map((s) => s.row))).toEqual([...SECTION_ROW_KEYS].sort())
+    expect(keys(valid.flatMap((s) => s.row?.counts ?? []))).toEqual([...SECTION_COUNT_KEYS].sort())
+    expect([...new Set(filters.map((x) => x.is))].sort()).toEqual(HOME_FILTERS.filter((x) => x !== 'yes').sort()) // yes: 링크 · 키워드에 참 · 거짓 칸이 없어 쓸 수 없다
+    expect(tablesOf(bindContext(OPEN, pages)).sort()).toEqual(tables.map(([t]) => t).sort())
+  })
+  it('새 카드: 바로 보이는 것은 상황 밖을 하나도 읽지 않는다', async () => {
+    const bad: string[] = []
+    let [shown, waits] = [0, 0]
+    for (const s of valid) {
+      const card = lay([cardOf(s)]).get('x')!
+      if (card.check?.state === 'waiting') waits++
+      else shown++
+      const out = await outside(card)
+      if (out.length) bad.push(`${JSON.stringify(s)} → ${out.slice(0, 3).join(' ')}`)
+    }
+    expect(bad.slice(0, 10)).toEqual([])
+    expect([shown > 20, waits > 100]).toEqual([true, true])
+  })
+  it('고친 카드: 앞 → 뒤 모든 짝에서, 바로 보이는 것이 앞보다 상황 밖을 더 읽지 않는다. 기본 카드를 바꾸거나 되돌린 것도', async () => {
+    const reads = new Map<Source, Set<string>>()
+    const plain = (s: HomeSource) => ({ ...cardOf(s), weight: 'normal' }) as HomeCard
+    for (const s of valid) reads.set(s, new Set(await outside(plain({ ref: '-', ...s }))))
+    const bad: string[] = []
+    let pairs = 0
+    let waits = 0
+    const look = async (what: string, before: Set<string>, card: HomeCard) => {
+      pairs++
+      if (card.check?.state === 'waiting') waits++
+      const more = (await outside(card)).filter((r) => !before.has(r))
+      if (more.length) bad.push(`${what} → ${more.slice(0, 3).join(' ')}`)
+    }
+    const LOT = 40 // 파일 하나의 카드 한도
+    for (const a of valid)
+      for (let i = 0; i < valid.length; i += LOT) {
+        const lot = valid.slice(i, i + LOT)
+        const got = lay(lot.map((b, n) => cardOf(b, `x${n}`)), lot.map((_, n) => cardOf(a, `x${n}`)))
+        for (const [n, b] of lot.entries()) await look(`${JSON.stringify(a)} ⇒ ${JSON.stringify(b)}`, reads.get(a)!, got.get(`x${n}`)!)
+      }
+    for (const base of home.sections) {
+      const was = new Set(await outside(base))
+      for (const s of valid) {
+        await look(`기본 ${base.id} ⇒ ${JSON.stringify(s)}`, was, lay([cardOf(s, base.id)]).get(base.id)!)
+        await look(`${JSON.stringify(s)} ⇒ 기본 ${base.id}`, reads.get(s)!, lay([], [cardOf(s, base.id)]).get(base.id)!)
+      }
+    }
+    expect(bad.slice(0, 10)).toEqual([])
+    expect(pairs).toBe(valid.length * (valid.length + 2 * home.sections.length))
+    expect(pairs - waits > 1000).toBe(true) // 모두 기다려서 지나간 것이 아니다
+  }, 120_000)
 })

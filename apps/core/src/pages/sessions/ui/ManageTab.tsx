@@ -1,14 +1,10 @@
 import { lostMarks, type DeskAction, type DeskBodies, type SessionDesk, type SessionFolder } from '@madeleine/db/session-desk'
 import { useMemo, useRef, useState } from 'react'
 import { SITE } from '@/shared/config'
-import type { Change, DeskState } from '../lib/useDesk'
-import { useRootWord } from '../lib/rootWord'
+import { allSessions, type Change, type DeskState, FolderSelect, NO_FOLDER, Note, personaLabel, type PersonaLite, PersonaSelect, placeAll, type SessionRoot, useRootWord } from '@/entities/session'
 import { useSteady } from '../lib/useSteady'
-import { allSessions, placeAll } from '../model/desk-view'
-import type { SessionRoot } from '../model/types'
 import { DeleteDialog } from './DeleteDialog'
 import { FolderForm, RenameForm } from './FolderForm'
-import { FolderSelect, Note, NO_FOLDER, personaLabel, PersonaSelect, type PersonaLite } from './parts'
 import { SessionTable } from './SessionTable'
 import './manage.css'
 
@@ -16,7 +12,7 @@ import './manage.css'
 // 바꾸면 바로 저장하고 한 번 되돌린다. 규칙은 서버와 같은 순수 함수(@madeleine/db/session-desk), 답에 실린 전부로 다시 그린다.
 // 고치는 것은 쓰는 사이트에서만 — 막이는 API의 문지기(security-session-folders SF1)이고, 여기서는 막혔다고 보일 뿐이다.
 // 갈무리 보기에서는 이 화면을 그리지 않는다 (SessionsPage). 저장소 더하기 · 빼기는 다음 조각.
-// '저장소'라는 말은 판이 정한다 (lib/rootWord). fromConfig = 받은 사람이 config.json에 적은 자리 — 빈 화면의 글 · 찾지 못한 폴더 · 설정에서 사라진 이름의 수가 더 보인다
+// '저장소'라는 말은 판이 정한다 (entities/session의 RootWord). fromConfig = 받은 사람이 config.json에 적은 자리 — 빈 화면의 글 · 찾지 못한 폴더 · 설정에서 사라진 이름의 수가 더 보인다
 
 // 바꾼다: 되면 할 말을 남기고 참. 안 되면 까닭을 남기고 거짓
 export type Run = <K extends DeskAction>(action: K, body: DeskBodies[K], said: string) => Promise<boolean>

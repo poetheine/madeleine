@@ -24,9 +24,10 @@ export default {
         'POST /situations/:id/items': { kind: 'pressed', shape: isItemsRoute, deny: site.pressed, team: 'SITUATIONS_DIR' },
         ...Object.fromEntries(SITUATION_ACTIONS.map((a) => [`POST /situations/:id/${a}`, act])),
       },
-      mount: (road) => mountSituations(road, db, dirOf, situationStoreOf(dirOf, writable, site.id === 'author')),
+      mount: (road) => mountSituations(road, db, dirOf, situationStoreOf(dirOf, writable, site.id === 'author'), site.livePersona),
       situations: situationStatesOf(dirOf),
       draws: situationDrawsOf(dirOf, writable),
+      homeFolder: dirOf,
     }
   },
 } satisfies Part

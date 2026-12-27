@@ -2,33 +2,26 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { useLocation, useNavigate } from 'react-router'
 import { keyBlocked } from '@madeleine/foundry/api'
 import { useMock, viewTop } from '@madeleine/foundry/lib'
-import { usePersona, usePersonaNavigate, usePersonas } from '@madeleine/foundry/persona'
+import { baseOf, usePersona, usePersonaListState, usePersonaNavigate, usePersonas } from '@madeleine/foundry/persona'
 import { CaptureHidden, ScrollArea } from '@madeleine/foundry/ui'
-import { isLive } from '../lib/follow'
-import { RootWord } from '../lib/rootWord'
-import { useDesk } from '../lib/useDesk'
-import { useSessionList } from '../lib/useSessionList'
-import { findAsked, folderPath, keepFolder, keptFolder, readSessionPath, sameAsk, sessionPath, type SessionAsk } from '../model/address'
-import { listView, placeAll } from '../model/desk-view'
-import { NO_LIVE, type SessionLive } from '../model/live'
-import type { Mode } from '../model/window'
+import { MY_PERSONA_APP } from '@schemas/my-persona-home'
+import { isMyPersonaId } from '@schemas/my-persona-schema'
+import { findAsked, folderPath, isLive, keepFolder, keptFolder, listView, LOADING_PERSONA, NO_LIVE, type PersonaLite, placeAll, readSessionPath, RootWord, sameAsk, type SessionAsk, type SessionLive, sessionPath, titleOf, UNREAD_PERSONA, useDesk, useSessionList } from '@/entities/session'
+import { SessionList } from '@/widgets/session-list'
+import { SessionCaptureView, SessionView, type Mode } from '@/widgets/session-record'
 import { ManageTab } from './ManageTab'
-import { titleOf, type PersonaLite } from './parts'
-import { SessionCaptureView } from './SessionCaptureView'
-import { SessionList } from './SessionList'
 import { SessionNotes } from './SessionNotes'
-import { SessionView } from './SessionView'
 import { SessionsSetup } from './SessionsSetup'
 import { SessionsShut } from './SessionsShut'
 import './sessions.css'
 
 // 세션 기록 보기 (㉯, docs/spec/spec-conversation-viewers.md 7절 — 이슈 #40).
 // 어느 페르소나에서도 여는 화면이고(/sessions · /parent/sessions …), 목록은 그 페르소나의 폴더에 든 세션만 보인다 (이슈 #139, plan-persona-sessions 5절).
-// Claude Code 세션 기록을 우리 API(127.0.0.1)로 쪽 단위로 읽어 보여 준다. 기록은 보기만 — 고치기 · 지우기 · 찾기 없음. 이어 열고 보내는 판은 끼워 받는다 (model/live, 이슈 #59 걸음 2).
+// Claude Code 세션 기록을 우리 API(127.0.0.1)로 쪽 단위로 읽어 보여 준다. 기록은 보기만 — 고치기 · 지우기 · 찾기 없음. 이어 열고 보내는 판은 끼워 받는다 (entities/session의 SessionLive, 이슈 #59 걸음 2).
 // 열면 끝에서부터, 쓰는 중인 세션은 새 줄이 저절로 이어 보인다 (17절 — 이슈 #59 걸음 1).
-// 고른 것은 주소가 쥔다: 세션 하나 <바탕>/sessions/<등록 이름>/<세션 id> (이슈 #86) · 폴더 하나 <바탕>/sessions/<폴더 id> (이슈 #139) — model/address.
+// 고른 것은 주소가 쥔다: 세션 하나 <바탕>/sessions/<등록 이름>/<세션 id> (이슈 #86) · 폴더 하나 <바탕>/sessions/<폴더 id> (이슈 #139) — entities/session의 address.
 // 관리 탭(?tab=manage, 이슈 #138)은 어느 페르소나에서 열어도 모든 폴더 · 저장소 · 세션이다 — ManageTab.
-// - 세션 글은 브라우저 저장소에 담지 않고 콘솔에 찍지 않는다. 비밀처럼 보이는 자리는 받자마자 가린다 (lib/secrets)
+// - 세션 글은 브라우저 저장소에 담지 않고 콘솔에 찍지 않는다. 비밀처럼 보이는 자리는 받자마자 가린다 (widgets/session-record)
 // - 글은 화면 요소로만 그린다 (HTML로 끼워 넣지 않음) — 도구 결과에는 남이 쓴 글 · 코드가 들어 있다
 // - 갈무리 보기 (plan-capture-safe 걸음 3): 고른 세션은 그대로 쥐되(라우터 위치 — 주소창 글만 features/capture-view가 /sessions로 바꿔 씀),
 //   목록 · 머리의 이름과 id는 가림 글자 · 등록 이름과 폴더 이름은 목업 · 본문은 숨김 한 줄이고 세션 줄을 읽지 않는다 (SessionCaptureView).
@@ -38,7 +31,7 @@ import './sessions.css'
 // - 머리(#210): 페이지 머리와 탭을 한 덩이(.sessions__top)로 묶어 위에 붙인다. 그 높이를 :root의 --sessions-top-h로 알려
 //   쪽의 scroll-padding-top이 머리 밑까지 내려온다 → 읽던 자리(usePlace의 viewTop) · scrollIntoView · 목록 칸의 붙는 자리가 머리에 가리지 않는다.
 //   목록 칸은 "새로 보기" 줄만 서 있고 나머지는 떠 있는 스크롤바(ScrollArea) 안에서 민다
-// - 판의 갈래 둘 (app/edition.ts): rootWord = 세션 자리를 부르는 말(lib/rootWord) · open = 폴더가 없거나 못 읽어도 모두 보는 페르소나(null = 모두).
+// - 판의 갈래 둘 (app/edition.ts): rootWord = 세션 자리를 부르는 말(entities/session의 RootWord) · open = 폴더가 없거나 못 읽어도 모두 보는 페르소나(null = 모두).
 //   그 밖의 페르소나는 이은 폴더의 세션만, 이은 폴더가 없으면 목록 대신 안내(SessionsShut — 세션 주소로 연 때는 목록 칸에 한 줄)
 // - 세션 기록이 꺼져 있으면(받은 사람의 판) 관리 탭이 없고 폴더를 부르지 않는다. 폴더는 목록의 첫 답을 들은 뒤에 부른다 — 꺼진 판에서 꺼짐 답을 받지 않게
 
@@ -55,17 +48,24 @@ export function SessionsPage({ folders: editionFolders = true, rootWord = '저�
   const { seed } = useMock()
   const { base, id: personaId } = usePersona()
   const defs = usePersonas()
-  const personas = useMemo(() => defs.map(({ id, label, base }): PersonaLite => ({ id, label, base })), [defs])
-  const known = useMemo(() => new Set(personas.map((p) => p.id)), [personas])
-  const persona = personas.find((p) => p.id === personaId) ?? { id: personaId, label: '', base }
   const { pathname, search, state: carried } = useLocation()
   const navigate = useNavigate()
   const goPersona = usePersonaNavigate()
   const listPath = `${base}/sessions`
   const tab: Tab = hasFolders && new URLSearchParams(search).get('tab') === 'manage' ? 'manage' : 'list'
   const { state: folders, reload: reloadDesk, change } = useDesk(!hasFolders || !heard || (seed !== null && tab === 'manage'))
+  const listState = usePersonaListState()
   const deskSettled = !hasFolders || folders.status !== 'loading'
   const desk = folders.status === 'ok' ? folders.desk : null
+  // 만든 페르소나를 다 읽기 전에는 폴더를 "페르소나 없음"으로 보이지 않는다: 이어진 id를 그대로 세운다. 읽는 중에 기다리는 것은 고르는 칸이 있는 관리 탭뿐이다 (docs/security/security-persona-create.md PC13)
+  const personas = useMemo(() => {
+    const all = defs.map(({ id, label, base }): PersonaLite => ({ id, label, base }))
+    if (listState === 'ready' || !desk) return all
+    const unread = new Set(desk.folders.flatMap((f) => (isMyPersonaId(f.persona) ? [f.persona] : [])))
+    return [...all, ...[...unread].map((id) => ({ id, label: listState === 'loading' ? LOADING_PERSONA : UNREAD_PERSONA, base: baseOf({ id, app: MY_PERSONA_APP }) }))]
+  }, [defs, listState, desk])
+  const known = useMemo(() => new Set(personas.map((p) => p.id)), [personas])
+  const persona = personas.find((p) => p.id === personaId) ?? { id: personaId, label: '', base }
 
   // 고른 세션은 주소가 쥔다 (<바탕>/sessions/<root>/<id>). 목록을 다시 받을 때마다 새 크기 · 때로 찾는다
   const read = readSessionPath(pathname.startsWith(listPath) ? pathname.slice(listPath.length) : '')
@@ -226,7 +226,7 @@ export function SessionsPage({ folders: editionFolders = true, rootWord = '저�
             ) : (
               <>
                 {listError}
-                <ManageTab roots={roots} folders={folders} now={now} persona={persona} personas={personas} known={known} change={change} onReload={reloadAll} fromConfig={setup.from === 'config'} />
+                <ManageTab roots={roots} folders={listState === 'loading' ? { status: 'loading' } : folders} now={now} persona={persona} personas={personas} known={known} change={change} onReload={reloadAll} fromConfig={setup.from === 'config'} />
               </>
             )
           ) : setup.off || setup.noClaude ? (

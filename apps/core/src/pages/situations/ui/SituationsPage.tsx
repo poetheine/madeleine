@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { situationBadge } from '@schemas/situation-schema'
 import { ApiError, isUnreachable, keyBlocked, stamp, useReachAgain, type Stamps } from '@madeleine/foundry/api'
 import { errorReason, useMock } from '@madeleine/foundry/lib'
+import { useOwnUnread } from '@madeleine/foundry/persona'
 import { Button, ButtonProvider, CaptureHidden, Reads } from '@madeleine/foundry/ui'
 import { badgeProblem, changeSituation, getGone, homeOfSituation, landOn, nameProblem, openSituations, SituationBadge, takeLanding, today, useSituations, veiled, type Gone, type Situation } from '@/entities/situation'
 import { useHomePieces } from '@/widgets/persona-home'
@@ -22,6 +23,7 @@ type Said = { of: Situation; text: (name: string) => string } // 이름은 그�
 
 export function SituationsPage() {
   const all = useSituations()
+  const unread = useOwnUnread() // 돌아갈 페르소나를 아직 모르면 만들지 않는다 (widgets/situation-new)
   const { edit, reload } = all
   const { on } = useMock()
   const { button } = useHomePieces()
@@ -175,7 +177,7 @@ export function SituationsPage() {
             상황<span className="page__sub">담은 것은 제자리에 있고, 상황은 무엇을 담았는지만 안다</span>
           </h2>
           <div className="page__actions">
-            <Button label="새 상황…" onClick={() => all.make(true)} />
+            <Button label="새 상황…" disabled={unread} onClick={() => all.make(true)} />
           </div>
         </header>
         <p className="sr-only" role="status">

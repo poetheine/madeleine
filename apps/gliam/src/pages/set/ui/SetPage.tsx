@@ -75,7 +75,8 @@ function BookSets({ bookId }: { bookId: string }) {
   const title = useBookTitle()(bookId)
   const list = useBooks()
   const books = list.state
-  const open = books.status === 'ready' && !books.data.closed
+  const noSet = books.status === 'ready' && books.data.books.find((b) => b.id === bookId)?.noSet // 책 화면에 세트 자리가 없다
+  const open = books.status === 'ready' && !books.data.closed && !noSet
   const again = () => (list.reload(), reload())
   const mine = state.status === 'ready' ? setsOfBook(state.data.sets, bookId) : []
   if (mine.length === 1)
@@ -107,6 +108,11 @@ function BookSets({ bookId }: { bookId: string }) {
             ) : (
               <div className="set-empty">
                 <p>이 책에 묶인 세트가 없다.</p>
+                {noSet && (
+                  <p>
+                    매니페스트에 세트를 쓰지 않는다고 적혀 있다 (<code>"set": false</code>). 세트를 묶으면 그래도 보인다.
+                  </p>
+                )}
                 {open && (
                   <p>
                     <Link to={bookPath(bookId)}>책 화면</Link>의 “이 책의 세트 만들기”로 새로 만든다.

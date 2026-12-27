@@ -4,14 +4,17 @@
 //    options.from 표 · 필드가 있나, order · week · group · summary가 있는 필드인가, expand(펼침 덩이)의 약속 필드
 // 3. 겹침: 같은 id, 같은 페르소나의 같은 route
 // 4. 껍데기 스키마(schemas/personas): 페르소나 정의 모양 · 메시지 줄(테마 · 아이콘 · 겹친 문구) · 파일 이름과 id
-// 5. 내 카드 파일(~/.gliam/home/<페르소나>.json · <상황 id>.json, 폴더는 MADELEINE_HOME_DIR로 바꿈): 모양 · 바인딩 · 감춤 · 배치
+// 5. 내 카드 파일(~/.gliam/home/<페르소나>.json · <만든 페르소나의 id>.json · <상황 id>.json, 폴더는 MADELEINE_HOME_DIR로 바꿈): 모양 · 바인딩 · 감춤 · 배치
 // 6. 상황 파일(~/.gliam/situations/<id>.json, 폴더는 MADELEINE_SITUATIONS_DIR로 바꿈): 꼴. 이름은 출력하지 않는다
+// 7. 만든 페르소나의 파일(~/.gliam/personas/<id>.json, 폴더는 MADELEINE_PERSONAS_DIR로 바꿈): 꼴. 수만 출력한다 (짝이 없는 카드 파일은 id도). 이름은 출력하지 않는다
 // DB에 붙지 않는다 (Drizzle 표 정의만 본다)
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { getTableColumns } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { CELL_DATA } from '../../../schemas/page-schema.ts'
+import { myPersonaHome } from '../../../schemas/my-persona-home.ts'
+import { isMyPersonaId } from '../../../schemas/my-persona-schema.ts'
 import { situationHome } from '../../../schemas/situation-home.ts'
 import { looksLikeSituation } from '../../../schemas/situation-schema.ts'
 import { checkMessagesFile, checkPersonaFile } from '../../../schemas/persona-schema.ts'
@@ -20,6 +23,7 @@ import { loadPages, SCHEMAS_ROOT } from '../src/data.ts'
 import { bindContext, bindProblems } from '../src/home-bind.ts'
 import { readEnv } from '../src/env.ts'
 import { BACKUPS_DIR, CONFIRMED_DIR, homeDirOf, withMyCards } from '../src/home-file.ts'
+import { personasDirOf, readPersonas } from '../src/persona-file.ts'
 import { readSituations, situationsDirOf } from '../src/situation-file.ts'
 import { DATA_TABLES } from '../src/tables/index.ts'
 import { tilde } from '../src/tilde.ts'
@@ -28,7 +32,7 @@ import { tilde } from '../src/tilde.ts'
 // 사용자가 친 터미널에서는 그대로 돈다. 사용자가 카드를 놓아 달라고 한 일이면 --my-home을 붙인다
 if (process.env.CLAUDECODE && readEnv(process.env, 'HOME_DIR') === undefined && !process.argv.includes('--my-home')) {
   console.error(`멈춤: 이대로면 사용자의 홈 카드 파일(${tilde(homeDirOf(undefined))})을 읽는다. 아무것도 읽지 않았다.`)
-  console.error('  시험 · 검토: MADELEINE_HOME_DIR=<임시 폴더의 절대 경로> MADELEINE_SITUATIONS_DIR=<임시 폴더의 절대 경로> pnpm schema:check')
+  console.error('  시험 · 검토: MADELEINE_HOME_DIR=<임시 폴더의 절대 경로> MADELEINE_SITUATIONS_DIR=<임시 폴더의 절대 경로> MADELEINE_PERSONAS_DIR=<임시 폴더의 절대 경로> pnpm schema:check')
   console.error('  사용자가 카드를 놓아 달라고 한 일: pnpm schema:check --my-home')
   process.exit(2)
 }
@@ -62,7 +66,7 @@ for (const p of pages) {
     }
     if (!CELL_DATA[c.type].includes(col.dataType)) bad(`칸 "${c.key}"(${c.type})는 필드 종류 ${col.dataType}와 맞지 않는다`)
     if (c.type === 'date' && col.columnType !== 'PgDateString') bad(`칸 "${c.key}"(date)는 date 필드(mode: string)여야 한다`)
-    if (c.options && !Array.isArray(c.options)) {
+    if (typeof c.options === 'object' && !Array.isArray(c.options)) {
       const from = columnsOf(c.options.from)
       if (!from) bad(`칸 "${c.key}": options.from "${c.options.from}"는 없는 표`)
       else for (const k of [c.options.value, c.options.label, ...(c.options.order ?? []).map((o) => o.replace(/^-/, ''))]) if (!from[k]) bad(`칸 "${c.key}": ${c.options.from}에 "${k}" 필드가 없다`)
@@ -91,7 +95,7 @@ for (const p of pages) {
   if (p.nutrition === 'recipe' && p.source.table !== 'parent.recipes') bad('nutrition "recipe"는 parent.recipes 표에서만')
   if (p.nutrition === 'meal') {
     const c = p.cells.find((x) => x.key === 'recipes')
-    if (!c || c.type !== 'checkbox-group' || Array.isArray(c.options) || c.options?.from !== 'parent.recipes')
+    if (!c || c.type !== 'checkbox-group' || typeof c.options !== 'object' || Array.isArray(c.options) || c.options.from !== 'parent.recipes')
       bad('nutrition "meal"에는 parent.recipes를 고르는 checkbox-group 칸 "recipes"가 필요')
   }
   for (const c of p.cells) if (c.maxFractionDigits && cols[c.key] && cols[c.key].columnType !== 'PgDoublePrecision') bad(`칸 "${c.key}": 소수 자리는 double precision 필드에서만`)
@@ -118,12 +122,17 @@ const myPlace = readEnv(process.env, 'HOME_DIR') === undefined ? tilde(myDir) : 
 const myFiles: string[] = []
 const notRead: string[] = [] // 하위 폴더의 파일 (이름만, 한 겹)
 let found = 0
+const ofMade: string[] = [] // 만든 페르소나의 id의 꼴인 파일
 const ofSituations: string[] = [] // 상황 id의 꼴인 파일. 그 상황이 있는지는 아래에서 상황 폴더를 읽을 때만 안다
 try {
   const known = homes.map((h) => `${h.persona}.json`)
   for (const e of readdirSync(myDir, { withFileTypes: true })) {
     const id = e.name.replace(/\.json$/, '')
     if (known.includes(e.name)) found++
+    else if (id !== e.name && isMyPersonaId(id)) {
+      found++
+      ofMade.push(id)
+    }
     else if (id !== e.name && looksLikeSituation(id)) {
       found++
       ofSituations.push(id)
@@ -135,7 +144,7 @@ try {
       } catch {
         // 열 수 없는 하위 폴더 — 어차피 읽지 않는다
       }
-    } else if (e.name.endsWith('.json')) errors.push(`내 카드 ${quote(e.name)}: 읽지 않는다 — 홈이 있는 페르소나의 이름도 상황 id도 아니다. ${hint(e.name, known)}`)
+    } else if (e.name.endsWith('.json')) errors.push(`내 카드 ${quote(e.name)}: 읽지 않는다 — 홈이 있는 페르소나의 이름도, 만든 페르소나나 상황의 id도 아니다. ${hint(e.name, known)}`)
   }
 } catch (e) {
   const code = (e as NodeJS.ErrnoException).code
@@ -148,7 +157,7 @@ const situationsRaw = readEnv(process.env, 'SITUATIONS_DIR')
 const situationsDir = situationsRaw === undefined && readEnv(process.env, 'HOME_DIR') !== undefined && !process.argv.includes('--my-home') ? null : situationsDirOf(situationsRaw)
 const mySituations = situationsDir === null ? null : readSituations(situationsDir)
 const drawsOf = (id: string) => mySituations?.situations.find((s) => s.id === id)?.draws ?? null // null = 모른다. 견주지 않는다
-for (const h of [...homes, ...ofSituations.sort().map(situationHome)]) {
+for (const h of [...homes, ...ofMade.sort().map(myPersonaHome), ...ofSituations.sort().map(situationHome)]) {
   const { problems, waiting, absent, gridNotes, seen } = withMyCards(h, pages, myDir, looksLikeSituation(h.persona) ? drawsOf(h.persona) : undefined)
   // 틀린 것이 아니다 (HC24): 화면에는 앞 모습이 보이고 있다. 받아들이는 것은 사람이 화면에서
   if (waiting.length) myNotes.push(`내 카드 ${h.persona}.json: 사람의 확인을 기다리는 카드 ${waiting.length} — 읽는 자료가 넓어져 화면에는 앞 모습이나 까닭만 보인다. 사용자에게 알린다`, ...waiting.map((m) => `  · ${m}`))
@@ -169,6 +178,23 @@ if (situationsDir === null || mySituations === null) {
   errors.push(...problems.map((m) => `상황 ${m}`))
   const lone = ofSituations.filter((id) => !situations.some((s) => s.id === id))
   if (lone.length) myNotes.push(`내 카드 파일의 상황이 없다 — ${lone.map((id) => quote(`${id}.json`)).join(' · ')}: 상황 파일이 없거나 틀렸다. 화면에 보이지 않는다`)
+}
+
+// ── 만든 페르소나의 파일 (docs/security/security-persona-create.md PC6) ── 수만 말한다. 까닭은 GET /api/personas의 답에
+// 홈 폴더나 상황 폴더를 따로 준 명령은 시험이다 — 페르소나 폴더를 안 적었으면 사용자의 진짜 폴더를 읽지 않고 그렇다고 말한다
+const personasRaw = readEnv(process.env, 'PERSONAS_DIR')
+const trying = readEnv(process.env, 'HOME_DIR') !== undefined || situationsRaw !== undefined
+if (personasRaw === undefined && trying && !process.argv.includes('--my-home')) {
+  myNotes.push('페르소나 파일은 읽지 않았다 — 함께 보려면 MADELEINE_PERSONAS_DIR=<임시 폴더의 절대 경로>')
+} else {
+  const { personas, wrong, problems } = readPersonas(personasDirOf(personasRaw))
+  const deleted = personas.filter((p) => p.deleted !== undefined).length
+  const counts = `페르소나 파일: 맞음 ${personas.length - deleted} · 지움 ${deleted} · 틀림 ${wrong}`
+  if (wrong) errors.push(counts)
+  else if (problems.length) errors.push(`${counts} — 폴더를 다 읽지 못했다`) // 고리 · 권한 · 100개 넘음
+  else myNotes.push(counts)
+  const lone = ofMade.filter((id) => !personas.some((p) => p.id === id && p.deleted === undefined))
+  if (lone.length) myNotes.push(`내 카드 파일의 만든 페르소나가 없다 — ${lone.map((id) => quote(`${id}.json`)).join(' · ')}: 페르소나 파일이 없거나 지웠거나 틀렸다. 화면에 보이지 않는다`)
 }
 
 // ── 껍데기 스키마 (schemas/personas): <id>.json = 데이터 페르소나 정의 · <id>.messages.json = 코드 페르소나의 메시지 줄 ──

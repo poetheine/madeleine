@@ -8,9 +8,9 @@ import { VPDocAsideOutline } from 'vitepress-react/dist/client/theme-default/com
 import { VPSidebarGroup } from 'vitepress-react/dist/client/theme-default/components/VPSidebarGroup.js'
 import { VPNavBarSearch } from 'vitepress-react/dist/client/theme-default/components/vp-nav-bar-search.js'
 import { COVER_ATTR, COVER_EVENT } from '../../cover.ts'
-import { DOCS_EDITION, type DocsLocale, type DocsNavItem } from '../../edition.ts'
+import type { DocsEdition, DocsLocale, DocsNavItem } from '../../edition.ts'
 import type { DocGroup } from './sidebar'
-import { useTabPersona } from './persona'
+import { personaText, useTabPersona } from './persona'
 
 // 옆 패널 폭을 기억하는 곳 (#198): 문서 목록의 값 하나 'docs' — NeuroLens 앱(apps/core app/side-panel.ts sideWidthOf)과 같은 꼴의 열쇠, 페르소나의 값과는 따로.
 // 처음에는 옛 열쇠(모두가 함께 쓰던 값)를 이어받고, 두 번 눌러 되돌리면 빈 글을 적어 처음 폭으로
@@ -53,13 +53,18 @@ function LaterSignals() {
 }
 
 declare const __PRODUCT_NAME__: string // 제품의 이름 (schemas/product.ts, ../config.ts의 define)
+declare const __DOCS_EDITION__: DocsEdition // 이 사이트의 글과 차례 (같은 define). 표를 통째로 부르지 않는다 — 다른 사이트의 줄이 이 사이트의 조각에 실리지 않게
 
 // 문서 쪽 주인의 셸 어댑터 (docs/spec/spec-vitepress-react-host.md 5절 4 · 정할 것 5): NeuroLens의 PersonaFrame처럼
 // @madeleine/shell의 ShellFrame에 이 주인의 칸을 채워 넘긴다. 본문 = VitePress React의 <Content />(지금 쪽의 마크다운).
 // 칸: 머리 · 활동 막대(문서 고리 + NeuroLens로 가는 고리 — 주인이 아니라 통째 이동) · 옆 패널(문서 묶음) · 상태바 · 위젯 막대(도움말).
 
+// 원문의 쪽 위에 서는 한 줄 (../../drawn.ts): 서버가 쪽을 내줄 때 이 빈 칸에 글을 넣는다. 화면이 붙기 전에 한 번 읽어 두고 그대로 그린다 — 쪽을 옮기거나 덮개를 걷어 다시 그려도 남는다
+const DRAWN = typeof document === 'undefined' ? '' : (document.querySelector('.docs-drawn')?.textContent ?? '')
+
 // 판 갈래(../../edition.ts)의 언어 — 쪽의 언어 열쇠('root' · 'ko')로 찾는다. 모르면 뿌리
-const LOCALES = DOCS_EDITION.locales
+const EDITION = __DOCS_EDITION__
+const LOCALES = EDITION.locales
 const keyOf = (l: DocsLocale) => l.dir || 'root'
 const localeOf = (key: string) => LOCALES.find((l) => keyOf(l) === key) ?? LOCALES[0]
 const atOf = (l: DocsLocale) => (l.dir ? `${l.dir}/` : '')
@@ -73,7 +78,7 @@ function nav(l: DocsLocale): ShellNav {
     appName: `${__PRODUCT_NAME__} ${w.docs}`,
     home: { to: withBase(`/${atOf(l)}`), title: w.home },
     identity: { kind: 'mark', badge: w.badge, label: w.docs },
-    activities: w.top.map((i) => link(withBase(`/${atOf(l)}${i.to}`))(i)),
+    activities: w.top.map((i) => link(i.to.startsWith('/') ? i.to : withBase(`/${atOf(l)}${i.to}`))(i)),
     endActivities: w.end.map((i) => link(i.to)(i)),
     note: w.note,
   }
@@ -227,8 +232,7 @@ function DocsLayout() {
     const id = decodeURIComponent(window.location.hash.slice(1))
     if (id) document.getElementById(id)?.scrollIntoView()
   }, [route.path])
-  const personaText = persona ? `페르소나 ${persona}` : '페르소나 없음'
-  const terms = DOCS_EDITION.terms
+  const terms = EDITION.terms
   return (
     <WidgetBarProvider drawerId={HELP_IDS.drawerId} buttonId={HELP_IDS.buttonId}>
       <ShellFrame
@@ -240,8 +244,8 @@ function DocsLayout() {
             <>
               <LangSwitch here={locale} relativePath={page.relativePath} missing={page.isNotFound === true} />
               {terms && (
-                <span className="docs-persona" data-docs-persona={persona ?? ''}>
-                  {personaText}
+                <span className="docs-persona">
+                  {personaText(persona)}
                 </span>
               )}
             </>
@@ -253,6 +257,7 @@ function DocsLayout() {
         widgets={{ items: <HelpToggle />, drawer: helpOf(locale) }}
         personaKey={persona ?? undefined}
       >
+        {EDITION.draft && <p className="docs-drawn">{DRAWN}</p>}
         {/* 본문 + 목차 aside (명세 11-3 6): aside는 본문 칸(.main) 안 오른쪽 — 셸의 오른쪽 칸(--rightside-w, 위젯 막대 자리)은 쓰지 않는다.
             위에 붙어 따라오고(sticky), 좁은 창에서는 숨는다 (docs.css "목차 aside") */}
         <div className="docs-page">

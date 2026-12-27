@@ -65,7 +65,11 @@ export function choosePersona(tab: Area, last: Area, id: string) {
   if (read(tab, TAB_KEY) === id && read(tab, SITUATION_TAB_KEY) === null) return
   write(tab, TAB_KEY, id)
   write(last, LAST_KEY, id)
-  // 상황에서 나왔다
+  leaveSituation(tab, last)
+}
+
+// 상황에서 나왔다. 페르소나의 값은 그대로 둔다
+export function leaveSituation(tab: Area, last: Area) {
   if (read(tab, SITUATION_TAB_KEY) !== null) write(tab, SITUATION_TAB_KEY, '')
   if (read(last, SITUATION_LAST_KEY) !== null) write(last, SITUATION_LAST_KEY, '')
 }

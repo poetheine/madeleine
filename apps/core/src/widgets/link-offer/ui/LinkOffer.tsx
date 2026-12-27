@@ -59,16 +59,21 @@ export function LinkOffer({ toField, look, ...rest }: LinkOfferProps) {
   const head = plan ? (plan.how ? `${HEADS[plan.how]} · ${plan.place}` : plan.why) : stop
   const shown = can ? 'offer' : done ? 'done' : over && (head || say) ? 'note' : undefined
 
-  // 빌릴 목록의 높이. 안내가 서도 목록의 높이는 바뀌지 않으므로 나타날 때와 크기가 바뀔 때만 잰다
+  // 빌릴 목록의 높이(--list-h)와, 목록의 속이 물러날 안내의 높이(--offer-h). 안내는 목록보다 6px 넘게 낮으므로(link-offer.css) 물러나도 목록이 커지지 않는다
   const list = over?.list
   useLayoutEffect(() => {
     const el = list?.current
     if (!shown || !el) return
-    const read = () => box.current?.style.setProperty('--list-h', `${el.offsetHeight}px`)
+    const own = box.current?.querySelector<HTMLElement>('.link-offer__box')
+    const read = () => {
+      box.current?.style.setProperty('--list-h', `${el.offsetHeight}px`)
+      if (own) el.style.setProperty('--offer-h', `${own.offsetHeight}px`)
+    }
     read()
     if (typeof ResizeObserver === 'undefined') return
     const watch = new ResizeObserver(read)
     watch.observe(el)
+    if (own) watch.observe(own)
     return () => watch.disconnect()
   }, [list, shown])
 
@@ -112,7 +117,7 @@ function Inside({ plan, can }: { plan: CapturePlan; can: boolean }) {
         </p>
       ))}
       {plan.risky && can && <p className="link-offer__warn">주소에 비밀일 수 있는 값(token · key 같은 이름)이 있다. 되돌려도 휴지통과 고친 기록에 남는다</p>}
-      {can && <p>링크는 메모보다 넓게 읽힌다. 검색과 에이전트가 볼 수 있다</p>}
+      {can && <p>링크는 메모보다 넓게 읽힌다 (검색 · 에이전트)</p>}
       <p>주소 {plan.url}</p>
       <p>
         {name ? `이름 ${name}` : `이름 없음 · 홈에는 ${webPlaceOf(plan.url!)}`}

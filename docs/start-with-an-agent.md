@@ -33,7 +33,7 @@ An app started by the agent may stop when you close the conversation. To keep us
 | "What is a Cue? Explain it with something I use" | It explains. No file changes |
 | "I want a page for my reading log" | This changes code. You agree on what will be different first |
 
-After a card is placed, reload the home. The card is marked `확인 안 함` (not confirmed). Check that it is what you asked for. Then press its name in the line `확인할 카드` (cards to check) above the cards, and press `봤다` (seen). The mark goes away.
+After a card is placed, it appears on the open home by itself. The card is marked `확인 안 함` (not confirmed). Check that it is what you asked for. Then press its name in the line `확인할 카드` (cards to check) above the cards, and press `봤다` (seen). The mark goes away.
 
 ## What is inside
 

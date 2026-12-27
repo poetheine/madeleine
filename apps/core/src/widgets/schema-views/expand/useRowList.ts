@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useLocation } from 'react-router'
+import { usePlaceKey } from '@madeleine/foundry/lib'
 import { useLeaveGuard } from '@madeleine/foundry/ui'
 import { announceChange } from '../lib'
 import { usePageSize } from '../Pager'
@@ -125,7 +126,8 @@ export function useRowList<T, R extends HasId>({ base, table, rows, all, visible
   }, [openId])
 
   // 주소의 ?open=<id>: 그 줄이 있는 쪽을 펴고 펼친다 — 그 줄이 맨 위에 (기획안 6절 ?open=). 주소가 바뀔 때 한 번. 없는 id면 아무 일 없음
-  const { key: placeKey, search } = useLocation()
+  const { search } = useLocation()
+  const placeKey = usePlaceKey()
   const [wanted, setWanted] = useState<number | null>(null)
   useEffect(() => {
     onAddress(search)

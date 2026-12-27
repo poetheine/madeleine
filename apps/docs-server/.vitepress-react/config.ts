@@ -5,12 +5,13 @@ import { fileURLToPath } from 'node:url'
 import { browserKey } from '@madeleine/browser-keys'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitepress-react'
+import { anchors } from './anchors.ts'
 import { autolinkFirst } from './autolink-first.ts'
 import { PRODUCT_NAME } from '../../../schemas/product.ts'
 import { COVER_ATTR, COVER_EVENT, COVER_TEXT, installCover } from '../cover.ts'
-import { FRONTMATTER, imagesInside, textOnly } from '../guard.ts'
+import { FRONTMATTER, FS_ALLOW, imagesInside, textOnly } from '../guard.ts'
 import { checkPlan, hasBracket, isShipped, type Mode } from '../make.ts'
-import { DOCS_EDITION, type DocsLocale } from '../edition.ts'
+import { DOCS_EDITION, type DocsEdition, type DocsLocale } from '../edition.ts'
 import { SITES } from '../sites.ts'
 import type { DocGroup, DocLink } from './theme/sidebar.ts'
 
@@ -20,15 +21,19 @@ import type { DocGroup, DocLink } from './theme/sidebar.ts'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO = join(HERE, '../../..')
-// 지을 때만 ../build.ts가 넘긴다: 판(committed · folder, 기본값 없음) · 글의 자리 · 뺄 글 · 통째로 뺄 폴더 · 실을 파일의 목록. 개발 서버에는 없다 — 쓰는 중인 글도 보인다
+// 지을 때만 ../build.ts가 넘긴다: 판(committed · folder, 기본값 없음) · 글의 자리 · 뺄 글 · 통째로 뺄 폴더 · 실을 파일의 목록 · 앞머리와 화면 글(책의 사이트, ../books.ts). 개발 서버에는 없다 — 쓰는 중인 글도 보인다
 declare global {
-  var __DOCS_BUILD__: { mode: Mode; src: string; skip: string[]; skipDirs: string[]; committed: string[] } | undefined
+  var __DOCS_BUILD__: { mode: Mode; src: string; skip: string[]; skipDirs: string[]; committed: string[]; prefix?: string; edition?: DocsEdition } | undefined
 }
 const BUILD = globalThis.__DOCS_BUILD__
 if (BUILD) checkPlan(BUILD.mode, BUILD) // 판이 없거나 목록이 빠졌으면 여기서 멈춘다
 const DOCS = BUILD?.src ?? join(REPO, SITES[0].src)
-// 직관 신호 표(theme/Signals.tsx)는 작업실에만 있다 — 파일이 없는 판에서는 표도 목차 줄도 없다
-const SIGNALS = existsSync(join(HERE, 'theme/Signals.tsx'))
+const PREFIX = BUILD?.prefix ?? SITES[0].prefix
+const EDITION = BUILD?.edition ?? DOCS_EDITION // 넘겨받은 것이 있으면 책의 사이트다
+// 직관 신호 표(theme/Signals.tsx)는 우리 문서에만 있다 — 파일이 없는 판 · 책의 사이트에서는 표도 목차 줄도 없다 (docs/security/security-book-reading.md BK2)
+const BOOK = EDITION !== DOCS_EDITION
+const SIGNALS = !BOOK && existsSync(join(HERE, 'theme/Signals.tsx'))
+const noSignals: Plugin = { name: 'docs-server:no-signals', enforce: 'pre', load: (id) => (id.endsWith('/theme/Signals.tsx') ? 'export const Signals = () => null' : null) }
 // 갈아 끼우는 원본: packages/shell/src/router.ts → 이 어댑터
 const ROUTER_ADAPTER = join(HERE, 'theme/shell-router.tsx')
 
@@ -63,8 +68,7 @@ function narrowFsAllow(): Plugin {
     config(config) {
       config.server ??= {}
       config.server.fs ??= {}
-      // 글(docs/) · 이 앱(테마 · 미리 묶기) · 셸 · 리간드(packages/) · pnpm 자리(node_modules — VitePress React 런타임 · react)
-      config.server.fs.allow = [DOCS, join(HERE, '..'), join(REPO, 'packages'), join(REPO, 'node_modules')]
+      config.server.fs.allow = [...FS_ALLOW] // 목록은 ../guard.ts — mount.ts의 앞 검사와 같은 것
     },
   }
 }
@@ -119,10 +123,12 @@ const mdIn = (dir: string) =>
 // 옆 패널 자료: 고리는 base 없는 주소(`/spec/…`) — 화면이 withBase로 `/docs/`를 붙인다 (base를 바꿔도 이 자료는 그대로)
 const item = (path: string): DocLink => ({ text: titleOf(path), link: `/${path.replace(/\.md$/, '')}` })
 // 언어마다 한 벌 (판 갈래 ../edition.ts): 첫 묶음 = 그 언어의 첫 쪽 + 맨 위 글(정한 차례, 나머지는 이름 차례), 그 뒤 = 폴더 묶음
-const { locales: LOCALES, order: ORDER, groups: GROUPS } = DOCS_EDITION
+const { locales: LOCALES, order: ORDER, groups: GROUPS } = EDITION
 const ROOT_LOCALE = LOCALES[0]
 const keyOf = (l: DocsLocale) => l.dir || 'root'
 const atOf = (l: DocsLocale) => (l.dir ? `${l.dir}/` : '')
+// 원문의 장: 제목 맨 앞의 수('6장 …'). 수가 없는 글은 장들의 뒤에 이름 차례로
+const chapterOf = (file: string) => Number(/^\s*(\d+)\s*장/.exec(titleOf(file))?.[1] ?? Infinity)
 const rank = (f: string) => {
   const i = ORDER.indexOf(f.replace(/\.md$/, ''))
   return i < 0 ? ORDER.length : i
@@ -130,13 +136,18 @@ const rank = (f: string) => {
 const topOf = (l: DocsLocale) =>
   mdIn(l.dir)
     .filter((f) => f !== 'README.md' && f !== 'index.md')
-    .sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0))
+    .map((f) => ({ f, at: EDITION.draft ? chapterOf(`${atOf(l)}${f}`) : rank(f) }))
+    .sort((a, b) => (a.at === b.at ? 0 : a.at - b.at) || (a.f < b.f ? -1 : a.f > b.f ? 1 : 0))
+    .map(({ f }) => f)
 function sidebar(l: DocsLocale): DocGroup[] {
   const at = atOf(l)
   return [
     // collapsed: false — 접힘 아이콘은 이 값이 있는 묶음에만 그려진다. 값이 없어도 제목을 누르면 접혀서(포크의 VPSidebarItem) 아이콘 없이 접히던 것 (#204 15-2 2)
     { text: l.words.first, collapsed: false, items: [{ text: l.words.index, link: `/${at}` }, ...topOf(l).map((f) => item(`${at}${f}`))] },
-    ...GROUPS.map(({ dir, text, collapsed }) => ({ text, collapsed: collapsed ?? false, items: mdIn(`${at}${dir}`).map((f) => item(`${at}${dir}/${f}`)) })).filter((g) => g.items.length),
+    ...GROUPS.map(({ dir, text, collapsed, recent }) => {
+      const files = mdIn(`${at}${dir}`)
+      return { text, collapsed: collapsed ?? false, items: (recent ? files.reverse() : files).map((f) => item(`${at}${dir}/${f}`)) }
+    }).filter((g) => g.items.length),
   ]
 }
 // 언어 바꾸기가 짝 쪽을 찾는 목록: 언어마다 그 언어 뿌리에서 본 쪽 이름 ('' = 첫 쪽). 언어가 하나면 없다
@@ -150,7 +161,8 @@ const searchLocales = Object.fromEntries(LOCALES.flatMap((l) => (l.words.search 
 // 갈무리 보기의 덮개 (../cover.ts): 쪽 머리의 맨 앞에 서는 파일 하나. 인라인은 응답의 정책이 막으므로 파일로 낸다.
 // 덮개를 끈 판에서도 이 파일은 낸다 — 검색 단추의 ⌘ 글자 고르기가 여기 있다 (열쇠가 null이면 덮지 않는다)
 const TITLE = titleIn(ROOT_LOCALE)
-const COVER = `(${installCover.toString()})(${[DOCS_EDITION.cover ? browserKey('capture-view') : null, COVER_ATTR, COVER_EVENT, COVER_TEXT, TITLE].map((v) => JSON.stringify(v)).join(',')})\n`
+const COVER_TITLE = titleIn(DOCS_EDITION.locales[0]) // 덮인 동안의 창 제목은 어느 사이트에서나 우리 문서의 것 — 책을 연 것이 드러나지 않게 (BK7)
+const COVER = `(${installCover.toString()})(${[EDITION.cover ? browserKey('capture-view') : null, COVER_ATTR, COVER_EVENT, COVER_TEXT, COVER_TITLE].map((v) => JSON.stringify(v)).join(',')})\n`
 const COVER_FILE = `assets/cover.${createHash('sha256').update(COVER).digest('hex').slice(0, 8)}.js`
 
 export default defineConfig({
@@ -166,7 +178,7 @@ export default defineConfig({
   head: [['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }]],
 
   srcDir: DOCS,
-  base: SITES[0].prefix,
+  base: PREFIX,
   // 빌드가 깨지는 쪽만 뺀다 (명세 3-3, 위 EXCLUDE의 까닭)
   srcExclude: SRC_EXCLUDE,
   // docs/ 아래의 config.* 파일을 층층 설정으로 읽지 않는다 (docs/.vitepress/config.mts는 Vue 사이트의 것)
@@ -182,16 +194,17 @@ export default defineConfig({
   // 문서는 글뿐이다: 꺾쇠를 HTML로 읽지 않는다 (Vue 설정과 같음 — JSX로 바뀌는 본문이 태그에 걸리지 않게)
   // 자동 고리 `<https://…/>`를 포크가 JSX 요소로 읽어 쪽 변환이 깨지던 것(명세 9-2 1)을 막는다 — 까닭은 autolink-first.ts
   // 나머지 넷을 끄는 것 · frontmatter · textOnly: 글은 코드가 되지 않고 다른 파일을 끼워 넣지 않는다 (../guard.ts)
-  markdown: { html: false, component: false, include: false, snippet: false, attrs: false, frontmatter: FRONTMATTER, config: (md) => void md.use(autolinkFirst).use(textOnly) },
+  markdown: { html: false, component: false, include: false, snippet: false, attrs: false, frontmatter: FRONTMATTER, config: (md) => void (EDITION.draft ? md.use(anchors) : md).use(autolinkFirst).use(textOnly) },
   // 글 머리의 head 칸은 쪽 머리에 태그를 넣는다 → 버린다
   // 직관 신호 표(#199, theme/Signals.tsx)의 제목을 목차 aside에도 — Vue판은 목차를 그린 화면에서 읽어 그 제목이 든다. 이쪽 목차는 글의 절(page.headers)만 안다
   transformPageData: (page) => {
     delete page.frontmatter.head
+    if (BOOK) delete page.frontmatter.signals
     if (page.frontmatter.signals && SIGNALS) page.headers = [...(page.headers ?? []), { level: 2, title: '쌓인 줄', slug: '쌓인-줄', link: '#쌓인-줄', children: [] }]
   },
   // 프로그램이 쪽 머리에 넣는 인라인 스크립트(⌘ 글자 고르기)는 응답의 정책이 막는다 → 뺀다
   // 그 자리의 일은 덮개 파일이 맡고, 덮개는 글과 제목보다 먼저 돌게 머리의 맨 앞에 선다
-  transformHtml: (html) => html.replace(/\s*<script id="check-mac-os">[\s\S]*?<\/script>/, '').replace('<meta charset="utf-8">', `$&\n    <script src="${SITES[0].prefix}${COVER_FILE}"></script>`),
+  transformHtml: (html) => html.replace(/\s*<script id="check-mac-os">[\s\S]*?<\/script>/, '').replace('<meta charset="utf-8">', `$&\n    <script src="${PREFIX}${COVER_FILE}"></script>`),
   buildEnd: ({ outDir }) => {
     mkdirSync(join(outDir, 'assets'), { recursive: true })
     writeFileSync(join(outDir, COVER_FILE), COVER)
@@ -217,8 +230,8 @@ export default defineConfig({
       // alias는 경로가 아니라 import 글자에 맞춘다 — 셸 안의 `../router` · `../../router`. 이 앱 · 쓰는 꾸러미에 확장자 없는 같은 글자가 없음을 확인했다 (보고)
       alias: [{ find: /^(?:\.\.\/)+router$/, replacement: ROUTER_ADAPTER }],
     },
-    define: { __PRODUCT_NAME__: JSON.stringify(PRODUCT_NAME) }, // theme/Layout.tsx가 쓴다 — 개발 서버가 schemas/를 파일로 내주지 않아도 되게
-    plugins: [reactFromApp(), narrowFsAllow(), scopedLocalSearchCss(), imagesInside(DOCS, BUILD && new Set(BUILD.committed))],
+    define: { __PRODUCT_NAME__: JSON.stringify(PRODUCT_NAME), __DOCS_PREFIX__: JSON.stringify(PREFIX), __DOCS_EDITION__: JSON.stringify(EDITION) }, // 테마가 쓴다 (theme/Layout.tsx · owners.ts) — 개발 서버가 schemas/ · edition.ts를 파일로 내주지 않아도 되게
+    plugins: [reactFromApp(), narrowFsAllow(), scopedLocalSearchCss(), ...(BOOK ? [noSignals] : []), imagesInside(DOCS, BUILD && new Set(BUILD.committed))],
     // 개발 서버의 미리 묶기가 처음부터 react 조각을 알게: 훑기 시작점을 이 테마로 (뿌리 docs/에는 html이 없어 훑을 곳이 없다).
     // 이것이 없으면 VitePress React 런타임(node_modules 안이라 늦게 찾은 의존으로 치지 않음)이 미리 묶기 전의 CJS react를 받아
     // "does not provide an export named 'createContext'"로 깨진 채 굳는다 (2026-12-08 다시 켠 뒤 겪음)

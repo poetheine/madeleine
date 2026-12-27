@@ -35,7 +35,7 @@ export const copyOf = (r: MemoView): Memo => ({ id: r.uid, persona: ownPersona(r
 
 // ── 보내기 ──
 type Answer = { status: number; body: any }
-async function ask(s: Session, method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<Answer | null> {
+async function ask(s: Pick<Session, 'stop'>, method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<Answer | null> {
   if (s.stop.signal.aborted) return null
   const one = new AbortController()
   const end = () => one.abort()
@@ -190,6 +190,16 @@ async function sendAll(s: Session): Promise<'ok' | 'skip' | 'stop'> {
     }
   }
   return skipped.size ? 'skip' : 'ok'
+}
+
+// 그 페르소나의 메모가 몇 개인가 (지우기 전 글 — docs/security/security-persona-create.md PC23). 읽어 두지도 고치지도 않는다. 표에 묻지 못하면 null
+export async function countMemos(persona: string, stop: AbortController): Promise<number | null> {
+  const own = allKept(persona).filter((m) => !isGone(m.id))
+  if (!MOVES) return own.length
+  const a = await ask({ stop }, 'GET', `?persona=${encodeURIComponent(persona)}`)
+  if (a?.status !== 200 || !isMemoList(a.body, persona)) return null
+  const trash = new Set(a.body.trash.map((m) => m.uid))
+  return new Set([...a.body.live.map((m) => m.uid).filter((id) => !isGone(id)), ...own.map((m) => m.id).filter((id) => !trash.has(id))]).size
 }
 
 // ── 읽기 ── 사본을 쓰고 걷는 일은 모두 메모 하나씩 잠그고 다시 읽은 뒤에

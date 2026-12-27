@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { getJson, putJson } from '../api'
 import { useOwnPersona, usePersonas, type PersonaDef } from './model'
 
@@ -14,20 +14,26 @@ const PrefsContext = createContext<PrefsState>({ prefs: null, error: null, save:
 export function PersonaPrefsProvider({ children, off = false }: { children: ReactNode; off?: boolean }) {
   const [prefs, setPrefs] = useState<PersonaPref[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const turn = useRef(0) // 나중에 부른 것의 답만 받는다. 늦게 온 읽기가 방금 저장한 것을 옛 값으로 덮지 않게
   const reload = useCallback(() => {
+    const mine = ++turn.current
     getJson<PersonaPref[]>('/api/portal/personas').then(
       (p) => {
+        if (turn.current !== mine) return
         setPrefs(p)
         setError(null)
       },
-      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => turn.current === mine && setError(e instanceof Error ? e.message : String(e)),
     )
   }, [])
   useEffect(() => {
     if (!off) reload()
   }, [off, reload])
   const save = useCallback(async (next: PersonaPref[]) => {
-    setPrefs(await putJson<PersonaPref[]>('/api/portal/personas', next))
+    const saved = await putJson<PersonaPref[]>('/api/portal/personas', next)
+    turn.current++ // 저장된 뒤에 올린다 — 저장하지 못했으면 앞서 부른 읽기가 그대로 쓰인다
+    setPrefs(saved)
+    setError(null)
   }, [])
   const value = useMemo(() => ({ prefs, error, save, reload }), [prefs, error, save, reload])
   return <PrefsContext.Provider value={value}>{children}</PrefsContext.Provider>

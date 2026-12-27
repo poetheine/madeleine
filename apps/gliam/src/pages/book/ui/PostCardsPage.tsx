@@ -96,6 +96,7 @@ function Screen({ bookId }: { bookId: string }) {
               const data = seed !== null ? mockManifest(real, seed) : real
               const items = postItems(bookId, data.groups, all)
               const posts = new Map(data.groups.flatMap((g) => g.posts.map((p) => [p.key, p] as const)))
+              const checked = [...posts.values()].some((p) => p.checks?.facts || p.checks?.metaphor) // 점검을 쓰지 않는 책이면 "미점검"을 되풀이하지 않는다
               const lanes =
                 by === 'status'
                   ? lanesOf(items, (i) => (i.status ? { id: i.status, label: i.status } : null), '상태 없음')
@@ -152,8 +153,8 @@ function Screen({ bookId }: { bookId: string }) {
                           />
                           <dl>
                             <SidePart name="발행">{post.brunch?.published ? formatKst(post.brunch.published) : '미발행'}</SidePart>
-                            <SidePart name="사실 점검">{factsOf(post)}</SidePart>
-                            <SidePart name="은유 점검">{metaphorOf(post)}</SidePart>
+                            {checked && <SidePart name="사실 점검">{factsOf(post)}</SidePart>}
+                            {checked && <SidePart name="은유 점검">{metaphorOf(post)}</SidePart>}
                           </dl>
                           <PostLink to={chosen.to} />
                         </>

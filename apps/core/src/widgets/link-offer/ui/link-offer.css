@@ -15,11 +15,12 @@
 
 /* 빌림. DOM에서는 단추 줄보다 앞(칸에서 Tab 한 번), 보이는 자리는 단추 줄 아래. --list-h = 목록의 높이(LinkOffer.tsx가 잰다) */
 .link-offer[data-over] { order: 1; height: 0; margin-bottom: calc(-1 * var(--space-2)); position: relative; z-index: 1; }
-.link-offer[data-over] .link-offer__box { position: absolute; inset: 0 0 auto; height: max(62px, min(84px, var(--list-h, 84px))); }
+.link-offer[data-over] .link-offer__box { position: absolute; inset: 0 0 auto; height: auto; min-height: 62px; max-height: max(62px, var(--list-h, 90px) - 6px); }
+.link-offer[data-over] .link-offer__text { align-self: stretch; align-content: safe center; max-height: none; } /* 글만큼 자라고, 목록보다 길면 제 안에서 굴린다 */
 .link-offer[data-over]:not([data-state]) .link-offer__box { height: 0; overflow: hidden; border: 0; }
 .link-offer[data-over] .link-offer__acts { flex-wrap: nowrap; }
 /* 목록의 높이는 그대로 두고 속만 안내 아래로 내린다. 넘치면 제 안에서 굴린다 */
-.memo-pad__write:has(> .link-offer[data-over][data-state]) ~ .memo-pad__list { padding-top: 90px; }
+.memo-pad__write:has(> .link-offer[data-over][data-state]) ~ .memo-pad__list { padding-top: calc(var(--offer-h, 84px) + 6px); }
 
 @container memo-pad (max-width: 360px) {
   .link-offer:not([data-over]) { height: 140px; }
@@ -27,4 +28,11 @@
   .link-offer:not([data-over]) .link-offer__text { min-height: 0; }
   .link-offer:not([data-over]) .link-offer__box > .btn { align-self: flex-start; }
   .link-offer:not([data-over]) .link-offer__acts { justify-content: flex-start; }
+  /* 빌림: 옆에 단추를 둘 폭이 없다. 글 아래로 내리고, 겹치지 않고 자리를 차지한다 — 넘치는 만큼은 홈의 카드가 늘어난다 (persona-home.css) */
+  .link-offer[data-over][data-state] { height: auto; margin-bottom: 0; }
+  .link-offer.link-offer.link-offer[data-over][data-state] .link-offer__box { position: static; max-height: none; flex-direction: column-reverse; align-items: stretch; gap: var(--space-1); }
+  .link-offer[data-over] .link-offer__text { flex: none; }
+  .link-offer[data-over] .link-offer__box > .btn { align-self: flex-start; }
+  .link-offer[data-over] .link-offer__acts { justify-content: flex-start; }
+  .memo-pad__write.memo-pad__write:has(> .link-offer[data-over][data-state]) ~ .memo-pad__list { padding-top: 0; }
 }

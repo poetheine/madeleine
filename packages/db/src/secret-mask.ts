@@ -1,5 +1,5 @@
 // 비밀처럼 보이는 자리 가리기 — 세션 기록의 도구 결과 · 도구 입력 · 글. 규칙만 쓴다 (모델 없음).
-// API가 보내기 전에 한 번(apps/core-api/src/sessions.ts), 화면이 받자마자 한 번 더(pages/sessions/model/flow.ts) 같은 규칙으로 가린다.
+// API가 보내기 전에 한 번(apps/core-api/src/sessions.ts), 화면이 받자마자 한 번 더(widgets/session-record/model/flow.ts) 같은 규칙으로 가린다.
 // Node와 브라우저가 함께 부르므로 값과 순수 함수만 둔다. 가린 글만 넘기고 원래 글은 들고 있지 않는다 — 가림을 푸는 단추가 없다
 
 const VALUE = String.raw`[^\s"'\`&,;<>)\]}]+`

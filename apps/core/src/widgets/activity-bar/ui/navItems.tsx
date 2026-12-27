@@ -6,7 +6,7 @@ import { ALL_SITUATIONS, useOpenSituations, useSituations } from '@/entities/sit
 import { PRODUCT_NAME } from '@/shared/config'
 import { useMock } from '@madeleine/foundry/lib'
 import type { BarItem } from '@madeleine/foundry/part'
-import { baseOf, isShellOnly, lensPath, personaName, resolveActivity, useMenuPersonas, useOwnPersona, usePersona, usePersonaNavigate, type Activity, type PersonaDef } from '@madeleine/foundry/persona'
+import { baseOf, isShellOnly, lensPath, personaName, resolveActivity, useMenuPersonas, useOwnTo, useOwnUnread, usePersona, usePersonaNavigate, type Activity, type PersonaDef } from '@madeleine/foundry/persona'
 
 // 활동 막대의 Madeleine 내용 (docs/plan/plan-shell-package.md 3-2 · 5-1, 이슈 #100 걸음 3). 막대의 틀 · 그리기 규칙은 @madeleine/shell의 ActivityBar, 여기는 무엇을 그릴지만:
 // 페르소나 배지의 목록과 바꾸기 · 홈 주소 · 페르소나 활동(주소 풀이는 resolveActivity) · 어느 페르소나에나 있는 공통 고리 · ⓘ 메모 · 톱니 항목.
@@ -74,7 +74,8 @@ const shellPersona = (p: PersonaDef, marks: { hidden?: boolean; isDefault?: bool
 // onlyWorking = 아직 눌러도 안 되는 톱니 항목을 감춘다 (app/edition.ts)
 export function usePersonaNav({ bar, gear, checks }: NavScreens, onlyWorking = false): ShellNav {
   const persona = usePersona()
-  const own = useOwnPersona() // 상황에는 없는 화면(설정 · 페르소나 관리 …)은 마지막 페르소나의 것으로
+  const ownTo = useOwnTo() // 상황에는 없는 화면(설정 · 페르소나 관리 …)은 마지막 페르소나의 것으로
+  const unread = useOwnUnread()
   // 보이는 것은 "내 페르소나"만 — 페르소나 관리 화면에서 켠 것, 정한 순서 (docs/spec/spec-persona-admin.md 2절). 지금 페르소나는 꺼져 있어도 남는다 ("숨김")
   const list = useMenuPersonas()
   const switchTo = usePersonaNavigate() // 페르소나를 바꾸는 이동: 짧은 전환 (페르소나 관리는 이 메뉴에서 빠지고 설정 메뉴로)
@@ -89,11 +90,11 @@ export function usePersonaNav({ bar, gear, checks }: NavScreens, onlyWorking = f
   const acts = failed
     ? [{ key: 'why', label: '읽지 못했다', disabled: true }, { key: 'again', label: '다시 읽기', onSelect: reload }]
     : status === 'ready'
-      ? [{ key: 'new', label: '새 상황…', onSelect: () => make(true) }, ...(some ? [{ key: 'all', label: '모든 상황…', onSelect: () => navigate(ALL_SITUATIONS) }] : [])]
+      ? [{ key: 'new', label: '새 상황…', disabled: unread, onSelect: () => make(true) }, ...(some ? [{ key: 'all', label: '모든 상황…', onSelect: () => navigate(ALL_SITUATIONS) }] : [])]
       : []
   // 설정 메뉴: 이어진 것은 선언된 화면들(gear)과 켜고 끄는 항목(checks — 집중 모드 배경 영상, docs/spec/spec-focus-background.md 정한 것 6, 이 브라우저에 기억), 나머지 둘은 자리만 (이름만, 눌러도 안 감)
   const settings: ShellMenuEntry[] = [
-    ...gear.map(({ path, icon, label }): ShellMenuEntry => ({ kind: 'item', key: path, icon, label, onSelect: () => navigate(`${own.base}/${path}`) })),
+    ...gear.map(({ path, icon, label }): ShellMenuEntry => ({ kind: 'item', key: path, icon, label, onSelect: () => navigate(ownTo(path)) })),
     ...checks.map(({ key, icon, label, set }, i): ShellMenuEntry => ({ kind: 'check', key, icon, label, checked: ons[i], onSelect: () => set(!ons[i]), note: ons[i] ? '켬' : '끔' })),
     // 갈무리 보기 (plan-capture-safe 정한 것 2 — 머리 단추 · 단축키와 같은 값, 앱 전체에 하나 · 이 브라우저에 기억)
     ...(capture.available ? [{ kind: 'check', key: 'capture-view', icon: 'camera', label: '갈무리 보기', checked: capture.on, onSelect: capture.toggle, note: capture.on ? '켬' : '끔' } satisfies ShellMenuEntry] : []),
@@ -126,6 +127,6 @@ export function usePersonaNav({ bar, gear, checks }: NavScreens, onlyWorking = f
     },
     useItems: () => usePersonaItems(persona, persona.situation ? bar.filter((b) => 'href' in b || persona.situation!.screens.includes(b.path)) : bar),
     note: persona.note,
-    settings: { items: settings, activePaths: gear.map(({ path }) => `${own.base}/${path}`) },
+    settings: { items: settings, activePaths: gear.map(({ path }) => ownTo(path)) },
   }
 }

@@ -1,12 +1,12 @@
 // 받은 사람이 켜는 명령의 조각들 (docs/spec/spec-public-start.md, docs/security/security-public-start.md ST1 ~ ST4 · ST7 · ST12). 실제로 켜 보는 것은 start.test.ts
 // 지어낸 홈과 임시 폴더에서만 돈다
-import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { otherPort, portTaken } from '../../core-api/start/ports-free.ts'
 import { needOf, printOf, swapIn, whenSwapped } from '../../core-api/start/screen.ts'
@@ -20,7 +20,7 @@ import { homeDirOf } from '../../../packages/db/src/home-file.ts'
 import { dbPlaceOf } from '../../../packages/db/src/open.ts'
 import { guardedDirs, inUserFolder } from '../../../packages/db/src/places.ts'
 import { tilde } from '../../../packages/db/src/tilde.ts'
-import { claimUserDir, configOf, configPort, DOCS_LANGUAGE_BAD, docsLanguageOf, lookUserDir, portOf, USER_MARK, userDir } from '../../../packages/db/src/user-dir.ts'
+import { claimUserDir, configOf, configPort, DOCS_LANGUAGE_BAD, docsLanguageOf, LAYOUT, LAYOUT_FILE, lookUserDir, portOf, USER_MARK, userDir } from '../../../packages/db/src/user-dir.ts'
 import { PUBLIC, USER_FOLDER } from '../../../packages/db/src/user-folder.ts'
 import { bookPlacesOf } from '../../../packages/db/src/book-places.ts'
 
@@ -111,6 +111,70 @@ describe('우리 폴더인가 (ST3)', () => {
     claimUserDir(dir, false)
     claimUserDir(join(dir, 'none'), false)
     expect(readdirSync(dir)).toEqual(['theirs.txt'])
+  })
+})
+
+describe('구조 번호 (docs/spec/spec-folder-layout.md)', () => {
+  const NOW = `{ "layout": ${LAYOUT} }\n`
+  const layoutOf = (dir: string) => readFileSync(join(dir, LAYOUT_FILE), 'utf8')
+  // 폴더 안 모든 것의 이름 · 내용 · 권한 · 시각
+  const all = (dir: string) => [statSync(dir).mtimeMs, statSync(dir).mode, ...(readdirSync(dir, { recursive: true, encoding: 'utf8' }) as string[]).sort().map((f) => {
+    const st = lstatSync(join(dir, f))
+    return [f, st.mtimeMs, st.mode, st.isFile() ? readFileSync(join(dir, f), 'utf8') : '']
+  })]
+  const old = (more: Record<string, string> = {}) => put(fresh(), { [USER_MARK]: 'x', 'config.json': '{}', 'home/ceo.json': '{"persona":"ceo"}', 'db/PG_VERSION': '17', ...more })
+  it('새 폴더 · 번호가 없는 옛 폴더에는 지금 번호를 쓴다. 다시 해도 같고 임시 파일이 남지 않는다', () => {
+    for (const dir of [join(fresh(), 'mine'), fresh(), old()]) {
+      const before = existsSync(dir) ? readdirSync(dir) : []
+      for (let i = 0; i < 2; i++) claimUserDir(dir, true)
+      expect([layoutOf(dir), readdirSync(dir).sort()]).toEqual([NOW, [...new Set([...before, USER_MARK, LAYOUT_FILE])].sort()])
+      if (posix) expect((statSync(join(dir, LAYOUT_FILE)).mode & 0o777).toString(8)).toBe('600')
+    }
+  })
+  it('보기만 하는 자리는 옛 폴더에도 쓰지 않는다. 아는 번호는 그대로 둔다', () => {
+    const dir = old()
+    const before = all(dir)
+    expect([lookUserDir(dir), all(dir)]).toEqual(['ours', before])
+    const known = old({ [LAYOUT_FILE]: '\uFEFF{"layout":1,"more":true}' })
+    claimUserDir(known, true)
+    expect(layoutOf(known)).toBe('\uFEFF{"layout":1,"more":true}')
+  })
+  it('더 큰 번호 · 읽을 수 없는 것: 멈추고 폴더의 아무것도 바뀌지 않는다. 파일 속 값을 옮기지 않는다', () => {
+    const newer = ['{"layout":2}', '{"layout":2.0}', '{"layout":999999}']
+    const bad = ['{"layout":0}', '{"layout":-1}', '{"layout":1.5}', '{"layout":"1"}', '{"layout":"비밀표식"}', '{"layout":null}', '{}', '[]', 'null', '1', '', '{"layout":', '비밀표식', `{"layout":1,"x":"${'가'.repeat(5000)}"}`]
+    for (const text of [...newer, ...bad]) {
+      const dir = old({ [LAYOUT_FILE]: text })
+      if (posix) chmodSync(dir, 0o755) // 권한도 좁히지 않는다
+      const before = all(dir)
+      for (const go of [() => lookUserDir(dir), () => claimUserDir(dir, true)]) {
+        const said = why(go)
+        expect([text.slice(0, 20), said.includes(newer.includes(text) ? '더 새 버전' : '읽지 못했다'), /비밀표식|999999/.test(said), all(dir)]).toEqual([text.slice(0, 20), true, false, before])
+      }
+    }
+  })
+  it.runIf(posix)('링크 · 끊긴 링크 · 폴더면 따라가지 않고 멈춘다', () => {
+    const real = put(fresh(), { 'n.json': NOW })
+    for (const make of [(p: string) => symlinkSync(join(real, 'n.json'), p), (p: string) => symlinkSync(join(real, 'none'), p), (p: string) => mkdirSync(p)]) {
+      const dir = old()
+      make(join(dir, LAYOUT_FILE))
+      const before = all(dir)
+      expect([why(() => claimUserDir(dir, true)).includes('읽지 못했다'), all(dir), readdirSync(real)]).toEqual([true, before, ['n.json']])
+    }
+  })
+  it('여러 프로그램이 함께 켜져도 모두 되고 온전한 파일 하나다', async () => {
+    const code = `import { claimUserDir } from ${JSON.stringify(pathToFileURL(join(ROOT, 'packages/db/src/user-dir.ts')).href)}\nwhile (Date.now() < Number(process.argv[2])) {}\nclaimUserDir(process.argv[1], true)`
+    for (const dir of [join(fresh(), 'mine'), old()]) {
+      const at = String(Date.now() + 1500)
+      const codes = await Promise.all(Array.from({ length: 6 }, () => new Promise((done) => spawn(process.execPath, ['--input-type=module', '-e', code, dir, at], { stdio: 'ignore' }).on('close', done))))
+      expect([codes, layoutOf(dir), readdirSync(dir).filter((f) => f.endsWith('.tmp'))]).toEqual([Array(6).fill(0), NOW, []])
+    }
+  }, 60_000)
+  it('이 저장소에서는 쓰지도 보지도 않는다', () => {
+    const dir = old({ [LAYOUT_FILE]: '{"layout":9}' })
+    const none = old()
+    claimUserDir(dir, false)
+    claimUserDir(none, false)
+    expect([layoutOf(dir), existsSync(join(none, LAYOUT_FILE))]).toEqual(['{"layout":9}', false])
   })
 })
 

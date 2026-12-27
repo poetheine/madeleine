@@ -6,6 +6,7 @@
 // 차례 · 거름은 읽는 함수에 있다 (선언에 order · filter · counts를 두지 않는다)
 import type { PageSchema } from './page-schema.ts'
 import { isDocName } from './document-name.ts'
+import { isMyPersonaId } from './my-persona-schema.ts'
 import { looksLikeSituation } from './situation-schema.ts'
 
 export const HOME_READS = {
@@ -28,11 +29,13 @@ export const HOME_BORROWS: Record<string, Record<string, string>> = {
 }
 // 상황의 홈은 어느 것이나 이 둘을 빌린다 (docs/spec/spec-situations.md 5-3절). 다른 자료는 열지 않는다
 const SITUATION_BORROWS: Record<string, string> = { '/links': 'ceo.links', '/keywords': 'ceo.keywords' }
+// 사용자가 만든 페르소나의 홈도 이 둘만 빌린다 (docs/security/security-persona-create.md PC11). 데이터 정의라 앞 빗금 없이
+const MY_PERSONA_BORROWS: Record<string, string> = { links: 'ceo.links', keywords: 'ceo.keywords' }
 // 상황의 홈에서 갈 수 있는 화면 (docs/security/security-situations.md SI10 · SI16): 바로가기는 이 셋, 카드의 activity는 홈과 문서의 화면까지. 화면의 목록은 apps/core/src/app/situation.tsx SITUATION_SCREENS
 export const SITUATION_GOES: readonly string[] = ['/links', '/keywords', '/trash']
 const DOC_AT = '/document/'
 export const situationGoes = (to: string) => to === '' || SITUATION_GOES.includes(to) || (to.startsWith(DOC_AT) && isDocName(to.slice(DOC_AT.length)))
-const borrowsOf = (persona: string) => (Object.hasOwn(HOME_BORROWS, persona) ? HOME_BORROWS[persona] : looksLikeSituation(persona) ? SITUATION_BORROWS : {})
+const borrowsOf = (persona: string) => (Object.hasOwn(HOME_BORROWS, persona) ? HOME_BORROWS[persona] : looksLikeSituation(persona) ? SITUATION_BORROWS : isMyPersonaId(persona) ? MY_PERSONA_BORROWS : {})
 // 홈 카드가 "보이는 페르소나"(lens)를 따르는 페르소나 (docs/plan/plan-persona-home-next.md 새 9-15). **따를지 말지는 여기 한 줄로만 바꾼다** — 빼면 그 홈의 링크 · 키워드 카드가 모두 보인다.
 // 화면은 여기에 있을 때만 lens를 붙여 묻고, 서버도 여기에 있는 페르소나만 받는다. 판정은 packages/db/src/cue.ts의 lensShows · linkShows와 같다 (SQL은 row-filter.ts lensWhere)
 export const HOME_LENS: readonly string[] = ['writer']
@@ -46,6 +49,10 @@ const NO_CARD = 'portal.library'
 export const homePages = (persona: string, pages: readonly PageSchema[]): PageSchema[] => [...pages.filter((p) => p.persona === persona && p.source.table !== NO_CARD), ...borrowedPages(persona, pages)]
 // 상황의 홈이 페르소나에서 끌어올 수 있는 화면의 선언 (source.of). 링크 · 키워드는 상황의 것이라 뺀다. 자료의 줄은 없다
 export const drawablePages = (pages: readonly PageSchema[]): PageSchema[] => pages.filter((p) => p.source.table !== NO_CARD && !LENS_TABLES.includes(p.source.table))
+
+// 켜 둔 홈에 "줄이 바뀌었다"고 알리는 표: 홈 카드가 읽는 것과 그 카드를 거르는 레이블. 받은 것 · 제안 · 메모 · 세션 · 서비스 · 책장은 넣지 않는다 (docs/security/security-home-live.md HL2).
+// 서버는 이 이름만 싣고, 화면도 이 이름만 듣는다 (HL12)
+export const HOME_ROW_TABLES = ['portal.links', 'portal.keywords', 'portal.labels', 'portal.members', 'portal.foods', 'parent.settings', 'parent.meals', 'parent.shopping', 'parent.recipes', 'parent.recipe_ingredients'] as const
 
 export type HomeRead = { persona: string; fields: readonly string[]; pages: readonly string[]; max?: number }
 export type HomeReadTable = keyof typeof HOME_READS

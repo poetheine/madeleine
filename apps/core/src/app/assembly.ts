@@ -78,6 +78,7 @@ export type Joined = {
   gearChecks: Many<'gearChecks'>
   backgrounds: Many<'background'>[]
   corners: Many<'corner'>[]
+  strips: Many<'strip'>[]
   statuses: Many<'status'>[]
   wraps: Many<'wrap'>[]
   sessionLive: Pieces['sessionLive'] // 하나만
@@ -97,6 +98,7 @@ function join(all: Pieces[], problems: string[]): Joined {
     gearChecks: all.flatMap((p) => p.gearChecks ?? []),
     backgrounds: all.flatMap((p) => (p.background ? [p.background] : [])),
     corners: all.flatMap((p) => (p.corner ? [p.corner] : [])),
+    strips: all.flatMap((p) => (p.strip ? [p.strip] : [])),
     statuses: all.flatMap((p) => (p.status ? [p.status] : [])),
     wraps: all.flatMap((p) => (p.wrap ? [p.wrap] : [])),
     sessionLive: all.find((p) => p.sessionLive)?.sessionLive,
@@ -111,6 +113,7 @@ function join(all: Pieces[], problems: string[]): Joined {
   twice('톱니의 항목', j.gearChecks.map((g) => g.key))
   if (j.backgrounds.length > 1) problems.push('셸 바탕을 두 묶음이 적었다')
   if (j.corners.length > 1) problems.push('셸 구석을 두 묶음이 적었다')
+  if (j.strips.length > 1) problems.push('셸의 띠를 두 묶음이 적었다')
   if (all.filter((p) => p.sessionLive).length > 1) problems.push('세션 이력의 판을 두 묶음이 적었다')
   if (all.filter((p) => p.planShell).length > 1) problems.push('시안 껍데기의 빌릴 것을 두 묶음이 적었다')
   return j

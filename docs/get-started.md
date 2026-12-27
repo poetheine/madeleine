@@ -63,7 +63,7 @@ As links pile up, group them with **keywords** (키워드). A keyword can hold m
 
 ## 5. Switch persona
 
-Press `C` in the bar on the left to choose between CEO, writer (작가) and parent (부모). The cards on the home and the menu in the bar change to fit that role. A persona is not an account, and it does not keep separate data.
+Press `C` in the bar on the left to choose between CEO, writer (작가) and parent (부모). The cards on the home and the menu in the bar change to fit that role. A persona is not an account, and it does not keep separate data, except for its memos. You can also [make your own](./personas.md).
 
 If you chose **작가** (writer), open `책` (books) in the bar and press `예시 책 만들기` (make a sample book). A book and a set of characters are created as files, and you can change or delete them as you learn.
 

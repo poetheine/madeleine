@@ -18,13 +18,15 @@ export type CellType = (typeof CELL_TYPES)[number]
 export type Option = { value: string | number; label: string }
 // 옵션을 다른 표에서 (바인딩의 두 번째 꼴): { from: 'portal.members', value: 'id', label: 'name' }
 // order = 옵션 차례 (source.order와 같은 약속, '-'면 큰 것부터). 없으면 id 차례 — 레이블은 ['position'] (docs/plan/plan-labels.md 8-2절)
+// 선택지 = 켠 페르소나 모두. 목록은 화면이 제 것으로 채운다 — 사용자가 만든 페르소나의 이름이 서버의 답과 이 파일에 실리지 않는다 (docs/security/security-persona-create.md PC18)
+export const PERSONA_OPTIONS = 'personas'
 export type OptionsFrom = { from: string; value: string; label: string; order?: string[] }
 
 export type PageCell = {
   key: string // = 바인딩된 표의 필드
   label: string
   type: CellType
-  options?: Option[] | OptionsFrom
+  options?: Option[] | OptionsFrom | typeof PERSONA_OPTIONS
   placeholder?: string
   rows?: number
   span?: number
@@ -194,7 +196,10 @@ export function checkPageSchema(raw: unknown, where = '페이지 스키마'): st
       if (!isObj(c)) return bad(`cells[${i}]가 객체가 아니다`)
       known(`cells[${i}]`, c, CELL_KEYS)
       if (Array.isArray(c.options)) c.options.forEach((o, j) => known(`cells[${i}].options[${j}]`, o, ['value', 'label']))
-      else known(`cells[${i}].options`, c.options, ['from', 'value', 'label', 'order'])
+      else if (typeof c.options === 'string') {
+        if (c.options !== PERSONA_OPTIONS) bad(`cells[${i}] (${String(c.key)}): options에 글로 적을 수 있는 것은 "${PERSONA_OPTIONS}"뿐`)
+        else if (c.type !== 'checkbox-group') bad(`cells[${i}] (${String(c.key)}): options "${PERSONA_OPTIONS}"는 checkbox-group에만`)
+      } else known(`cells[${i}].options`, c.options, ['from', 'value', 'label', 'order'])
       if (typeof c.key !== 'string' || typeof c.label !== 'string') bad(`cells[${i}]: key · label이 필요`)
       if (!(CELL_TYPES as readonly string[]).includes(String(c.type))) bad(`cells[${i}] (${String(c.key)}): type "${String(c.type)}"는 없는 칸`)
       const needsOptions = c.type === 'select' || c.type === 'radio-group' || c.type === 'checkbox-group'

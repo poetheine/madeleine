@@ -1,11 +1,12 @@
 // 문서 사이트 표 (이슈 #176, docs/plan/plan-one-docs.md 11-1절 1): 짓기 · 내주기 · 주소 주인 표(theme/owners.ts)가 모두 이것을 읽는다.
-// 책의 사이트가 생기면 줄을 더한다. 브라우저에서도 읽으므로 값만 둔다 (Node의 것을 부르지 않는다)
+// 책의 사이트는 여기 넣지 않는다 (books.ts). 브라우저에서도 읽으므로 값만 둔다 (Node의 것을 부르지 않는다)
 export type DocsSite = {
   id: string // 결과 폴더 · 자물쇠 · 장부의 이름
   prefix: string // 주소 앞머리 — '/'로 시작하고 끝난다
   src: string // 글의 자리 (저장소 맨 위에서)
   scope: string[] // 결과를 바꾸는 자리 (저장소 맨 위에서). 여기가 바뀌면 site:build가 다시 짓는다
   policy?: string // 응답의 정책. 적지 않으면 가장 엄한 것 (STRICT_POLICY)
+  edition?: object // 화면 글과 목차의 차례(edition.ts의 DocsEdition — 짓는 자식에게 그대로 건네기만 한다). 적지 않으면 이 판의 것
 }
 
 // 글은 코드가 되지 않는다는 첫 막이(guard.ts) 뒤의 두 번째 막이: 제 파일만 돌리고, 어디로도 보내지 않는다 (docs/security/security-docs-on-site.md DS5)
@@ -24,9 +25,12 @@ export const STRICT_POLICY = [
 ].join('; ')
 
 // 문서 화면이 입는 것 (명세 10-5절 + 보안 검토 5절 4)
-const DRESS = ['apps/docs-server/', 'packages/shell/', 'packages/icons/', 'packages/browser-keys/', 'packages/ligand/', 'schemas/product.ts', 'pnpm-lock.yaml']
+export const DRESS = ['apps/docs-server/', 'packages/shell/', 'packages/icons/', 'packages/browser-keys/', 'packages/ligand/', 'schemas/product.ts', 'pnpm-lock.yaml']
 
 export const SITES: readonly DocsSite[] = [{ id: 'docs', prefix: '/docs/', src: 'docs', scope: ['docs/', ...DRESS] }]
+
+// 책이 사는 앞머리 (이슈 #217). /docs/ 아래지만 우리 문서의 것이 아니다
+export const BOOKS_PREFIX = '/docs/books/'
 
 // Chrome 개발자 도구가 열릴 때 스스로 찾는 파일 (자동 작업 공간 폴더, Chrome 135~). 우리는 내주지 않는다(폴더 경로가 드러난다) — 404로 답한다.
 // connect-src 'none'이면 이 요청이 막혀 콘솔에 오류가 뜨므로, 쪽을 내준 우리 출처의 이 경로 하나만 연다 (security-docs-on-site.md DS5-1)

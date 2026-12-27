@@ -6,7 +6,7 @@ import { readEnv } from '@madeleine/db/env'
 import { docsLanguageOf } from '@madeleine/db/user-dir'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
-import { siteOf } from '../core-api/src/site.ts'
+import { siteOf, type Site } from '../core-api/src/site.ts'
 import { UI_BASE } from './src/app/ui-base.ts'
 import { STATISTICS_ALIAS } from '../../packages/ui-vaadin/src/statistics-alias.ts'
 import { PRODUCT_NAME } from '../../schemas/product.ts'
@@ -82,14 +82,14 @@ export default defineConfig(async ({ command, mode, isPreview }) => {
     if (!existsSync(check)) throw new Error("src/app/ui-base.ts가 'primeui'인데 packages/ui-primeui 폴더가 없다 → 'vaadin'으로 되돌리거나 폴더를 둔다")
     if (command === 'build') ((await import(check.href)) as { checkBuild: (env: Record<string, string>) => void }).checkBuild(loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_'))
   }
+  const site = siteOf(readEnv(process.env, 'SITE'))
   // 개발 서버에서만: `/docs/` 앞머리는 VitePress React(apps/docs-server)가 같은 서버 안에서 맡는다 (이슈 #114, 주소 주인 표 docs-server 6-2). 폴더가 없는 판(공개판)은 건너뛴다
   const mount = new URL('../docs-server/mount.ts', import.meta.url)
   const docs = command === 'serve' && !isPreview && existsSync(mount) ? [((await import(mount.href)) as { docsServerMount: () => Plugin }).docsServerMount()] : []
   // 지은 화면을 내줄 때: 지은 문서를 같은 앞머리로 (docs/security/security-docs-on-site.md). 여기서는 파일만 내준다 — 문서 프로그램을 부르지 않는다. 폴더가 없는 판은 건너뛴다
   const built = new URL('../docs-server/serve.ts', import.meta.url)
   // 문서의 시작 언어(자료 폴더 config.json의 docsLanguage, #204)를 건넨다. 이 저장소에서는 읽지 않는다(늘 null). 틀린 값은 pnpm start가 한 줄 알린다 — 여기서는 조용히 버린다
-  if (isPreview && existsSync(built)) docs.push(((await import(built.href)) as { docsSiteServe: (dist?: string, lang?: string | null) => Plugin }).docsSiteServe(undefined, docsLanguageOf().lang))
-  const site = siteOf(readEnv(process.env, 'SITE'))
+  if (isPreview && existsSync(built)) docs.push(((await import(built.href)) as { docsSiteServe: (dist: string | undefined, lang: string | null, site: Site) => Plugin }).docsSiteServe(undefined, docsLanguageOf().lang, site))
   if (site.id === 'author' && command === 'serve' && !isPreview) throw new Error('쓰는 사이트는 개발 서버로 띄우지 않는다 → pnpm site:build · pnpm site:start')
   const serve = {
     host: '127.0.0.1',
@@ -97,7 +97,9 @@ export default defineConfig(async ({ command, mode, isPreview }) => {
     strictPort: true,
     // Vite 기본값은 이 PC의 모든 포트에 CORS를 열어 다른 포트의 화면이 이 사이트의 /api를 읽을 수 있다 → 닫는다
     cors: false,
-    proxy: { '/api': { target: `http://127.0.0.1:${site.api}`, ws: true } }, // ws: 웹 터미널 /api/term (docs/spec/spec-agent-space-live.md 1단계)
+    // ws: 웹 터미널 /api/term (docs/spec/spec-agent-space-live.md 1단계)
+    // configure: API가 답을 다 보내지 못하고 끊기면(API만 다시 켜짐) 화면 쪽도 끊는다 — Vite는 끊지 않아, 열린 알림 흐름(SSE)이 붙어 있는 줄 알고 다시 붙지 않는다
+    proxy: { '/api': { target: `http://127.0.0.1:${site.api}`, ws: true, configure: (proxy) => proxy.on('proxyRes', (from, _req, to) => from.on('close', () => { if (!from.complete) to.destroy() })) } },
     // 남의 사이트가 이 화면을 틀(iframe)에 끼워 클릭을 끌어내지 못하게 (docs/security/security-two-sites.md 5절 6). 틀을 쓰는 곳은 개발 서버의 시안 공간 하나다 (위의 planFrames)
     // Referrer-Policy: 바깥으로 나가는 요청에 이 화면의 주소를 싣지 않는다 — 한 번 주소의 #k=는 원래 실리지 않지만 한 겹 더 (docs/security/security-local-key.md KEY5)
     headers: { 'Content-Security-Policy': "frame-ancestors 'none'", 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' },

@@ -50,7 +50,7 @@ The card on the home shows them with checkboxes. Press a box or the text next to
 
 ## In the file
 
-There is one file for each persona in `home/` in your [data folder](./your-data.md): `ceo.json`, `writer.json` and `parent.json`. Create it if it is not there. The home of a [situation](./situations.md) is `<situation id>.json`.
+There is one file for each persona in `home/` in your [data folder](./your-data.md): `ceo.json`, `writer.json` and `parent.json`. Create it if it is not there. The home of a [persona you made](./personas.md) is `<persona id>.json`, and the home of a [situation](./situations.md) is `<situation id>.json`.
 
 This puts a card at the lower left that counts the links you saved this week.
 
@@ -73,7 +73,11 @@ This puts a card at the lower left that counts the links you saved this week.
 }
 ```
 
-Save it and reload the home. You do not need to restart the app.
+Save it, and the card appears on the open home within a couple of seconds. You do not need to reload the page or restart the app.
+
+The same goes for what the cards show. When you or an agent saves a link or a keyword somewhere else, the open home follows. If the file cannot be read, for example because a bracket is missing, the home you were looking at stays and says so.
+
+While you are editing the home on screen, it does not change by itself. The line `화면 밖에서 홈이 바뀌었다` (the home changed outside the screen) appears at the top. Press `다시 읽기 — 고치던 것은 그대로 둔다` (read again, keep my edits) to bring the change in.
 
 ### Place and size
 
@@ -91,7 +95,7 @@ For a finer grid, use 24 columns.
 
 - If your card has the same `id` as a default card, yours takes its place **as a whole**.
 - `"hidden": ["keywords"]` hides that card.
-- The `id` of each default card is in `schemas/pages/<persona>/home.json`. Do not edit that file, because updates change it.
+- The `id` of each default card is in `schemas/pages/<persona>/home.json`. Do not edit that file, because updates change it. On the home of a persona you made they are `keywords` and `links`.
 
 ### Check what you wrote
 
@@ -105,7 +109,7 @@ It names the card and the field that are wrong, and the names you can use. The o
 
 ## Cards that wait for you
 
-The app notices when the file is changed outside of it. A new card shows at once, marked as not confirmed. If a card you had now **shows more data or opens another place**, the earlier version stays until you confirm.
+The app notices when the file is changed outside of it. A new card shows at once, marked as not confirmed. One exception: on the home of a situation, a new card that reads something from outside that situation waits, and reads nothing until you accept it. If a card you had now **shows more data or opens another place**, the earlier version stays until you confirm.
 
 The mark does not go away by itself. Above the cards on the home there is a line named `확인할 카드` (cards to check). Press the name of a card there to see what changed.
 
@@ -120,6 +124,6 @@ Cards are files, so you can ask a coding agent to "put a card with this week's l
 
 ## Go back
 
-Each time you save on screen, the file from just before is kept in `home/.backups/`. To go back, copy it to `home/<persona>.json` and reload the home. Edits you make in the file by hand are not kept there, so copy the file before a big change.
+Each time you save on screen, the file from just before is kept in `home/.backups/`. To go back, copy it to `home/<persona>.json`. The open home follows. Edits you make in the file by hand are not kept there, so copy the file before a big change.
 
 To start over, rename `home/<persona>.json`. The default home is drawn again.

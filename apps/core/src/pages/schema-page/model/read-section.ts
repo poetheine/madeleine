@@ -1,6 +1,14 @@
 import { homeLensOf } from '@schemas/home-reads'
-import type { HomeSection } from '@schemas/page-schema'
+import type { HomeSection, PageCell } from '@schemas/page-schema'
 import { getCount, getRows } from '@/entities/page-data'
+
+// 이 카드가 읽는 표 모두: 줄 · 곁들여 세는 것 · 거르는 레이블과 키워드 (docs/spec/spec-home-live.md 5-3절)
+export function tablesOf({ source }: HomeSection): Set<string | undefined> {
+  const by = (is: string) => source.filter?.some((f) => f.is === is)
+  return new Set([source.table, ...(source.row?.counts ?? []).flatMap((c) => [c.table, c.alive?.table]), by('label') ? 'portal.labels' : undefined, by('keyword') ? 'portal.keywords' : undefined])
+}
+// 보이는 칸이 이름을 빌리는 표 (레이블 번호 → 이름)
+export const namesOf = (cells: readonly PageCell[]): Set<string> => new Set(cells.flatMap((c) => (typeof c.options === 'object' && !Array.isArray(c.options) ? [c.options.from] : [])))
 
 // 홈 카드 하나의 자료 읽기 (/api/data). 세기 카드는 줄을 받지 않고 수만 묻는다.
 // 거름 situation에는 이 홈의 상황 id(persona)를 채운다 — 선언에는 값이 없다.

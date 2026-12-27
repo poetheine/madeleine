@@ -14,6 +14,7 @@ import { HOME_FILE_MAX, homeDirOf, layer, readHomeFile, withMyCards } from '../.
 import { LABEL_COLORS, LABEL_NAME_MAX } from '../../../packages/db/src/labels.ts'
 import { DATA_TABLES } from '../../../packages/db/src/tables/index.ts'
 import { PUBLIC, USER_FOLDER } from '../../../packages/db/src/user-folder'
+import { MY_PERSONA_ID } from '../../../schemas/my-persona-schema.ts'
 import { CARD_ID_RE, CARD_SHAPES, checkBox, DRAWN_COLS, GRID_COLS, GRID_KEYS, HOME_FILE_KEYS, HOME_LIMITS, MAX_H, ROW_PX } from '../../../schemas/home-cards.ts'
 import { CARD_LIMITS, checkPageSchema, HOME_FILTERS, HOME_SOURCE_KINDS, HOME_WEIGHTS, SECTION_COUNT_KEYS, SECTION_KEYS, SECTION_ROW_KEYS, SECTION_SOURCE_KEYS, SHORTCUT_COLORS, SHORTCUT_PICS, type HomePageSchema } from '../../../schemas/page-schema.ts'
 import { hint, nearest } from '../../../schemas/unknown-keys.ts'
@@ -593,7 +594,8 @@ describe('home-cards.schema.json — 코드와 어긋나면 깨진다', () => {
     expect(keys(defs.source)).toEqual([...SECTION_SOURCE_KEYS].sort())
     expect(keys(defs.row)).toEqual([...SECTION_ROW_KEYS].sort())
     expect(keys(defs.count)).toEqual([...SECTION_COUNT_KEYS].sort())
-    expect(schema.properties.persona.enum.sort()).toEqual(homes.map((h) => h.persona).sort())
+    const [named, made] = schema.properties.persona.oneOf
+    expect([named.enum.sort(), made.pattern]).toEqual([homes.map((h) => h.persona).sort(), MY_PERSONA_ID.source])
     expect(defs.card.properties.weight.enum).toEqual([...HOME_WEIGHTS])
     expect([defs.card.properties.color.enum, defs.card.properties.icon.properties.pic.oneOf.map((o: Schema) => [o.const, o.description])]).toEqual([[...SHORTCUT_COLORS], Object.entries(SHORTCUT_PICS)])
     expect([...SHORTCUT_COLORS]).toEqual([...LABEL_COLORS])

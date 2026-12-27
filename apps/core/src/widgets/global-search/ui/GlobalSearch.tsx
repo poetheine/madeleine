@@ -4,7 +4,7 @@ import { useLocation } from 'react-router'
 import { Icon } from '@madeleine/icons'
 import { docHref, holdForBoard, linkVerdict, safeHref } from '@/entities/keyword'
 import { HIDDEN_TEXT, useMock } from '@madeleine/foundry/lib'
-import { commonTo, useMenuPersonas, useOwnPersona, usePersonaNavigate } from '@madeleine/foundry/persona'
+import { useMenuPersonas, useOwnPersona, useOwnTo, useOwnUnread, usePersonaNavigate } from '@madeleine/foundry/persona'
 import { openOutside } from '@/shared/outside'
 import { InputModule, type LineShape } from '@/widgets/input-module'
 import { docQuery, firstAt, MODE_LABEL, modeOf, resultOf, vaultQuery, type Result, type ResultRow } from '../model/rows'
@@ -36,6 +36,8 @@ export function GlobalSearch({ off, sources = {} }: { off?: boolean; sources?: S
   const go = usePersonaNavigate()
   const menu = useMenuPersonas()
   const persona = useOwnPersona()
+  const ownTo = useOwnTo()
+  const unread = useOwnUnread() // 상황 안에서 돌아갈 페르소나를 아직 모른다 — 빌린 페르소나를 "지금"으로 치지 않는다
   const { pathname, search } = useLocation()
   const { scoped, state, error, load } = useFind()
   const [text, setText] = useState('')
@@ -62,8 +64,8 @@ export function GlobalSearch({ off, sources = {} }: { off?: boolean; sources?: S
   const docs = useDocs(open && !capture ? docQuery(text, composing) : null, sources.docs)
   const vault = useVault(open && !capture ? vaultQuery(text, composing) : null, sources.vault)
   const [copied, setCopied] = useState<{ path: string; ok: boolean } | null>(null) // 볼트 경로를 복사했다 — 글이 바뀌거나 닫히면 지운다
-  const screens = mode === 'go' ? screensOf(menu.map((m) => m.persona), persona, pathname) : []
-  const board = commonTo(persona.base, 'keywords')
+  const screens = mode === 'go' ? screensOf(menu.map((m) => m.persona), unread ? null : persona, pathname, ownTo) : []
+  const board = ownTo('keywords')
   const result: Result = capture ? { rows: [], say: `${HIDDEN_TEXT} — 찾기 결과`, blank: true } : resultOf(text, composing, { scoped, screens, docs, vault, board, docsOff: !sources.docs })
   const { rows, say, blank } = result
   const found = rows.findIndex((r) => r.key === picked)

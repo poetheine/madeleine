@@ -2,8 +2,10 @@
 // Cue는 저장 단위가 아니라 **읽는 꼴**이다 — 키워드 · 링크 · 단축키 · 자리 메모는 각자 자기 표에 살고, 읽을 때 같은 꼴로 모은다 (정한 것 1 (다)).
 // Cue를 가리킬 때는 공통 번호 대신 "표 + 번호" 글 `keyword:12` · `link:40` · `shortcut:3` (정한 것 2 (가)).
 //
-// 순수 파일이다 — DB · 노드 전용 API를 부르지 않고 app-links.ts만 가져온다. 화면도 @madeleine/db/cue로 가져다 쓴다 (정한 것 14 (가), @madeleine/db/links와 같은 꼴).
+// 순수 파일이다 — DB · 노드 전용 API를 부르지 않고 app-links.ts와 schemas/의 순수 파일만 가져온다. 화면도 @madeleine/db/cue로 가져다 쓴다 (정한 것 14 (가), @madeleine/db/links와 같은 꼴).
 // entities/voice-cue(말할 때 움직이는 그림의 "알림 문장 신호")와는 **다른 뜻의 cue**다 (정할 것 13).
+import { MY_PERSONA_LIMITS } from '../../../schemas/my-persona-schema.ts'
+import { PERSONA_IDS } from '../../../schemas/persona-schema.ts'
 import { classifyLink, DEFAULT_APP_LINKS, hasBadChar, type AppAction, type AppId } from './app-links.ts'
 
 // ── 타입 ──
@@ -174,9 +176,9 @@ export function hasCueBadChar(s: string): boolean {
 
 export type TextResult = { ok: true; text: string } | { ok: false; reason: string }
 
-// 렌즈(보이는 페르소나 id 목록) 다듬기 — Cue 새 표 · 링크의 새 lens 칸. 페르소나 id 꼴(영문 소문자 · 숫자 · -, 32자까지)만, 겹침 빼고 적은 차례, 20개까지.
+// 렌즈(보이는 페르소나 id 목록) 다듬기 — Cue 새 표 · 링크의 새 lens 칸. 페르소나 id 꼴(영문 소문자 · 숫자 · -, 32자까지)만, 겹침 빼고 적은 차례. 있을 수 있는 페르소나의 수까지 — 앱에 든 것 + 만들 수 있는 것 (지운 것까지 센 수라 모두 골라도 넘지 않는다).
 // 비면 모든 페르소나 (보기 거르기이지 숨김이 아니다 — C10)
-export const LENS_MAX = 20
+export const LENS_MAX = PERSONA_IDS.length + MY_PERSONA_LIMITS.files
 const PERSONA_ID = /^[a-z][a-z0-9-]{0,31}$/
 export function cleanLens(raw: unknown): { ok: true; lens: string[] } | { ok: false; reason: string } {
   const list = raw === undefined || raw === null || raw === '' ? [] : raw

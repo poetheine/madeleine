@@ -40,7 +40,8 @@ export type SituationDef = {
 
 // Lens 이름 공간에서 이미 쓰인 것 — 부르는 쪽이 준다 (화면의 조립은 실린 선언에서, 파일 읽기는 부르는 쪽이 넘긴 목록에서)
 //   apps = 앱 id · personas = 페르소나 id · taken = 앱의 Lens 없는 자리 이름(memo · overlay · dev …)
-export type LensSpace = { apps: readonly string[]; personas: readonly string[]; taken?: readonly string[] }
+//   made = 사용자가 만든 페르소나의 꼴인가 — 있는지는 보지 않는다. 지웠거나 못 읽은 페르소나를 적은 상황도 그대로 열린다 (docs/security/security-persona-create.md PC17)
+export type LensSpace = { apps: readonly string[]; personas: readonly string[]; taken?: readonly string[]; made?: (id: string) => boolean }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const HIDDEN = /[\p{C}\u115f\u1160\u3164\uffa0]/u // 보이지 않는 글자 · 제어 글자 · 방향 바꿈
@@ -49,7 +50,7 @@ const graphemes = (s: string) => graphemesOf(s).length
 
 // 있는 날짜 · 있는 때인가 (2026-02-30은 아니다)
 export const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`).getTime() > 0 && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v)
-const isMoment = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{3})?Z$/.test(v) && isDay(v.slice(0, 10))
+export const isMoment = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{3})?Z$/.test(v) && isDay(v.slice(0, 10))
 
 // 이름 · 배지 · 설명 하나. 까닭에 그 글을 싣지 않는다
 export function situationTextProblem(v: unknown, key: keyof typeof SITUATION_TEXT_MAX): string | null {
@@ -99,7 +100,7 @@ export function checkSituation(raw: unknown, where: string, space: LensSpace, si
       seen.add(d)
       if (typeof d !== 'string') at(`draws[${i}]: 페르소나 id(글자)여야 한다`)
       else if (d === raw.id || situations.includes(d) || (!space.personas.includes(d) && isSituationId(d))) at(`draws[${i}]: ${quote(d)}는 상황이다 — 상황은 페르소나만 끌어온다`)
-      else if (!space.personas.includes(d)) at(`draws[${i}]: ${quote(d)}는 없는 페르소나 — ${hint(d, space.personas)}`)
+      else if (!space.personas.includes(d) && !space.made?.(d)) at(`draws[${i}]: ${quote(d)}는 없는 페르소나 — ${hint(d, space.personas)}`)
     })
   }
   return bad

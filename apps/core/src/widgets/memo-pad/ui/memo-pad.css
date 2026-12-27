@@ -35,6 +35,9 @@
 /* 처음 온 사람의 안내가 함께 설 때: 목록은 비어 있으니 친 주소의 안내가 빌릴 만큼(link-offer.css의 62px)만 남긴다. 안내가 서면 빈 목록은 통째로 가려진다 */
 .memo-pad[data-first]:not([data-no-list]) { --memo-list-min: 62px; }
 .memo-pad[data-first]:not([data-no-list]) .memo-pad__write:has(> .link-offer[data-state]) ~ .memo-pad__list { padding-top: 0; visibility: hidden; }
+/* 저장할 것을 보이는 동안은 연습용 단추(와 그 뒤의 예시 단추)가 자리를 내준다. 네 줄(머리 · 누가 읽나 · 주소 · 이름)이 굴리지 않고 보이게. 글 칸과 남기기 줄은 그대로다 */
+.memo-pad[data-first] .memo-pad__write:has(> .link-offer[data-over]:is([data-state='offer'], [data-state='done'])) :is([data-starter], [data-starter] ~ *) { display: none; }
+.memo-pad[data-first] .link-offer[data-over] .link-offer__box { max-height: max(62px, var(--list-h, 84px)); }
 .memo-pad__rows ul { list-style: none; margin: 0; padding: 0; }
 .memo-pad__head, .memo-pad__undo, .memo-pad__more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); color: var(--muted); font-size: var(--font-xs); }
 .memo-pad__head { flex: none; min-height: var(--control-h-sm); }

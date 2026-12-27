@@ -3,13 +3,14 @@
 //   자리   = 브라우저 하나. 쿠키 조각 A(HttpOnly) + 머리 조각 B(x-madeleine-key) — 둘이 같은 자리의 것일 때만 (KEY6 · KEY7)
 //   에이전트 = Authorization: Bearer <에이전트 열쇠>. 브라우저 머리(Origin · Sec-Fetch-Site)를 함께 실으면 받지 않는다 — 이 화면에서만 여는 문이 열리지 않게 (KEY13)
 //   재생기 = Authorization: Bearer <재생기 열쇠>. POST /api/voice/cue와 GET /api/voice/stream만 (정할 것 9)
+//   책     = 여기 들어오는 것이 아니다. 자리가 책 쿠키를 받아 가고(book), 보는 것은 화면 서버다 — 이 문지기는 책의 해시를 보지 않는다 (docs/security/security-book-reading.md BK18)
 //   표     = ?t=<표> + 쿠키 조각 A. SSE · WebSocket의 길 하나에 30초 · 한 번 (KEY8)
 // 열쇠 없이 받는 길은 POST /api/key/enter 하나 (KEYLESS — assemble.ts의 seal이 본다)
-import { hashOf, KEY_SHAPE, keyStore, newKey, ONCE_MS, sameHash, SEAT_MS, TOUCH_MS, ensureNamedKeys, type KeyStore, type Seat, type SiteId } from './key-store.ts'
+import { BOOK_KEEP, bookCookieOf, cookieValues, hashOf, KEY_SHAPE, keyStore, newKey, ONCE_MS, sameHash, SEAT_MS, TOUCH_MS, ensureNamedKeys, type KeyStore, type Seat, type SiteId } from './key-store.ts'
 
 export const KEY_HEADER = 'x-madeleine-key'
 export const KEYLESS = ['POST /api/key/enter'] as const
-export const TICKET_PATHS = ['/api/term', '/api/voice/stream', '/api/agents/stream'] as const
+export const TICKET_PATHS = ['/api/term', '/api/voice/stream', '/api/agents/stream', '/api/home/stream'] as const
 export const VOICE_ROUTES = ['POST /api/voice/cue', 'GET /api/voice/stream'] as const
 export const TICKET_MS = 30_000
 
@@ -22,18 +23,6 @@ export const cookieNameOf = (webPort: number) => `madeleine-${webPort}`
 // pnpm api가 부를 수 있는 길: /api/ 아래의 길과 물음만. 다른 집 · 다른 번호로 보낼 수 있는 꼴(//, ://, \, 빈칸)은 받지 않는다 (KEY13)
 const CALL_PATH = /^\/api\/[A-Za-z0-9._~!$&'()*+,;=:@%/?-]*$/
 export const callPathOk = (path: string) => CALL_PATH.test(path) && !path.includes('//') && !path.includes('/../') && !path.endsWith('/..')
-
-// 쿠키 머리에서 그 이름의 값들 (같은 이름이 둘 이상 올 수 있다 — 다른 포트의 서버가 덮은 것)
-export function cookieValues(header: string | undefined, name: string): string[] {
-  if (!header) return []
-  const out: string[] = []
-  for (const part of header.split(';')) {
-    const i = part.indexOf('=')
-    if (i < 0) continue
-    if (part.slice(0, i).trim() === name) out.push(part.slice(i + 1).trim())
-  }
-  return out
-}
 
 export type KeyAsk = { method: string; path: string; cookie?: string; header?: string; auth?: string; ticket?: string }
 export type Who = { who: 'seat'; refresh: string | null } | { who: 'agent' } | { who: 'voice' } | { who: 'ticket'; seat: string } // seat = 그 표를 받은 자리 (조각 A의 해시). 답 · 기록에 싣지 않는다
@@ -144,6 +133,22 @@ export function keyGate({ store, webPort, now = Date.now }: { store: KeyStore; w
         book.seats.push({ a: hashOf(a), b: hashOf(b), made: t, used: t })
       })
       return { setCookie: setCookie(a), b }
+    },
+
+    // 책 쿠키 (BK18-1 ~ 3): 자리만 받는다. 새 값이고, 파일에는 그 자리의 줄에 해시만. 돌려주는 것 = 쿠키 머리
+    book(ask: KeyAsk): string | null {
+      const seat = seatIn(ask)
+      if (seat === null) return null
+      const value = newKey()
+      let kept = false // 그 사이에 물렀으면 자리가 없다
+      store.update((book) => {
+        for (const s of book.seats)
+          if (s.a === seat) {
+            s.books = [...(s.books ?? []), { h: hashOf(value), made: now() }].slice(-BOOK_KEEP)
+            kept = true
+          }
+      })
+      return kept ? `${bookCookieOf(webPort)}=${value}; Path=/docs/books; HttpOnly; SameSite=Strict; Max-Age=${Math.floor(SEAT_MS / 1000)}` : null
     },
 
     // 자리를 가진 요청만 표를 받는다 (에이전트 · 재생기는 받지 않는다)

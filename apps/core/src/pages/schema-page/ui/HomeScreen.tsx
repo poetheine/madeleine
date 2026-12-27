@@ -8,13 +8,14 @@ import { draftKey, useOnlyHere } from '@/entities/memo'
 import { getPages, getRows } from '@/entities/page-data'
 import { ALL_SITUATIONS, changeSituation, landOn, today as dayOfPc, useSituations } from '@/entities/situation'
 import { errorReason, useMock, useTerms } from '@madeleine/foundry/lib'
-import { COMMON_SCREENS, commonTo, memoTo, moveFrom, resolveActivity, useFocusMode, useOwnPersona, usePersona, usePersonaNavigate, usePersonas, type PersonaDef } from '@madeleine/foundry/persona'
+import { COMMON_SCREENS, commonTo, forgetSituationId, memoTo, moveFrom, personaMark, resolveActivity, useFocusMode, useOwnPersona, useOwnUnread, usePersona, usePersonaNavigate, usePersonas, type PersonaDef } from '@madeleine/foundry/persona'
 import { Button, ButtonProvider, CaptureHidden, useLeaveGuard } from '@madeleine/foundry/ui'
 import { MemoPad } from '@/widgets/memo-pad'
 import type { ScreenChoice } from '@madeleine/foundry/part'
 import { Card, fromYmd, PersonaHome, useHomePieces, useToday, type LinkRowView } from '@/widgets/persona-home'
 import { hasSample, sampleRows, sampleView } from '../model/sample'
 import { useFirstRun } from '../model/useFirstRun'
+import { useHomeLive } from '../model/useHomeLive'
 import { EntranceGoHome, EntranceHead } from './EntranceParts'
 import { HomeTableSection } from './HomeTableSection'
 import { SampleBar } from './SampleBar'
@@ -111,7 +112,7 @@ function HomeMemo({ persona, page, move, first: guide, onSample }: MemoProps) {
           <h3 id="home-memo-title" className="home-sec__title">
             메모
           </h3>
-          <div className="home-sec__source" title={!terms ? undefined : `localStorage ${draftKey(persona.id)} — 쓰다 만 글은 이 브라우저에만 있다. 남긴 메모는 쓰는 사이트에서 portal.memos로 옮긴다`}>
+          <div className="home-sec__source" title={!terms ? undefined : `localStorage ${draftKey(personaMark(persona.id, on))} — 쓰다 만 글은 이 브라우저에만 있다. 남긴 메모는 쓰는 사이트에서 portal.memos로 옮긴다`}>
             {onlyHere ? '이 브라우저에만 저장된다' : '이 컴퓨터에 저장된다'}
           </div>
         </div>
@@ -170,7 +171,13 @@ const outTo = (label: string) => {
 }
 function LeaveSituation() {
   const own = useOwnPersona()
+  const unread = useOwnUnread()
   const go = usePersonaNavigate()
+  const out = () => {
+    forgetSituationId() // `/`가 이 상황으로 되돌리지 않게
+    go('/')
+  }
+  if (unread) return <Button label="나가기" data-leave-situation onClick={out} />
   return <Button label={`${outTo(own.label)} 나가기`} data-leave-situation onClick={() => go(own.home)} />
 }
 
@@ -215,15 +222,6 @@ function Home({ page, pages: own = NONE, borrowed = NONE, drawable = NONE, rest 
   const today = useToday()
   const { pathname } = useLocation()
   const offAreas = (persona.useOffAreas ?? noOffAreas)()
-  // 저장한 뒤 다시 읽은 홈. 화면을 "읽는 중"으로 비우지 않고 그 자리에서 바꾼다 (메모 칸 · 자료 줄이 이어지게)
-  const [fresh, setFresh] = useState<{ of?: HomeView; view: HomeView } | null>(null)
-  const shown = fresh && fresh.of === page ? fresh.view : page
-  const reload = useCallback(async () => {
-    if (!page) return null
-    const view = await getPages(page.persona).then((r) => r.homes?.find((h) => h.id === page.id) ?? null, () => null)
-    if (view) setFresh({ of: page, view })
-    return view
-  }, [page])
   // 홈의 route는 '' — 지금 주소가 깊이 2의 첫 화면이고, 섹션의 activity는 그 아래 꼬리
   const root = pathname.replace(/\/+$/, '')
   // '/'로 시작하면 그 Lens 앞머리 뒤 (홈 선언 · 홈 카드 파일은 앞머리를 모른다 — docs/plan/plan-route-rule.md 10절), 공통 화면이면 앞머리 뒤 (활동 막대와 같은 규칙).
@@ -252,6 +250,7 @@ function Home({ page, pages: own = NONE, borrowed = NONE, drawable = NONE, rest 
   const inSituation = !!persona.situation
   const first = useFirstRun(!on && !inSituation)
   const sample = who !== null && first && !focus ? who : null
+  const { shown, reload, news, onWait, outside } = useHomeLive(page, !sample)
   useEffect(() => {
     if (who === null || sample !== null) return
     setWho(null)
@@ -293,6 +292,9 @@ function Home({ page, pages: own = NONE, borrowed = NONE, drawable = NONE, rest 
       reload={reload}
       onDirty={onDirty}
       discards={discards}
+      news={news}
+      onWait={onWait}
+      outside={outside}
       asked={asked}
       renderRows={(s, fit, show) => {
         if (!sample) return <HomeTableSection section={s} page={pageOf(s)} today={today} fit={fit} show={show} />

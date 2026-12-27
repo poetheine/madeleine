@@ -93,5 +93,6 @@ label.bm-option + .bm-option__why { padding-left: calc(var(--bm-radio) + var(--s
 .book-main :is(.bm-tall, .bm-items > summary, .bm-fold > summary, .bm-option input, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .bm-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--bm-pair-min)), 1fr)); gap: var(--space-5); align-items: start; }
+.bm-pair:empty { display: none; }
 
 .bm-more { margin-top: var(--space-4); }

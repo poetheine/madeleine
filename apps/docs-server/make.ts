@@ -2,16 +2,16 @@
 // 무엇을 실을지(글의 목록)와 짓기 전후의 검사는 부르는 쪽이 준다 — 작업실은 커밋한 글만(git), 받은 사람의 판은 폴더의 글 그대로
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, extname, join, sep } from 'node:path'
 import { createInterface } from 'node:readline'
+import { DIST, isPage, isShipped, ledgerOf, liveOf, LOCK_STALE, sweepTemp, TEMP } from './folder.ts'
 import type { DocsSite } from './sites.ts'
 
-export const DIST = 'apps/docs-server/dist' // 저장소 맨 위에서. 결과 · 자물쇠 · 장부가 앱의 것(apps/core/dist)과 따로다
+export * from './folder.ts'
+
 export const BUILD_SCRIPT = 'apps/docs-server/build.ts'
-export const liveOf = (dist: string, site: DocsSite) => join(dist, site.id)
-export const ledgerOf = (dist: string, site: DocsSite) => join(dist, `${site.id}-ledger.json`)
 
 // 지은 것의 "바뀌었나" 값. 처음이거나 장부가 깨졌으면 null → 다시 짓는다
 export function builtKey(dist: string, site: DocsSite): string | null {
@@ -45,46 +45,8 @@ export function filePrint(root: string, site: DocsSite): string {
   return h.digest('hex')
 }
 
-export const isPage = (f: string) => f.endsWith('.md') && !/(^|\/)\./.test(f) // 점으로 시작하는 이름은 프로그램이 글로 읽지 않는다
-// 대괄호가 든 이름의 글은 곁의 [x].paths.*를 코드로 돌린다 — 어느 판에서도 싣지 않는다 (설정의 srcExclude도 늘 뺀다)
-export const hasBracket = (f: string) => /[[\]]/.test(f)
-export const isShipped = (f: string) => isPage(f) && !hasBracket(f)
-
 // 짓기의 판: committed = 커밋한 것만(작업실, 목록은 git이 정한다) · folder = 글 폴더 그대로(받은 사람의 판, 목록은 folderState). 기본값은 없다
 export type Mode = 'committed' | 'folder'
-
-// 글 폴더 그대로 (받은 사람의 판): 고리를 따라가지 않고 lstat으로 훑는다.
-// committed = 실을 파일(점으로 시작하는 칸 · node_modules · dist · 고리를 뺀 보통 파일) · skip = 그 밖의 글 · skipDirs = 들어가지 않은 폴더(고리 폴더 포함)
-// links · brackets = 건너뛴 고리 · 대괄호 이름의 수 (알리기만)
-const FOLDER_SKIP = new Set(['node_modules', 'dist'])
-export function folderState(src: string): { committed: string[]; skip: string[]; skipDirs: string[]; links: number; brackets: number } {
-  const committed: string[] = []
-  const skip: string[] = []
-  const skipDirs: string[] = []
-  let links = 0
-  let brackets = 0
-  const walk = (at: string) => {
-    for (const name of readdirSync(join(src, at)).sort()) {
-      const p = at ? `${at}/${name}` : name
-      const st = lstatSync(join(src, p))
-      if (st.isSymbolicLink()) {
-        links++
-        ;(name.endsWith('.md') ? skip : skipDirs).push(p)
-      } else if (st.isDirectory()) {
-        if (name.startsWith('.') || FOLDER_SKIP.has(name)) skipDirs.push(p)
-        else walk(p)
-      } else if (st.isFile()) {
-        if (name.startsWith('.')) continue
-        if (hasBracket(name) && name.endsWith('.md')) {
-          brackets++
-          skip.push(p)
-        } else committed.push(p)
-      }
-    }
-  }
-  walk('')
-  return { committed, skip, skipDirs, links, brackets }
-}
 
 // ── 짓는 자식: 정한 이름의 환경 변수만 · 시간 한도 · 부모가 신호를 받으면 끝낸다 ──
 // Windows의 넷은 그 운영체제에만 있다 — 없으면 Node가 임시 자리 · 홈을 찾지 못한다
@@ -209,7 +171,6 @@ export function swapDocs({ next, live, ledger, note = {} }: { next: string; live
 }
 
 // ── 자물쇠: 폴더 하나(mkdir은 한쪽만 된다). 만든 지 LOCK_STALE이 지난 것은 죽은 것으로 보고 푼다 ──
-export const LOCK_STALE = 10 * 60 * 1000
 
 // check = 아직 내 자물쇠인가(아니면 던짐 — 잠든 사이에 풀린 늦은 빌드가 새 빌드를 덮지 않게) · release
 export function lock(dir: string, { now = Date.now() } = {}): { check: () => void; release: () => void } {
@@ -242,13 +203,17 @@ export function lock(dir: string, { now = Date.now() } = {}): { check: () => voi
 // look = 자물쇠를 쥔 뒤 실을 글을 정한다 (committed = 글 폴더에서의 자리 · skip = 빼는 글 · note = 장부에 적을 것).
 // recheck = 결과 검사 뒤, 갈아 끼우기 전에 한 번 더 (짓는 사이에 바뀌었으면 던진다)
 // skipDirs = 들어가지 않은 폴더 (folder 판만 — 설정이 그 아래 글을 모두 뺀다)
+// src = 글의 자리 (저장소 밖의 책) · temp = 임시 폴더 이름의 앞부분. 이 앱 폴더 아래여야 한다 (react를 거기서 찾는다) · now = 시계 (시험이 준다)
 export type Plan = { committed: string[]; skip: string[]; skipDirs?: string[]; note: Record<string, unknown> }
 export type MakeOptions = {
   mode: Mode
   root: string
   site: DocsSite
+  src?: string
   dist?: string
+  temp?: string
   script?: string
+  now?: number
   look: () => Plan
   recheck?: (plan: Plan) => void
   child?: Omit<ChildOptions, 'cwd'>
@@ -262,10 +227,11 @@ export function checkPlan(mode: unknown, plan: Partial<Plan>): asserts plan is P
   if (mode === 'committed' && plan.skipDirs?.length) throw new Error('committed 판은 폴더를 통째로 빼지 않는다')
 }
 
-export async function makeDocs({ mode, root, site, dist = join(root, DIST), script = join(root, BUILD_SCRIPT), look, recheck, child = {} }: MakeOptions): Promise<Made> {
+export async function makeDocs({ mode, root, site, src = join(root, site.src), dist = join(root, DIST), temp = join(dist, TEMP), script = join(root, BUILD_SCRIPT), now = Date.now(), look, recheck, child = {} }: MakeOptions): Promise<Made> {
   root = root.replace(/[/\\]$/, '')
   mkdirSync(dist, { recursive: true })
-  const held = lock(join(dist, `${site.id}.lock`))
+  mkdirSync(dirname(temp), { recursive: true })
+  const held = lock(join(dist, `${site.id}.lock`), { now })
   let next: string | null = null
   const clean = () => {
     if (next) rmSync(next, { recursive: true, force: true })
@@ -275,14 +241,13 @@ export async function makeDocs({ mode, root, site, dist = join(root, DIST), scri
   try {
     const plan = look()
     checkPlan(mode, plan)
-    for (const d of readdirSync(dist)) if (d.startsWith('next-') && Date.now() - statSync(join(dist, d)).mtimeMs > 3_600_000) rmSync(join(dist, d), { recursive: true, force: true })
-    next = mkdtempSync(join(dist, 'next-'))
-    const src = join(root, site.src)
-    writeFileSync(join(next, 'order.json'), JSON.stringify({ mode, src, skip: plan.skip, skipDirs: plan.skipDirs ?? [], committed: plan.committed }))
+    sweepTemp(dirname(temp), now)
+    next = mkdtempSync(temp)
+    writeFileSync(join(next, 'order.json'), JSON.stringify({ mode, src, prefix: site.prefix, edition: site.edition, skip: plan.skip, skipDirs: plan.skipDirs ?? [], committed: plan.committed }))
     const t0 = performance.now()
     await runChild([script, next], { cwd: join(root, 'apps/docs-server'), ...child })
     const pages = plan.committed.filter(isShipped)
-    const homes = mode === 'folder' ? [homedir()] : []
+    const homes = mode === 'folder' ? [homedir(), src] : []
     const size = checkOutput({ out: join(next, 'out'), pages: pages.length, root, homes, texts: plan.committed.filter((f) => /\.(md|svg)$/.test(f)).map((f) => readFileSync(join(src, f), 'utf8')) })
     recheck?.(plan)
     held.check()

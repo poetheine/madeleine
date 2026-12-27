@@ -60,6 +60,11 @@ export function resolvePersona(search: string): string | null {
   return id
 }
 
+// 헤더에 적는 글. 사용자가 만든 페르소나는 이름을 물어보지 않고 "내 페르소나"로만 (docs/security/security-persona-create.md PC19).
+// 꼴은 앱의 schemas/my-persona-schema.ts MY_PERSONA_ID와 같다 (my-persona-data.test.ts가 견준다)
+export const MINE = /^p-[a-z0-9]{8}$/
+export const personaText = (id: string | null) => (id === null ? '페르소나 없음' : MINE.test(id) ? '내 페르소나' : `페르소나 ${id}`)
+
 // 지금 탭의 페르소나 id. 미리 그리기와 첫 그림은 null(표지 없음) — 효과가 돈 뒤 채운다 (수화 어긋남 없게)
 export function useTabPersona(search: string): string | null {
   const [id, setId] = useState<string | null>(null)

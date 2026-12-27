@@ -1,6 +1,6 @@
 // 인물 세트 (이슈 #85, docs/plan/plan-character-set.md): 형 · 시점 거르기 · 핫시팅 · 관계도 · 부르기
 export { getSet, getSets, patchNote, postInterview } from './api/sets'
-export { setsChanged, useSets } from './model/sets'
+export { setsChanged, useHidesSets, useSets } from './model/sets'
 export { setsOfBook, unboundSets, unknownBooks } from './model/books'
 export { useShownSet, useShowSet, type ShownSet } from './model/shown'
 export { SetCards } from './ui/SetCards'

@@ -1,9 +1,11 @@
 import { createRequire } from 'node:module'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { dirname, join, normalize } from 'node:path'
+import { dirname, normalize } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { Connect, Plugin, ViteDevServer } from 'vite'
 import { ownerOf } from './.vitepress-react/theme/owners.ts'
+import { BOOKS } from './edition.ts'
+import { fsAllowed } from './guard.ts'
 
 // 한 서버 안에 두 주소 주인 (이슈 #114, docs/spec/spec-vitepress-react-host.md 6-2 · 6-3).
 // NeuroLens 개발 서버(apps/core, Vite)가 이 플러그인을 부르면, 같은 Node 안에 VitePress React 개발 서버를 미들웨어 모드로 하나 더 띄우고
@@ -16,22 +18,18 @@ import { ownerOf } from './.vitepress-react/theme/owners.ts'
 // 단독 실행(`pnpm --filter docs-server dev`)은 이 파일을 지나지 않는다.
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const REPO = join(HERE, '../..')
 
 // 문서 쪽 Vite가 /docs/@fs/<절대 경로>로 내줄 수 있는 자리 — NeuroLens의 fs.allow와 같은 뜻으로 좁힌다.
 // VitePress React는 자기 설정 훅에서 server.fs.allow에 searchForWorkspaceRoot(cwd) = 저장소 전체를 더하고(포크 src/node/plugin.ts 179 ~ 186),
 // 넘긴 server.fs.allow는 그 위에 합쳐질 뿐이라 좁혀지지 않는다 (재어 봄: 저장소 맨 위 package.json이 200) → 넘기기 전에 여기서 거른다.
-// 글(docs/) · 이 앱(테마 · 미리 묶기 자리) · 셸 · 리간드(packages/) · pnpm 자리(node_modules — VitePress React 런타임 /@fs/…/dist/client)
-const FS_ALLOW = [join(REPO, 'docs'), HERE, join(REPO, 'packages'), join(REPO, 'node_modules')].map((p) => `${p}/`)
+// 자리의 목록은 guard.ts의 FS_ALLOW
 const FS_PREFIX = '/docs/@fs/'
-function fsAllowed(pathname: string): boolean {
-  let file: string
+function askedFile(pathname: string): string {
   try {
-    file = normalize(decodeURIComponent(pathname.slice(FS_PREFIX.length - 1)))
+    return normalize(decodeURIComponent(pathname.slice(FS_PREFIX.length - 1)))
   } catch {
-    return false
+    return ''
   }
-  return FS_ALLOW.some((dir) => file.startsWith(dir))
 }
 
 type DocsServer = ViteDevServer
@@ -48,7 +46,8 @@ async function loadVitepressReact(): Promise<VitepressReact> {
 // `/docs`(끝 '/' 없음)는 표에서 문서 쪽이지만 문서 Vite의 base 미들웨어는 '/docs/'로 시작해야 알아본다 → 끝 '/'를 붙여 보낸다
 const BASE = '/docs/'
 
-export function docsServerMount(): Plugin {
+// load: 시험이 문서 프로그램을 바꿔 끼운다
+export function docsServerMount(load = loadVitepressReact): Plugin {
   return {
     name: 'docs-server:mount',
     apply: 'serve',
@@ -62,7 +61,7 @@ export function docsServerMount(): Plugin {
       let docs: Promise<DocsServer | null>
       let closed = false
       const start = (): Promise<DocsServer | null> =>
-        loadVitepressReact()
+        load()
           .then(({ createServer }) =>
             createServer(
               HERE,
@@ -81,10 +80,17 @@ export function docsServerMount(): Plugin {
             return null
           })
       // 문서 쪽 설정(.vitepress-react/config.ts)이 바뀌면 VitePress React가 부른다 — 문서 쪽만 다시 띄운다
+      // 한 번에 하나, 앞의 것을 닫은 뒤에: 파일 여럿이 잇달아 저장되면 파일마다 불린다. 둘이 겹쳐 떠 있으면 같은 연결 요청을 둘 다 받아 ws가 던지고 서버가 죽는다 (2026-12-25)
+      let waiting = false // 아직 시작하지 않은 다시 띄우기가 있다 → 그 한 번이 함께 맡는다
       async function restart() {
-        const old = docs
-        docs = start()
-        await (await old)?.close()
+        if (waiting || closed) return
+        waiting = true
+        docs = docs.then(async (old) => {
+          waiting = false
+          await old?.close().catch(() => {})
+          return closed ? null : start()
+        })
+        await docs
         logger.info('[docs-server] 문서 쪽 다시 띄움', { timestamp: true })
       }
       // 기다리지 않는다 — NeuroLens가 먼저 뜨고, 첫 /docs/ 요청이 준비를 기다린다
@@ -100,14 +106,21 @@ export function docsServerMount(): Plugin {
       // configureServer 앞자리: NeuroLens의 SPA 대체(index.html)보다 먼저 돈다. Host 검사 · 잘못된 요청 거르기는 Vite가 이보다 앞에 둔다
       const mount: Connect.NextHandleFunction = (req: IncomingMessage, res: ServerResponse, next: Connect.NextFunction) => {
         const url = req.url ?? '/'
-        if (ownerOf(url) !== 'docs-server') return next()
+        const owner = ownerOf(url)
+        // 책은 개발 사이트에 없다 (docs/security/security-book-reading.md BK3)
+        if (owner === 'docs-books' && BOOKS.length) {
+          res.writeHead(404, { ...headers, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' })
+          res.end('404')
+          return
+        }
+        if (owner === 'core' || owner === null) return next()
         const [pathname, query = ''] = url.split(/\?(.*)/s, 2)
         if (pathname === BASE.slice(0, -1)) {
           res.writeHead(302, { Location: BASE + (query ? `?${query}` : '') })
           res.end()
           return
         }
-        if (pathname.startsWith(FS_PREFIX) && !fsAllowed(pathname)) {
+        if (pathname.startsWith(FS_PREFIX) && !fsAllowed(askedFile(pathname))) {
           res.writeHead(403, { ...headers, 'Content-Type': 'text/plain' })
           res.end('403 — 문서 쪽이 내주지 않는 자리')
           return

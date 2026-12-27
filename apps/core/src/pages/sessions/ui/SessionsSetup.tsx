@@ -2,7 +2,7 @@ import { USER_FOLDER } from '@madeleine/db/user-folder'
 import { Icon } from '@madeleine/icons'
 import { NoticeCommand } from '@madeleine/shell'
 import type { ReactNode } from 'react'
-import type { SessionListAnswer } from '../model/types'
+import type { SessionListAnswer } from '@/entities/session'
 
 // 받은 사람의 판에서 목록 대신 서는 안내: 꺼져 있음(설정에 sessions 칸이 없거나 틀림) · 기록 폴더가 없음.
 // 경로는 보이지 않는다 — 적을 자리의 꼴만. 무엇을 읽고 무엇을 하지 않는지 · 켜는 법 · 위험 한 줄.

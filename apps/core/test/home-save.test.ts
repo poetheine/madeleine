@@ -607,7 +607,7 @@ describe('바로가기', () => {
     expect((await homeWith([card()])).sections.length).toBe(base.sections.length + 1)
     expect(asked).toEqual([])
     const home = await homeWith([go('link:1')])
-    expect([home.sections.find((s) => s.id === 'go')!.go, home.sections.length]).toEqual([{ kind: 'none', why: '링크를 읽지 못했다' }, base.sections.length + 1])
+    expect([home.sections.find((s) => s.id === 'go')!.go, home.sections.length]).toEqual([{ kind: 'none', why: '링크를 읽지 못했다', unread: true }, base.sections.length + 1])
   })
   it('HC33 갈무리 보기: 이름 · 갈 곳 · 번호 · 바뀐 글을 가린다', async () => {
     const t = setup({ file: { persona: 'ceo', cards: [go('link:2'), go('link:5', { id: 'app' }), card('team')] } })

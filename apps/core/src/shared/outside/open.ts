@@ -1,3 +1,4 @@
+import { asksBrunch } from './ask-switch'
 import { isBrunch } from './brunch'
 
 // 바깥 주소를 새 탭으로 연다. 로그인하지 않은 채 브런치 글을 열면 그 글의 조회수가 올라가므로, 브런치면 먼저 묻는다 (이슈 #221).
@@ -12,7 +13,7 @@ const put = (href: string | null) => {
 export const openNow = (href: string) => void window.open(href, '_blank', 'noopener,noreferrer')
 // 누르기가 끝난 뒤에 묻는다 — 부른 쪽이 초점을 제자리에 두고 나서 창이 뜨게 (닫히면 그 자리로 돌아간다)
 const ask = (href: string) => void setTimeout(() => put(href))
-export const openOutside = (href: string) => (isBrunch(href) ? ask(href) : openNow(href))
+export const openOutside = (href: string) => (isBrunch(href) && asksBrunch() ? ask(href) : openNow(href))
 
 export const asking = {
   now: () => asked,
@@ -30,7 +31,7 @@ export function catchLinks(): () => void {
     if (e.defaultPrevented || (e.type === 'auxclick' && e.button !== 1)) return
     const link = e.composedPath().find((el): el is Element => el instanceof Element && el.matches('a[href], area[href]'))
     const href = link?.getAttribute('href')
-    if (!href || !isBrunch(href, document.baseURI)) return
+    if (!href || !isBrunch(href, document.baseURI) || !asksBrunch()) return
     e.preventDefault()
     let stopped = false
     e.preventDefault = () => void (stopped = true)

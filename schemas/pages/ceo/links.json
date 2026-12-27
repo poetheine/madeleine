@@ -14,12 +14,7 @@
       "key": "lens",
       "label": "보이는 페르소나 (비면 붙은 키워드를 따름)",
       "type": "checkbox-group",
-      "options": [
-        { "value": "ceo", "label": "CEO" },
-        { "value": "writer", "label": "작가" },
-        { "value": "trader", "label": "트레이더" },
-        { "value": "parent", "label": "부모" }
-      ]
+      "options": "personas"
     },
     { "key": "labelIds", "label": "레이블", "type": "checkbox-group", "options": { "from": "portal.labels", "value": "id", "label": "name", "order": ["position"] } },
     { "key": "note", "label": "메모", "type": "textarea", "rows": 2 }

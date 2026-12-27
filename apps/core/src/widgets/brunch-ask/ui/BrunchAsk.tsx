@@ -4,7 +4,7 @@ import { asking, catchLinks, openNow } from '@/shared/outside'
 import { useHomePieces } from '@/widgets/persona-home'
 import { Modal } from '@/widgets/persona-home/ui/Modal'
 
-// 브런치 링크를 열기 전에 묻는 창 — 앱에 하나 (이슈 #221). 답은 기억하지 않는다
+// 브런치 링크를 열기 전에 묻는 창 — 앱에 하나 (이슈 #221). 답은 기억하지 않는다. 묻지 않게 하는 것은 톱니 메뉴에서 (shared/outside/ask-switch.ts)
 export function BrunchAsk() {
   const { button } = useHomePieces()
   const href = useSyncExternalStore(asking.listen, asking.now)

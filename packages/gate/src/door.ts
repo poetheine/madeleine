@@ -43,6 +43,7 @@ export type TrashEntry = { table: string; row: Record<string, unknown>; page: un
 // 묶음이 여는 때 받는 이 사이트의 이름. 어느 사이트인지는 core-api가 판정해(site.ts · gate/origin.ts의 SITE) 값으로 내려 준다 — 묶음은 환경 변수로 사이트를 다시 셈하지 않는다
 export type PartSite = {
   readonly id: 'author' | 'team'
+  readonly livePersona?: (id: unknown) => boolean // 지금 있는 페르소나인가 (앱에 든 것 · 읽히고 지우지 않은 만든 것). 새로 만들 때만 묻는다. 없으면 앱에 든 것만
   readonly pressed: (ask: Ask) => string | null // "이 화면에서 누른 것"의 엄한 검사와 DB 읽기 전용 검사. 막을 까닭 한 줄, 통과면 null — 묶음의 pressed 문이 제 조건에 앞서 부른다
 }
 
@@ -60,8 +61,11 @@ export type OpenPart = {
   start?: () => unknown // 켠 뒤에 도는 일
   trash?: (secFetchSite: string | undefined, personas: string[]) => Promise<TrashEntry[]> // 공용 휴지통에 보탤 줄
   started?: (secFetchSite: string | undefined) => Promise<boolean> // 넣은 적이 있나 (첫 화면의 안내). 있다 · 없다만 — 개수나 글을 말하지 않는다
+  personas?: () => readonly string[] // 지금 있는 만든 페르소나의 id — 홈의 공통 길이 저장할 자리를, 상황의 묶음이 만들 때의 페르소나를 여기서 고른다. 이름은 건네지 않는다
   situations?: SituationStates // 지금 있는 상황 — 새 링크 · 키워드를 저장할 때 담을 수 있는지 공통 길이 묻는다. 이름은 건네지 않는다
   draws?: SituationDraws // 상황의 홈 카드가 읽어도 되는 페르소나 — 홈의 공통 길이 읽고, 페르소나의 카드를 놓을 때 더한다
+  homeFolder?: () => string | null // 여기 든 파일이 바뀌면 홈도 바뀌는 폴더 (상황 파일) — 켜 둔 홈에 알리려고 공통 길이 이름 · 때 · 크기만 본다. 없으면 null
+  sessionsChanged?: (start: boolean) => Promise<boolean> // 세션의 상태를 다시 물을 때인가 — 켜 둔 화면의 알림(home/live.ts)이 1초마다 묻는다. 그렇다 · 아니다만. start = 듣기 시작하고 처음
   socket?: (server: UpgradeServer) => void // WebSocket. 웹 터미널만
   says?: string // 켤 때의 한 줄에 보탤 말
 }

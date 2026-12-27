@@ -1,0 +1,10 @@
+/* 세션의 작은 조각 (parts.tsx): 쓰는 중 · 딱지 · 한 줄 알림. 모양 값은 tokens.css의 이름만 */
+.sessions__live { padding: 0 var(--space-2); border-radius: var(--radius-pill); background: var(--msg-success-bg); color: var(--msg-success-fg); border: 1px solid var(--msg-success-line); font-size: var(--font-2xs); font-weight: 600; }
+.sessions__badge { display: inline-block; padding: 0 var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--muted); font-size: var(--font-2xs); font-weight: 600; white-space: nowrap; }
+.sessions__badge--warn { background: var(--msg-warn-bg); color: var(--msg-warn-fg); border-color: var(--msg-warn-line); }
+
+.sessions__note { margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--msg-info-line); border-radius: var(--radius-box); background: var(--msg-info-bg); color: var(--msg-info-fg); font-size: var(--font-sm); overflow-wrap: anywhere; }
+.sessions__note--row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.sessions__note--warn { border-color: var(--msg-warn-line); background: var(--msg-warn-bg); color: var(--msg-warn-fg); }
+.sessions__note--error { border-color: var(--msg-danger-line); background: var(--msg-danger-bg); color: var(--msg-danger-fg); }
+.sessions__note button { padding: var(--space-1) var(--space-3); font-size: var(--font-sm); }

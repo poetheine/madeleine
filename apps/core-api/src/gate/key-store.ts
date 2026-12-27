@@ -28,13 +28,30 @@ export const SEAT_MS = SEAT_DAYS * 24 * 60 * 60 * 1000 // 이만큼 안 쓴 자�
 export const TOUCH_MS = 60 * 60 * 1000 // "쓴 때"는 한 시간에 한 번만 적는다
 export const ONCE_MS = 10 * 60 * 1000 // 한 번 주소 (KEY4)
 const ONCE_KEEP = 10 // 파일에 두는 한 번 주소의 수 (pnpm open을 거듭 쳐도 늘지 않게)
-const FILE_MAX = 1024 * 1024
+export const FILE_MAX = 1024 * 1024
 
-export type Seat = { a: string; b: string; made: number; used: number }
+// books = 이 자리가 받은 책 쿠키의 해시, 최근 넷 (탭 둘이 함께 열어도 서로 쫓아내지 않게). 자리가 지워지면 함께 지워진다 (docs/security/security-book-reading.md BK18-3)
+export type BookPass = { h: string; made: number }
+export type Seat = { a: string; b: string; made: number; used: number; books?: BookPass[] }
+export const BOOK_KEEP = 4
 export type Once = { h: string; until: number }
 // epoch: pnpm key --reset마다 바뀐다 — 켜 둔 API가 메모리에 둔 한 번 주소 · 표를 버리는 표지
 export type KeyBook = { epoch: string; seats: Seat[]; once: Once[]; agent: string | null; voice: string | null }
 const emptyBook = (): KeyBook => ({ epoch: '', seats: [], once: [], agent: null, voice: null })
+
+// 책 쿠키의 이름. 주는 쪽(key.ts)과 보는 쪽(apps/docs-server/book-key.ts)이 함께 쓴다
+export const bookCookieOf = (webPort: number) => `madeleine-book-${webPort}`
+// 쿠키 머리에서 그 이름의 값들 (같은 이름이 둘 이상 올 수 있다 — 다른 포트의 서버가 덮은 것)
+export function cookieValues(header: string | undefined, name: string): string[] {
+  if (!header) return []
+  const out: string[] = []
+  for (const part of header.split(';')) {
+    const i = part.indexOf('=')
+    if (i < 0) continue
+    if (part.slice(0, i).trim() === name) out.push(part.slice(i + 1).trim())
+  }
+  return out
+}
 
 export const bookFile = (dir: string, site: SiteId) => join(dir, `${site}.json`)
 export const agentFile = (dir: string, site: SiteId) => join(dir, `${site}-agent.json`)
@@ -113,7 +130,11 @@ export function readBook(file: string): KeyBook {
   const list = (x: unknown) => (Array.isArray(x) ? (x as Record<string, unknown>[]).filter((e) => e && typeof e === 'object') : [])
   return {
     epoch: typeof v.epoch === 'string' ? v.epoch.slice(0, 64) : '',
-    seats: list(v.seats).flatMap((s) => (isHash(s.a) && isHash(s.b) && isTime(s.made) && isTime(s.used) ? [{ a: s.a, b: s.b, made: s.made, used: s.used }] : [])),
+    seats: list(v.seats).flatMap((s) => {
+      if (!isHash(s.a) || !isHash(s.b) || !isTime(s.made) || !isTime(s.used)) return []
+      const books = list(s.books).flatMap((p) => (isHash(p.h) && isTime(p.made) ? [{ h: p.h, made: p.made }] : [])).slice(-BOOK_KEEP) // 이 칸이 틀려도 자리는 산다
+      return [{ a: s.a, b: s.b, made: s.made, used: s.used, ...(books.length && { books }) }]
+    }),
     once: list(v.once).flatMap((o) => (isHash(o.h) && isTime(o.until) ? [{ h: o.h, until: o.until }] : [])),
     agent: isHash(v.agent) ? v.agent : null,
     voice: isHash(v.voice) ? v.voice : null,

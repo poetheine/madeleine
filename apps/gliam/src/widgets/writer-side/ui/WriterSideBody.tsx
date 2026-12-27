@@ -8,8 +8,10 @@ import { useMock } from '@madeleine/foundry/lib'
 import { CaptureHidden } from '@madeleine/foundry/ui'
 import { type ScopeItem } from '@madeleine/foundry/persona'
 import { bookPath, setPath, writerPath, writerPlace } from '../../../shared/lens'
+import { PUBLIC } from '@madeleine/db/user-folder'
 import { SideGroup, SideLink, type SideLinkProps } from '@madeleine/shell'
 import { BookSide } from './BookSide'
+import { WorksBody } from './WorksBody'
 
 // 작가 옆 패널 몸: 책 안이면 그 책의 차례(BookSide), 밖이면 작업 공간(깊이 2)에 따라 Books = books.json의 책 · Brunch = 매거진 · 브런치북
 
@@ -95,5 +97,6 @@ export function WriterSideBody({ pathname, scope }: { pathname: string; scope: S
   if (bookId !== undefined) return <BookSide bookId={bookId} at={at} set={set} />
   // 세트는 아직 갈무리 준비가 안 된 화면 (app/capture-ready.ts) — 켬이면 옆 패널의 세트 이름도 숨김 한 줄
   if (set) return on ? <CaptureHidden what="세트 목록" /> : <SetsBody current={set.name} />
+  if (import.meta.env.DEV && !PUBLIC && scope.id === 'works') return <WorksBody pathname={pathname} />
   return scope.id === 'brunch' && BRUNCH_BOOK ? <BrunchBody pathname={pathname} book={BRUNCH_BOOK} /> : <BooksBody pathname={pathname} />
 }

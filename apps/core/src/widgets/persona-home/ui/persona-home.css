@@ -14,7 +14,7 @@
 .page__head > .home-bar > :not(:empty) { min-width: 0; line-height: 20px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } /* 두 줄까지는 단추 높이(44px) 안이라 격자가 움직이지 않는다 */
 .page__head[data-narrow] > .home-bar { order: 1; flex-basis: 100%; } /* 좁으면 글이 먼저, 그래도 모자라면 단추가 아래로 */
 .page__head[data-narrow] > .page__actions { margin-left: auto; justify-content: flex-end; }
-.page__head > .home-trouble { order: 2; flex: 1 1 100%; }
+.page__head > :is(.home-trouble, .home-outside) { order: 2; flex: 1 1 100%; }
 .home-board > .page__head h2 { min-width: 0; overflow-wrap: anywhere; }
 /* 촘촘한 격자(--home-cols)는 기준 칸을 똑같이 나눈 것이고 사이는 그대로다 → 같은 배치를 배수로 적으면 자리가 같다. --home-line = 그 격자의 한 줄 */
 .home__grid { --home-line: calc((var(--home-row) + var(--home-gap)) * 12 / var(--home-cols, 12) - var(--home-gap)); display: grid; grid-template-columns: repeat(var(--home-cols, 12), minmax(0, 1fr)); grid-auto-rows: var(--home-line); gap: var(--home-gap); }
@@ -128,6 +128,8 @@ a.home-card__head:hover .home-card__arrow { color: var(--accent); }
 .home-hint { margin: 0; color: var(--muted); font-size: var(--font-xs); }
 .home-tools > .home-hint { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 글이 길어도 단추 줄이 접히지 않게 */
 .home-trouble { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--error); border-radius: var(--radius-control); background: var(--panel); color: var(--error); font-size: var(--font-sm); }
+.home-outside { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--font-sm); }
+.home-outside:empty { position: absolute; } /* 자리는 차지하지 않고, 글이 생기면 낭독기가 읽게 남겨 둔다 */
 .home-trouble ul { flex: 1 1 100%; margin: 0; padding-left: var(--space-5); }
 
 .home-card[data-picked] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -214,6 +216,8 @@ a.home-card__head:hover .home-card__arrow { color: var(--accent); }
 .home-sec__source { font-size: var(--font-2xs); color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 넓게 — 칸이 남는 높이를 다 쓴다 (widgets/memo-pad) */
 .home-memo { position: relative; z-index: 1; box-sizing: border-box; height: 100%; min-height: var(--home-memo-min-h); overflow: auto; } /* z-index: 움직이는 동안 나타나는 섹션 위로 */
+/* 한 줄로 설 때: 친 주소의 안내가 서 있는 동안만 메모 카드가 글만큼 아래로 늘어나 다음 카드 위에 선다. 다른 카드는 움직이지 않는다 */
+.home__grid[data-narrow] .home-memo:has(.link-offer[data-over][data-state]) { height: auto; min-height: 100%; align-self: start; }
 .home-memo__body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.5rem; padding: 1.125rem; }
 .home-memo__content { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .home-memo__content p { margin: var(--space-1) 0; color: var(--muted); font-size: var(--font-xs); }

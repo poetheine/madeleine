@@ -1,8 +1,6 @@
 import { FOLDER_NAME_MAX, folderNameProblem, isTypedFolderId, tidyFolderName, type DeskBodies, type SessionDesk, type SessionFolder } from '@madeleine/db/session-desk'
 import { useId, useState } from 'react'
-import { useRootWord } from '../lib/rootWord'
-import { folderPath } from '../model/address'
-import { PersonaSelect, type PersonaLite } from './parts'
+import { folderPath, type PersonaLite, PersonaSelect, useRootWord } from '@/entities/session'
 
 // 폴더 만들기: 늘 열린 폼. 이름 · 주소 id · 페르소나를 나란히, 그 폴더로 생길 주소를 적는 동안 보인다.
 // 꼴이 틀리거나 이미 쓴 id · 이름이면 누르기 전에 까닭을 보인다 (빈 이름만 누른 뒤에). 마지막 판정은 서버.

@@ -1,11 +1,11 @@
 import { useId, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { STATUS_LABELS, useBooks } from '../../../entities/book'
-import { sceneAt, setsOfBook, useSets, useShownSet, type Scene } from '../../../entities/character-set'
+import { sceneAt, setsOfBook, useHidesSets, useSets, useShownSet, type Scene } from '../../../entities/character-set'
 import { useCaptureLink } from '@madeleine/foundry/capture-view'
-import { MASK, useMock } from '@madeleine/foundry/lib'
+import { captureAddress, MASK, useMock } from '@madeleine/foundry/lib'
 import { CaptureHidden } from '@madeleine/foundry/ui'
-import { bookPath, postsPath, setPath, writerPath, type WriterPlace } from '../../../shared/lens'
+import { bookDocsPath, bookPath, postsPath, setPath, writerPath, type WriterPlace } from '../../../shared/lens'
 import { SideLink } from '@madeleine/shell'
 import './writer-side.css'
 
@@ -14,7 +14,6 @@ export function BookSide({ bookId, at, set }: { bookId: string } & Pick<WriterPl
   const { state } = useBooks()
   const { on } = useMock()
   const link = useCaptureLink()
-  const shown = useShownSet()
   const title = useId()
   const book = state.status === 'ready' ? state.data.books.find((b) => b.id === bookId) : undefined
   return (
@@ -44,21 +43,72 @@ export function BookSide({ bookId, at, set }: { bookId: string } & Pick<WriterPl
           <SideLink {...link(postsPath(bookId))} active={at === 'posts'}>
             글
           </SideLink>
-          <SideLink {...link(setPath(bookId))} active={!!set && (on || (!set.name && !shown))}>
-            세트
-          </SideLink>
-          <li>{on ? <CaptureHidden what="세트 목록" /> : <BookSets key={bookId} bookId={bookId} set={set} />}</li>
+          {on ? (
+            <>
+              <SideLink {...link(setPath(bookId))} active={!!set}>
+                세트
+              </SideLink>
+              <li>
+                <CaptureHidden what="세트 목록" />
+              </li>
+            </>
+          ) : (
+            <SetRows key={bookId} bookId={bookId} set={set} noSet={book && !!book.noSet} />
+          )}
+          {book?.docs?.draft && <DocsLink to={bookDocsPath(bookId, 'draft')}>원문</DocsLink>}
+          {book?.docs?.desk && <DocsLink to={bookDocsPath(bookId, 'desk')}>데스크</DocsLink>}
         </ul>
       </div>
     </>
   )
 }
 
+// 책의 문서로 가는 줄 (이슈 #217 걸음 5). 다른 앱의 쪽이라 라우터를 지나지 않고 통째로 옮긴다. 갈무리 보기에서는 useCaptureLink처럼 촬영용 주소를 보이고, 누르면 실제 주소로 간다
+function DocsLink({ to, children }: { to: string; children: string }) {
+  const { on } = useMock()
+  const shown = (on && captureAddress(to)) || to
+  return (
+    <li>
+      <a
+        className="side-link"
+        href={shown}
+        title={children}
+        onClick={(e) => {
+          if (shown === to || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+          e.preventDefault()
+          window.location.assign(to)
+        }}
+      >
+        <span className="side-link__text">
+          {children}
+          <span aria-hidden> ↗</span>
+        </span>
+      </a>
+    </li>
+  )
+}
+
 const Note = ({ children }: { children: ReactNode }) => <p className="side-nest__note">{children}</p>
 
-// 이 책의 세트. 연 세트의 장면은 본문이 읽은 것을 그대로 본다 (entities/character-set/model/shown.ts)
-function BookSets({ bookId, set }: { bookId: string; set: WriterPlace['set'] }) {
+// 세트 줄과 그 아래의 목록. 세트를 쓰지 않는 책이고 묶인 것도 없으면 둘 다 서지 않는다 (이슈 #218)
+function SetRows({ bookId, set, noSet }: { bookId: string; set: WriterPlace['set']; noSet: boolean | undefined }) {
   const { state } = useSets()
+  const shown = useShownSet()
+  if (useHidesSets(noSet, state, bookId)) return null
+  return (
+    <>
+      <SideLink to={setPath(bookId)} active={!!set && !set.name && !shown}>
+        세트
+      </SideLink>
+      <li>
+        <BookSets bookId={bookId} set={set} state={state} />
+      </li>
+    </>
+  )
+}
+
+// 이 책의 세트. 연 세트의 장면은 본문이 읽은 것을 그대로 본다 (entities/character-set/model/shown.ts)
+function BookSets({ bookId, set, state }: { bookId: string; set: WriterPlace['set'] } & Pick<ReturnType<typeof useSets>, 'state'>) {
   const shown = useShownSet()
   if (state.status === 'loading') return <Note>세트를 읽는 중…</Note>
   if (state.status === 'error') return <Note>세트 목록을 읽지 못함</Note>

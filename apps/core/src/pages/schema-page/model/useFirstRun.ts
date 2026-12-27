@@ -13,10 +13,18 @@ export function useFirstRun(on: boolean): boolean {
     let alive = true
     const read = () => void getStarted().then((r) => alive && setEmpty(r.started === false), () => alive && setEmpty(false))
     read()
-    window.addEventListener(DATA_CHANGED, read)
+    // 표 여럿이 잇달아 바뀌었다고 와도 한 번만 읽는다
+    let told = false
+    const onChange = () => {
+      if (told) return
+      told = true
+      queueMicrotask(() => (told = false))
+      read()
+    }
+    window.addEventListener(DATA_CHANGED, onChange)
     return () => {
       alive = false
-      window.removeEventListener(DATA_CHANGED, read)
+      window.removeEventListener(DATA_CHANGED, onChange)
     }
   }, [asks])
   return asks && empty

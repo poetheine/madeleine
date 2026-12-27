@@ -1,7 +1,8 @@
 // 내 자료 폴더의 자리 — 짓는 곳은 여기 하나 (docs/security/security-public-start.md ST1 ~ ST4). 이름은 user-folder.ts.
 // 공개판에서는 환경 변수 MADELEINE_DATA_DIR로 폴더를 통째로 옮기고, 우리가 만든 폴더라는 표지를 본다. 이 저장소에서는 둘 다 하지 않는다:
 // 변수가 있으면 멈춘다 — 남은 변수 하나로 쓰는 사이트가 빈 카드 · 빈 설정으로 뜨지 않게 (ST2)
-import { chmodSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { chmodSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, parse, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -35,7 +36,47 @@ const MARK_TEXT = '앱의 자료가 모두 든 폴더다. 지우면 자료도 �
 
 const kindAt = (p: string) => lstatSync(p, { throwIfNoEntry: false })
 
-// 읽기만 한다. 우리 것도 빈 것도 아니면 멈춘다.
+// ── 구조 번호 ── 폴더 안의 자리가 몇 번째 모양인가 (docs/spec/spec-folder-layout.md). 표지가 있는 폴더에서만 본다.
+// 옛 앱이 새 모양의 폴더를 빈 것으로 알고 켜지 않게 한다. 폴더를 옮기거나 나누거나, 옛 앱이 새 파일을 잘못 덮어쓸 수 있을 때만 올린다
+export const LAYOUT_FILE = 'layout.json'
+export const LAYOUT = 1 // 이 앱이 아는 가장 큰 번호
+
+// 읽기만 한다. 파일이 없으면 null (번호가 생기기 전의 폴더 = 1). 오류 글에 파일의 내용을 싣지 않는다
+function lookLayout(dir: string): number | null {
+  const file = join(dir, LAYOUT_FILE)
+  const bad = () => new DbStop(`자료 폴더의 구조 번호를 읽지 못했다: ${file}\n아무것도 바꾸지 않았다 → 이 파일을 고쳤으면 앞의 글로 되돌리고, 아니면 복사해 둔 자료 폴더에서 같은 파일을 가져온다`)
+  const there = kindAt(file)
+  if (!there) return null
+  if (!there.isFile() || there.size > 4096) throw bad()
+  const text = readFileSync(file, 'utf8').replace(/^\uFEFF/, '')
+  let n: unknown
+  try {
+    n = (JSON.parse(text) as { layout?: unknown } | null)?.layout
+  } catch {
+    throw bad()
+  }
+  if (typeof n !== 'number' || !Number.isInteger(n) || n < 1) throw bad()
+  if (n > LAYOUT) throw new DbStop(`더 새 버전의 앱이 정리한 자료 폴더다: ${dir}\n자료는 그대로이고 아무것도 바꾸지 않았다 → 새 버전을 받아 켠다 (git pull, pnpm install, pnpm start). 이 버전을 쓰려면 업데이트하기 전에 복사해 둔 자료 폴더로 켠다`)
+  return n
+}
+
+// 다 쓴 파일을 제자리에 건다 — 쓰다 끊겨도 반쪽이 남지 않고, 함께 켜진 다른 프로그램이 먼저 둔 것을 덮지 않는다
+function writeLayout(dir: string): void {
+  const file = join(dir, LAYOUT_FILE)
+  const tmp = join(dir, `.${LAYOUT_FILE}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`)
+  try {
+    writeFileSync(tmp, `{ "layout": ${LAYOUT} }\n`, { mode: 0o600, flag: 'wx' })
+    try {
+      linkSync(tmp, file)
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST' && !kindAt(file)) renameSync(tmp, file) // 하드 링크가 없는 디스크
+    }
+  } finally {
+    rmSync(tmp, { force: true })
+  }
+}
+
+// 읽기만 한다. 우리 것도 빈 것도 아니면, 우리 것이라도 구조 번호가 새것이거나 읽히지 않으면 멈춘다.
 // 설정 파일만 든 것은 빈 것이다 — 처음 켤 때 번호가 차 있던 사람은 그 파일부터 만든다. .DS_Store는 맥이 열어만 봐도 만든다
 export function lookUserDir(dir: string): 'none' | 'empty' | 'ours' {
   try {
@@ -43,7 +84,10 @@ export function lookUserDir(dir: string): 'none' | 'empty' | 'ours' {
     if (!there) return 'none'
     if (there.isSymbolicLink()) throw new DbStop(`자료 폴더가 심볼릭 링크다: ${dir} → 진짜 폴더의 경로를 ${NAME}로 준다`)
     if (!there.isDirectory()) throw new DbStop(`자료 폴더의 자리에 폴더가 아닌 것이 있다: ${dir}. 건드리지 않았다`)
-    if (kindAt(join(dir, USER_MARK))?.isFile()) return 'ours'
+    if (kindAt(join(dir, USER_MARK))?.isFile()) {
+      lookLayout(dir)
+      return 'ours'
+    }
     if (readdirSync(dir).every((f) => f === CONFIG || f === '.DS_Store')) return 'empty'
   } catch (e) {
     throw stopOf(`자료 폴더를 열지 못했다: ${dir}`, e)
@@ -51,7 +95,7 @@ export function lookUserDir(dir: string): 'none' | 'empty' | 'ours' {
   throw new DbStop(`다른 프로그램의 폴더가 이미 있다: ${dir}. 건드리지 않았다\n그 폴더의 이름을 바꾸거나, 환경 변수 ${NAME}에 다른 빈 폴더의 절대 경로를 주고 다시 켠다`)
 }
 
-// 이 폴더에 무엇이든 쓰기 전에 지난다 (openDb · 되돌리기). 새로 만들면 표지가 맨 먼저다. 이 저장소에서는 아무 일도 하지 않는다
+// 이 폴더에 무엇이든 쓰기 전에 지난다 (openDb · 되돌리기). 새로 만들면 표지가 맨 먼저, 구조 번호가 그다음이다. 이 저장소에서는 아무 일도 하지 않는다
 export function claimUserDir(dir = userDir(), own = PUBLIC): void {
   if (!own) return
   const ours = lookUserDir(dir) === 'ours'
@@ -62,6 +106,14 @@ export function claimUserDir(dir = userDir(), own = PUBLIC): void {
     }
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw stopOf(`자료 폴더를 만들지 못했다: ${dir}`, e) // 있으면 함께 켜진 다른 프로그램이 방금 쓴 것
+  }
+  try {
+    if (lookLayout(dir) === null) {
+      writeLayout(dir)
+      lookLayout(dir) // 다른 프로그램이 먼저 둔 것이면 그 번호를 따른다
+    }
+  } catch (e) {
+    throw stopOf(`자료 폴더의 구조 번호를 쓰지 못했다: ${dir}`, e)
   }
   if (process.platform !== 'win32') chmodSync(dir, 0o700) // Windows에서는 뜻이 없는 숫자다
 }

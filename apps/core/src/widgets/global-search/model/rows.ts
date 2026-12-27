@@ -60,8 +60,8 @@ const MODES: ResultRow[] = [
   modeRow('mode-docs', '우리 문서에서 찾기', '이 저장소 docs/의 줄', '%', '%'),
 ]
 
-// board = 지금 페르소나의 키워드 화면 (…/keywords)
-const keywordGoal = (board: string, id: number): Goal => ({ kind: 'route', to: `${board}?open=${id}` })
+// board = 지금 페르소나의 키워드 화면 (…/keywords). 그 페르소나를 아직 모르면 `/?go=keywords`
+const keywordGoal = (board: string, id: number): Goal => ({ kind: 'route', to: `${board}${board.includes('?') ? '&' : '?'}open=${id}` })
 const keywordRow = (board: string, m: Match): ResultRow => ({
   key: `k${m.keyword.id}`,
   group: '키워드',
@@ -95,8 +95,8 @@ function sendRows(q: string, s: Scoped, docsOff: boolean): ResultRow[] {
 function screenRows(q: string, screens: Screen[]): Result {
   const rows = (q ? findScreens(q, screens) : screens).map((x): ResultRow => ({
     key: x.key,
-    group: q ? '화면' : x.current ? `지금 페르소나 — ${x.persona}` : x.persona,
-    title: `${x.persona} › ${x.label}`,
+    group: q ? '화면' : x.current ? `지금 페르소나 — ${x.persona}` : x.persona || '어디서나 같은 화면',
+    title: x.persona ? `${x.persona} › ${x.label}` : x.label,
     why: [x.here && '지금 화면', x.home && '홈'].filter(Boolean).join(' · '),
     end: x.outside ? `${hostOf(x.to)} 바깥 ↗ 새 탭` : x.to,
     goal: { kind: x.outside ? 'outside' : 'route', to: x.to },

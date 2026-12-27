@@ -104,9 +104,43 @@ Your manuscript is never edited. When you put the folder in `writing` in `config
 
 ## Updating
 
+### See what changes before you update
+
+You can look at a new version first, without taking it. Run these in the `madeleine` folder, one at a time. The app can stay on until step 4.
+
+**1. Ask for the news.** This only downloads it. The program you use and your data stay as they are.
+
+```sh
+git fetch
+```
+
+**2. Read what is new.**
+
+```sh
+git log HEAD..origin/main
+```
+
+- Nothing appears: you already have the newest version. You can stop here.
+- Text appears: these are the changes, the newest version first. If the list fills the window, press the space bar to read on and `q` to leave.
+
+**3. See if the database changes.**
+
+```sh
+git diff --stat HEAD...origin/main -- packages/db/migrations
+```
+
+- Nothing appears: the shape of the database stays the same.
+- File names appear, such as `0022_library.sql`: this version changes the database. It does so by itself at the first start, and after that an older version cannot open the data.
+
+**4. Stop the app and copy your whole data folder.** Press `Ctrl+C` in the terminal where the app runs. Then follow [Back up](./your-data.md#back-up), with a new name for each copy. Do this even when the database does not change.
+
+The app makes a copy of its own in `db-backups/`, but that one holds **only the database**, and it is made **only when the shape of the database changes**. Your books, documents, home cards, personas and situations are files, and they are not in it. Only a copy of the folder keeps everything.
+
+**5. Update**, as shown below. If you changed files of the program yourself, `git status --short` lists the ones you have not committed. Git may stop an update that touches the same files. It then leaves your changes as they are.
+
 ### How do I get a new version?
 
-Stop the app, and run this in the `madeleine` folder.
+[Look at what changes and copy your data folder first](#see-what-changes-before-you-update). Then, with the app stopped, run this in the `madeleine` folder.
 
 ```sh
 git pull
@@ -148,6 +182,12 @@ Backups are made only when the shape of the database changes. If that never happ
 
 A newer version made this data, and you started an older one. The data is unchanged. Get the newer version again and start it. To use the older version, [take the data back too](#i-want-to-go-back-after-an-update).
 
+### It says `더 새 버전의 앱이 정리한 자료 폴더다`
+
+A newer version arranged your data folder in a way this version does not know. Nothing was changed. Get the newer version and start it. To use the older version, start it with the copy of the folder you made before the update.
+
+If it says `자료 폴더의 구조 번호를 읽지 못했다`, the file `layout.json` in the data folder is damaged or was edited. Nothing was changed here either. Put back what it said before, or take the same file from a copy of the folder. Do not delete it to get past the message.
+
 ## The screens
 
 ### Can the docs always open in Korean (or English)?
@@ -179,7 +219,7 @@ If you reload the page while the app is off, you see your browser's own connecti
 
 ### It asks whether I am signed in when I press a Brunch link
 
-Brunch is a Korean site where people publish their writing. Opening a post there without signing in adds to its view count, so the app asks first. That way you do not change the count of your own post by checking it. `열기` (open) opens it in a new tab, and `취소` (cancel) does not. The app does not know whether you are signed in and does not remember your answer, so it asks each time. Links to other sites open without a question.
+Brunch is a Korean site where people publish their writing. Opening a post there without signing in adds to its view count, so the app asks first. That way you do not change the count of your own post by checking it. `열기` (open) opens it in a new tab, and `취소` (cancel) does not. The app does not know whether you are signed in and does not remember your answer, so it asks each time. To stop it, press the gear at the bottom of the bar on the left and turn off `브런치 링크를 열기 전에 묻기` (ask before opening Brunch links). This is remembered in that browser. Links to other sites open without a question.
 
 ### Are there English screens?
 

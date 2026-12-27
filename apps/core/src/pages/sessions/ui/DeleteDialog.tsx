@@ -1,8 +1,6 @@
 import { changeDesk, contentsOf, rowsOf, type SessionDesk, type SessionFolder } from '@madeleine/db/session-desk'
 import { useEffect, useRef, useState } from 'react'
-import { useRootWord } from '../lib/rootWord'
-import type { SessionRow } from '../model/desk-view'
-import { FolderSelect, NO_FOLDER } from './parts'
+import { FolderSelect, NO_FOLDER, type SessionRow, useRootWord } from '@/entities/session'
 
 // 폴더 지우기는 늘 이 창을 거친다 (빈 폴더도): 지운 주소 id는 다시 쓸 수 없다. 무엇이 들었으면 어디로 가는지 먼저 보인다.
 // 어디로 가는지는 서버와 같은 규칙(changeDesk)을 미리 돌려 센다.

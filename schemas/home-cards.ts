@@ -153,17 +153,18 @@ export type HomeGo =
   | { kind: 'web'; href: string; place: string; received?: true } // place = 호스트 · received = 남이 보낸 링크
   | { kind: 'app'; href: string; place: string; received?: true } // place = 앱 이름
   | { kind: 'screen'; to: string }
-  | { kind: 'none'; why: string }
+  | { kind: 'none'; why: string; unread?: true } // unread = DB를 읽지 못했다 — 켜 둔 홈은 보던 것을 그대로 둔다
 // 기다리는 바로가기의 새 갈 곳 — 글로만. 받아들이기 전에는 고리를 만들지 않는다 (G4)
 export type HomePendingGo = { kind: 'web' | 'app'; place: string; received?: true } | Exclude<HomeGo, { href: string }>
 // 거름 keyword가 가리키는 키워드의 지금 이름 — 그릴 때마다 서버가 다시 읽는다 (번호만으로는 무엇인지 모른다). 휴지통 · 없는 번호면 까닭
-export type HomeKeyword = { id: number; term: string } | { id: number; why: string }
+export type HomeKeyword = { id: number; term: string } | { id: number; why: string; unread?: true }
 // 확인 사본과 견준 결과 (HC20 ~ HC23). 칸이 없으면 확인한 그대로다
 //   new = 확인 안 한 카드 · changed = 화면 밖에서 바뀌었지만 넓어지지 않아 바로 보임 · waiting = 넓어져서 앞 모습을 보이고 있음(새 선언은 pending)
 export type HomeCheck = {
   state: 'new' | 'changed' | 'waiting' | 'same' // same = 카드는 그대로, 기본이나 갈 곳만 바뀜
   changes: string[] // 사람 말
   lines: string[] // 바뀐 글의 줄 ("- …" · "+ …")
+  fresh?: true // 앞 모습이 없는 새 카드가 기다림 (상황의 홈에서만) — 자리와 까닭만 그리고, 되돌리면 지워진다
   goChanged?: true // 바로가기: 카드는 그대로인데 링크 화면에서 주소가 다른 사이트 · 앱으로 바뀌었다 (정할 것 7 (나) — 새 곳을 열되 알린다)
   baseChanged?: true // 확인한 뒤 저장소의 기본 카드가 바뀌었다
 }
@@ -183,4 +184,6 @@ export type HomeView = Omit<HomePageSchema, 'sections'> & {
   layout?: Record<string, HomeBox> // 카드 id → 자리. 맞는 것만. 자리가 없는 카드를 채우는 일은 화면 몫
   hiddenCards?: HiddenCard[] // 감춘 카드
   gone?: { id: string; title: string }[] // 확인한 뒤 화면 밖에서 없어진 카드
+  unread?: true // 카드 파일이나 상황 파일이 틀려 읽지 못한 채 만든 답 — 켜 둔 홈은 이것으로 갈아 끼우지 않는다 (docs/security/security-home-live.md HL8 · HL13). 파일이 없는 것 · 카드 하나가 틀린 것에는 붙지 않는다
 }
+export const UNREAD_CARDS = '내 카드 파일을 쓰지 못해 기본 홈을 그린다' // 그때 까닭의 앞머리

@@ -33,7 +33,7 @@ import {
 } from '@/entities/keyword'
 import { formatKst } from '@madeleine/foundry/lib'
 import { Cells, Head, type LeaveGuard } from '@madeleine/foundry/ui'
-import { display, toForm, type ResolvedCell } from '../lib'
+import { cellsFor, display, toForm, type ResolvedCell } from '../lib'
 import { EditBar, EditError, useRowEdit } from '../sameSpot'
 import { LabelCellLine } from './LabelFilterRow'
 import { LinkFields, useLinkEdits } from './LinkEditor'
@@ -144,8 +144,9 @@ function viewTextOf(c: ResolvedCell): ((v: unknown) => string) | undefined {
   return undefined
 }
 
-export function Expansion({ base, k, raw, shown, page, cells, parts, data, mocked, guard, onChanged, onRefresh, keywords, labels, settingsTo, held, onOpen, onAdd, adding }: Props) {
+export function Expansion({ base, k, raw, shown, page, cells: given, parts, data, mocked, guard, onChanged, onRefresh, keywords, labels, settingsTo, held, onOpen, onAdd, adding }: Props) {
   const root = useRef<HTMLDivElement>(null)
+  const cells = useMemo(() => cellsFor(given, raw), [given, raw])
   const links = useLinkEdits({ k, data, onRefresh })
   const edit = useRowEdit({ root, table: page.source.table, row: raw, cells, onSave: links.onSave, onDone: onChanged })
   const editing = edit.editing && !mocked // 목업 표시를 켜면 보기로, 끄면 고치던 데로

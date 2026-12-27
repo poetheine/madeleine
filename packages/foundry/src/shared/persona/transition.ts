@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { useNavigate } from 'react-router'
-import { personaOf, usePersona, usePersonas } from './model'
+import { captureSeedNow } from '../lib'
+import { personaMark, personaOf, usePersona, usePersonas } from './model'
 
 // 페르소나를 바꾸는 이동에만 짧은 전환: 본문 · 옆 패널 · 활동 아이콘은 0.18초 겹쳐 페이드,
 // 배지 · 상태바 페르소나 칸은 같은 자리에서 이어 바뀐다 (@madeleine/shell shell.css의 view-transition-name).
@@ -39,7 +40,7 @@ export function usePersonaNavigate() {
       if (target.id === current.id || !doc.startViewTransition || reducedMotion()) return void navigate(to, { state })
       doc.startViewTransition(async () => {
         navigate(to, { state })
-        await rendered(target.id)
+        await rendered(personaMark(target.id, captureSeedNow() !== null))
       })
     },
     [navigate, list, current],
