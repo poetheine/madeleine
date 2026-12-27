@@ -17,7 +17,7 @@
 .link-offer[data-over] { order: 1; height: 0; margin-bottom: calc(-1 * var(--space-2)); position: relative; z-index: 1; }
 .link-offer[data-over] .link-offer__box { position: absolute; inset: 0 0 auto; height: auto; min-height: 62px; max-height: max(62px, var(--list-h, 90px) - 6px); }
 .link-offer[data-over] .link-offer__text { align-self: stretch; align-content: safe center; max-height: none; } /* 글만큼 자라고, 목록보다 길면 제 안에서 굴린다 */
-.link-offer[data-over]:not([data-state]) .link-offer__box { height: 0; overflow: hidden; border: 0; }
+.link-offer[data-over]:not([data-state]) .link-offer__box { height: 0; min-height: 0; overflow: hidden; border: 0; }
 .link-offer[data-over] .link-offer__acts { flex-wrap: nowrap; }
 /* 목록의 높이는 그대로 두고 속만 안내 아래로 내린다. 넘치면 제 안에서 굴린다 */
 .memo-pad__write:has(> .link-offer[data-over][data-state]) ~ .memo-pad__list { padding-top: calc(var(--offer-h, 84px) + 6px); }

@@ -8,14 +8,15 @@ import { type FileHandle, lstat, open, readdir, realpath, stat } from 'node:fs/p
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { hasBadChar } from '@madeleine/db/links'
-import { maskSecrets } from '@madeleine/db/secrets'
+import { cutBeforeMask, maskHead, maskSecrets } from '@madeleine/db/secrets'
 import type { SessionsConfig } from '@madeleine/db/session-places'
 import type { Road } from '@madeleine/gate'
 
 export const PROJECTS = join(homedir(), '.claude', 'projects')
 const ID = /^[A-Za-z0-9-]{1,80}$/
 const NAME_MAX = 80 // 목록의 세션 이름 (자)
-const MAX_PART = 20_000 // 조각 하나의 글 (자)
+const NAME_LOOK = 1000 // 이름을 지을 때 보는 원래 글 (자)
+export const MAX_PART = 20_000 // 조각 하나의 글 (자, 가리기 전으로 센다)
 const MAX_LINE_BYTES = 16 * 1024 * 1024 // 이보다 긴 줄은 모으지 않고 건너뜀 (요청 덩어리 줄은 1MB 남짓)
 const HEAD_BYTES = 256 * 1024 // 목록의 처음 때: 앞에서 이만큼만
 export const TAIL_BYTES = 1024 * 1024 // 목록의 마지막 때 · 마지막 글(session-last.ts): 끝에서 이만큼만
@@ -244,10 +245,11 @@ function namesIn(slices: string[]): Record<NameType, string[]> {
   return out
 }
 
-// 나쁜 글자(제어 · 방향 · 폭 없는 글자 · 짝 없는 대리 글자)는 빈칸으로, 80자까지. 남는 것이 없으면 null
+// 나쁜 글자(제어 · 방향 · 폭 없는 글자 · 짝 없는 대리 글자)는 빈칸으로, 가린 뒤에 80자까지. 남는 것이 없으면 null
 function cleanName(raw: string): string | null {
-  const text = Array.from(raw.slice(0, 1000), (ch) => (hasBadChar(ch) || /\p{Cs}/u.test(ch) ? ' ' : ch)).join('').trim()
-  return Array.from(text).slice(0, NAME_MAX).join('').trimEnd() || null
+  const text = Array.from(maskHead(raw, NAME_LOOK).text, (ch) => (hasBadChar(ch) || /\p{Cs}/u.test(ch) ? ' ' : ch)).join('')
+  const chars = Array.from(maskSecrets(text).text.trim()) // 한 번 더: 나쁜 글자가 빈칸이 되어 생긴 꼴
+  return chars.slice(0, cutBeforeMask(chars, NAME_MAX)).join('').trimEnd() || null
 }
 
 // 가장 나중의 custom-title → 없으면 agent-name. 지은 제목(ai-title)은 싣지 않고, 그것과 같은 custom-title도 버린다.
@@ -291,8 +293,7 @@ async function findSessions(projects: string, roots: Record<string, string>, roo
 // 지금 있는 세션의 id (세션 폴더의 쓰기가 "있는 기록인가"를 볼 때 — 목록과 같은 것, session-desk.ts)
 export const sessionIds = async (projects: string, roots: Record<string, string>, root: string): Promise<Set<string>> => new Set((await findSessions(projects, roots, root)).keys())
 
-// 목록이 기억하는 것: 파일의 글에서만 나온 세 칸. 이름은 역할 이름으로도 갈리므로 그것도 열쇠에 넣는다.
-// 가리기(maskName)는 기억 밖이다 — 응답마다 다시 한다
+// 목록이 기억하는 것: 파일의 글에서만 나온 세 칸. 이름은 역할 이름으로도 갈리므로 그것도 열쇠에 넣는다. 이름은 가린 뒤의 것이다
 interface Facts {
   root: string
   key: string // stamp + 역할 이름
@@ -334,25 +335,21 @@ export async function listSessions(projects: string, roots: Record<string, strin
 
 // ── 한 세션 읽기 ──
 
-function cut(text: string): Pick<SessionPart, 'text' | 'truncated' | 'length'> {
-  if (text.length <= MAX_PART) return { text }
-  return { text: text.slice(0, MAX_PART), truncated: true, length: text.length }
-}
-
 type Block = { type?: unknown; [k: string]: unknown }
 
+// 조각의 글은 원래 길이 그대로다 — 자르기는 가리기와 함께(maskPart). 먼저 자르면 자른 자리의 토큰이 꼴을 잃는다
 function partsOf(content: unknown): SessionPart[] {
-  if (typeof content === 'string') return [{ kind: 'text', ...cut(content) }]
+  if (typeof content === 'string') return [{ kind: 'text', text: content }]
   if (!Array.isArray(content)) return []
   const out: SessionPart[] = []
   for (const b of content as Block[]) {
     if (!b || typeof b !== 'object') continue
     switch (b.type) {
       case 'text':
-        out.push({ kind: 'text', ...cut(String(b.text ?? '')) })
+        out.push({ kind: 'text', text: String(b.text ?? '') })
         break
       case 'thinking':
-        out.push({ kind: 'thinking', ...cut(String(b.thinking ?? '')) })
+        out.push({ kind: 'thinking', text: String(b.thinking ?? '') })
         break
       case 'tool_use': {
         const name = String(b.name ?? '')
@@ -362,7 +359,7 @@ function partsOf(content: unknown): SessionPart[] {
         } catch {
           input = '(입력을 글로 못 바꿈)'
         }
-        out.push({ kind: 'tool_use', name, id: typeof b.id === 'string' ? b.id : undefined, ...cut(`${name}\n${input}`) })
+        out.push({ kind: 'tool_use', name, id: typeof b.id === 'string' ? b.id : undefined, text: `${name}\n${input}` })
         break
       }
       case 'tool_result': {
@@ -381,7 +378,7 @@ function partsOf(content: unknown): SessionPart[] {
           kind: 'tool_result',
           toolUseId: typeof b.tool_use_id === 'string' ? b.tool_use_id : undefined,
           ...(b.is_error === true ? { isError: true as const } : {}),
-          ...cut(texts.join('\n')),
+          text: texts.join('\n'),
         })
         out.push(...extra)
         break
@@ -748,14 +745,13 @@ export function configSource(c: SessionsConfig, home: string): SessionSource {
   }
 }
 
-// 응답에 싣기 전에 가린다: 조각의 글과 세션 이름. 가린 곳 수는 조각에 hidden으로 — 화면이 "가린 곳 N"을 그대로 보인다
+// 응답에 싣기 전에 가리고 자른다: 조각의 글(세션 이름은 cleanName이 지을 때). 가린 곳 수는 조각에 hidden으로 — 화면이 "가린 곳 N"을 그대로 보인다
 export function maskPart(p: SessionPart): SessionPart {
   if (p.text === undefined || p.kind === 'image' || p.kind === 'other') return p
-  const m = maskSecrets(p.text)
-  return m.hidden ? { ...p, text: m.text, hidden: m.hidden } : p
+  const m = maskHead(p.text, MAX_PART)
+  return { ...p, text: m.text, ...(p.text.length > MAX_PART && { truncated: true as const, length: p.text.length }), ...(m.hidden && { hidden: m.hidden }) }
 }
 export const maskLine = (l: SessionLine): SessionLine => ({ ...l, parts: l.parts.map(maskPart) })
-const maskName = (name: string | null) => (name === null ? null : maskSecrets(name).text)
 
 // 글에 적힌 그림 (session-media/media.ts). 여는 판과 폴더는 session-source.ts가 정한다. 닫힌 판(null)은 줄 답에 media 칸이 없고 디스크도 보지 않는다
 type Place = { root: string; project: string } // 등록 이름 · 기록이 든 프로젝트 폴더의 이름
@@ -788,7 +784,7 @@ export function mountSessions(app: Road, source: SessionSource, roles: Roles = N
       order.map(async (root) => {
         if (missing.includes(root)) return { root, sessions: [] as SessionInfo[], missing: true as const }
         const sessions = await listSessions(projects, registered, root, names.get(root)).catch(() => [] as SessionInfo[])
-        return { root, sessions: sessions.map((s) => ({ ...s, name: maskName(s.name) })) }
+        return { root, sessions }
       }),
     )
     return c.json(config ? { roots, from: source.from } : { roots })

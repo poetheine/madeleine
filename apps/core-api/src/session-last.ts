@@ -2,9 +2,9 @@
 // 모든 페이지에 뜨는 글이라 기록 화면보다 좁다: 누가 썼는지 확실한 글만, 가린 뒤에 자르고, 파일 끝만 읽고, 기억하지 않는다
 import type { FileHandle } from 'node:fs/promises'
 import { hasBadChar } from '@madeleine/db/links'
-import { maskSecrets } from '@madeleine/db/secrets'
+import { cutBeforeMask, maskSecrets } from '@madeleine/db/secrets'
 import type { Road } from '@madeleine/gate'
-import { FLAGS, maskPart, openSession, sameId, type SessionLine, type SessionPart, type SessionSource, sessionFile, TAIL_BYTES, toLine } from './sessions.ts'
+import { FLAGS, MAX_PART, openSession, sameId, type SessionLine, type SessionPart, type SessionSource, sessionFile, TAIL_BYTES, toLine } from './sessions.ts'
 
 export interface LastWords {
   who: 'human' | 'assistant'
@@ -23,9 +23,10 @@ const unseen = (ch: string) => !/[^\S\uFEFF]/.test(ch) && (hasBadChar(ch) || /\p
 
 // 보이지 않는 글자를 뺀 바로 다음이 가림이다: 끼어 있으면 토큰이 꼴을 잃어 지나치거나 뒤쪽 조각이 남고, 먼저 자르거나 줄을 이으면 토큰의 앞부분이 꼴을 잃고 남는다
 function clean(p: SessionPart): string {
-  const seen = Array.from(p.text ?? '', (ch) => (unseen(ch) ? '' : ch)).join('')
-  let text = maskPart({ ...p, text: seen }).text ?? ''
-  if (p.truncated) text = text.replace(/\S+$/, '') // 긴 조각이 잘린 자리의 낱말은 토큰의 앞부분일 수 있다
+  const raw = p.text ?? ''
+  const seen = Array.from(raw.slice(0, MAX_PART), (ch) => (unseen(ch) ? '' : ch)).join('')
+  let text = maskSecrets(seen).text
+  if (raw.length > MAX_PART) text = text.replace(/(?<!\S)\S+$/, '') // 긴 조각이 잘린 자리의 낱말은 토큰의 앞부분일 수 있다
   return text.replace(PASTE_TAGS, '').replace(/\s+/g, ' ')
 }
 
@@ -37,7 +38,7 @@ function wordsOf(o: Record<string, unknown>, line: SessionLine): LastWords | nul
   // 자르기 바로 앞에 한 번 더: 꼬리표를 빼고 조각을 이은 뒤에 생긴 꼴
   const chars = Array.from(maskSecrets(said.map(clean).join(' ').replace(/ +/g, ' ').trim()).text)
   if (chars.length === 0) return null
-  const text = chars.length > LAST_MAX ? `${chars.slice(0, LAST_MAX).join('').trimEnd()}…` : chars.join('')
+  const text = chars.length > LAST_MAX ? `${chars.slice(0, cutBeforeMask(chars, LAST_MAX)).join('').trimEnd()}…` : chars.join('')
   const at = Date.parse(line.ts ?? '')
   return { who: line.type === 'assistant' ? 'assistant' : 'human', ts: Number.isNaN(at) ? null : new Date(at).toISOString(), text }
 }

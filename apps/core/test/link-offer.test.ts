@@ -322,3 +322,12 @@ describe('홈의 줄 (LC13 ~ LC16)', () => {
     await waitFor(() => expect(el.querySelectorAll('li').length).toBe(2))
   })
 })
+
+// 안내가 없을 때 투명한 칸이 남으면 그 아래의 첫 메모 · 되돌리기 · 모두 보기가 눌리지 않는다 (2026-12-27)
+test('안내가 없으면 빌린 자리의 칸은 높이가 0이다: 최소 높이도 지운다', async () => {
+  const { readFileSync } = await import('node:fs')
+  const css = readFileSync(new URL('../src/widgets/link-offer/ui/link-offer.css', import.meta.url), 'utf8')
+  const rule = css.match(/\.link-offer\[data-over\]:not\(\[data-state\]\) \.link-offer__box \{([^}]*)\}/)?.[1]
+  expect(rule).toMatch(/(^|[ ;])height: 0;/)
+  expect(rule).toMatch(/min-height: 0;/)
+})
