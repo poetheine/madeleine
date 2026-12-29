@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ApiError } from '@madeleine/foundry/api'
 import { errorReason, useMock } from '@madeleine/foundry/lib'
 import { Button, CaptureHidden } from '@madeleine/foundry/ui'
-import { dropEdit, lookWrite, writeBook, type Book, type Wrote, type WriteCell, type WritePreview } from '../../../entities/book'
+import { dropEdit, lookWrite, writeBook, type Wrote, type WriteCell, type WritePreview } from '../../../entities/book'
 import { CHECK_LABELS } from '../../../entities/manifest'
 import { CLOSED_ID } from './Closed'
 import './book-files.css'
 
 // 화면에서 고친 것을 파일에 적기: 단추 → 칸마다 지금 값과 적을 값 → 확인. 버리기는 칸 하나씩이고 한 번 더 묻는다.
 // 적는 것은 본 것 전부다 — 서버가 본 것의 지문을 다시 셈해, 그사이 바뀌었으면 적지 않고 새로 보인다 (docs/security/security-first-book.md 10절)
-export function WriteBack({ book, closed, onDone }: { book: Book; closed?: string; onDone: () => void }) {
+// 단추는 책의 안내 안에 서고(entities/book BookNotices) 보인 것은 그 아래에 선다. home = 안내가 사라져 돌아갈 단추가 없을 때 초점이 갈 곳
+export function useWriteBack(bookId: string, closed: string | undefined, onDone: () => void, home: RefObject<HTMLElement | null>) {
   const { on } = useMock()
   const [seen, show] = useState<WritePreview | null>(null)
   const [round, setRound] = useState(0) // 새 미리 보기마다 줄을 새로 세운다 — 열려 있던 버리기 확인이 바뀐 값에 남지 않게
@@ -19,6 +20,7 @@ export function WriteBack({ book, closed, onDone }: { book: Book; closed?: strin
   const [busy, setBusy] = useState(false)
   const opener = useRef<HTMLElement>(null)
   const panel = useRef<HTMLElement>(null)
+  const note = useRef<HTMLParagraphElement>(null)
   const open = !!seen || !!wrote
   useEffect(() => {
     if (open) panel.current?.focus()
@@ -45,40 +47,38 @@ export function WriteBack({ book, closed, onDone }: { book: Book; closed?: strin
       setBusy(false)
     }
   }
-  const look = () => run(async () => (setWrote(null), setSeen(await lookWrite(book.id))))
+  const look = () => run(async () => (setWrote(null), setSeen(await lookWrite(bookId))))
   const write = (seal: string) =>
     run(async () => {
-      setWrote(await writeBook(book.id, seal))
+      setWrote(await writeBook(bookId, seal))
       setSeen(null)
       onDone()
     })
   const drop = (cell: WriteCell) =>
     run(async () => {
-      const { preview } = await dropEdit(book.id, cell.seal, cell.ids)
+      const { preview } = await dropEdit(bookId, cell.seal, cell.ids)
       setSeen(preview.cells.length ? preview : null)
       setSaid({ tone: 'ok', text: preview.cells.length ? '고침 하나를 버렸다. 화면의 값은 파일의 값으로 돌아갔다' : '고침을 버렸다. 파일에 적을 고침이 남아 있지 않다' })
-      ;(preview.cells.length ? panel : opener).current?.focus()
+      setTimeout(() => (preview.cells.length ? panel : note).current?.focus()) // 마지막 것을 버리면 안내가 단추와 함께 사라진다
       onDone()
     })
   const close = () => {
     setSeen(null)
     setWrote(null)
     setSaid(null)
-    opener.current?.focus()
+    ;(opener.current ?? home.current)?.focus()
   }
 
-  if (!book.pendingEdits && !open && !said) return null
-  const changes = seen?.cells.filter((c) => c.state === 'write').length ?? 0
+  const count = (...states: WriteCell['state'][]) => seen?.cells.filter((c) => states.includes(c.state)).length ?? 0
+  const [changes, choose] = [count('write'), count('clash', 'gone')]
   const message = said && (
-    <p className={said.tone === 'error' ? 'error' : undefined} role={said.tone === 'error' ? 'alert' : 'status'}>
+    <p ref={note} tabIndex={-1} className={said.tone === 'error' ? 'error' : undefined} role={said.tone === 'error' ? 'alert' : 'status'}>
       {said.tone === 'ok' ? said.text : errorReason(said.text, on) || '하지 못했다'}
     </p>
   )
-  return (
+  const button = (label: string) => <Button ref={opener} label={label} pressed={!!seen} disabled={!!closed || busy} describedBy={closed ? CLOSED_ID : undefined} onClick={() => (seen ? close() : void look())} />
+  const shown = (open || said) && (
     <div className="book-files">
-      {(book.pendingEdits > 0 || open) && (
-        <Button ref={opener} label="고친 것을 파일에 적기" pressed={!!seen} disabled={!!closed || busy} describedBy={closed ? CLOSED_ID : undefined} onClick={() => (seen ? close() : void look())} />
-      )}
       {!open && message}
       {seen && (
         <section ref={panel} tabIndex={-1} className="book-files book-files--done" aria-label="파일에 적을 것">
@@ -87,14 +87,15 @@ export function WriteBack({ book, closed, onDone }: { book: Book; closed?: strin
           ) : (
             <>
               <p>
-                <strong>{changes ? `파일에서 ${changes}칸이 바뀐다` : '파일에서 바뀔 것이 없다'}</strong>
-                {seen.cells.length > changes && ` · 바뀌지 않는 칸 ${seen.cells.length - changes}`}: <code>{seen.file}</code>
+                <strong>{choose ? `먼저 고를 칸 ${choose}` : !changes ? '파일에서 바뀔 것이 없다' : seen.stop ? `화면에서 고친 ${changes}칸이 파일에 없다` : `파일에서 ${changes}칸이 바뀐다`}</strong>
+                {!seen.stop && seen.cells.length > changes && ` · 바뀌지 않는 칸 ${seen.cells.length - changes}`}: <code>{seen.file}</code>
               </p>
               {seen.stop && (
                 <p className="error" role="alert">
                   적지 못한다: {seen.stop}
                 </p>
               )}
+              {seen.others?.changed && <OtherPlaces others={seen.others} then={seen.stop ? '' : changes ? '적은 뒤 함께 들인다. ' : '함께 들인다. '} />}
               {message}
               <ul className="write-back">
                 {seen.cells.map((c) => (
@@ -107,7 +108,7 @@ export function WriteBack({ book, closed, onDone }: { book: Book; closed?: strin
                   앞서 쓰다가 끊겨 남은 임시 파일이 같은 폴더에 있다. 앱은 지우지 않는다: <code>{seen.leftovers.join(' · ')}</code>
                 </p>
               )}
-              {seen.seal && <p>편집기에 이 파일이 열려 있으면 먼저 저장하고 닫는다. 빼고 싶은 칸은 먼저 버린다.</p>}
+              {seen.seal && changes > 0 && <p>편집기에 이 파일이 열려 있으면 먼저 저장하고 닫는다. 빼고 싶은 칸은 먼저 버린다.</p>}
             </>
           )}
           <div className="book-files__form">
@@ -125,6 +126,7 @@ export function WriteBack({ book, closed, onDone }: { book: Book; closed?: strin
       )}
     </div>
   )
+  return { button, panel: shown }
 }
 
 const Done = ({ wrote }: { wrote: Wrote }) => (
@@ -134,7 +136,7 @@ const Done = ({ wrote }: { wrote: Wrote }) => (
         파일에 적었다: <code>{wrote.file}</code>
       </p>
     ) : (
-      <p>파일은 이미 같았다. 바뀐 파일은 없고 고침만 닫았다</p>
+      <p>적을 것이 없어 파일은 그대로다. 파일의 지금 값을 들이고 고침을 닫았다</p>
     )}
     {wrote.file && wrote.place === 'given' && <p>책 저장소에 바뀐 파일이 하나 있다. 커밋은 직접 한다.</p>}
     {wrote.backup && (
@@ -144,6 +146,18 @@ const Done = ({ wrote }: { wrote: Wrote }) => (
     )}
   </>
 )
+
+// 파일의 다른 곳: 값은 보이지 않고 글의 수만 (docs/security/security-book-drift.md BD10). 글이 크게 줄었으면 다른 판의 파일을 열어 둔 것일 수 있다
+function OtherPlaces({ others: o, then }: { others: NonNullable<WritePreview['others']>; then: string }) {
+  const counts = [['더해진 글', o.added], ['사라진 글', o.gone], ['제목이 바뀐 글', o.retitled]].filter(([, n]) => n)
+  return (
+    <p>
+      파일의 다른 곳도 바뀌었다. {then}글 {o.before}편 → {o.after}편
+      {counts.map(([name, n]) => ` · ${name} ${n}`)}
+    </p>
+  )
+}
+const CHANGED = { title: '제목이', file: '원고 파일이', no: '글 번호가' } as const
 
 const FIELDS: Record<string, string> = { description: '메모', 'checks.facts': '사실 점검', 'checks.metaphor': '은유 점검', include: '책에 넣음' }
 
@@ -156,14 +170,18 @@ function CellRow({ cell, busy, onDrop }: { cell: WriteCell; busy: boolean; onDro
   }, [asking])
   const id = cell.target.slice(cell.target.indexOf(':') + 1)
   const name = `${cell.title ?? id} — ${FIELDS[cell.field] ?? cell.field}`
+  const mark = cell.state === 'clash' ? '파일에서도 바뀜' : cell.state === 'gone' ? `파일에 없는 ${cell.target.startsWith('group:') ? '묶음' : '글'}` : ''
   const times = cell.ids.length > 1 ? ` · 고친 것 ${cell.ids.length}번` : ''
   return (
-    <li aria-label={name}>
+    <li aria-label={mark ? `${name}, ${mark}` : name}>
       <p>
         <strong>{cell.title ?? '(제목 없음)'}</strong> <span className="muted">{id}</span> · {FIELDS[cell.field] ?? cell.field}
         <span className="muted">{times}</span>
+        {mark && <span className="write-back__mark">{mark}</span>}
       </p>
-      {cell.state === 'same' ? (
+      {cell.state === 'file' ? (
+        <p>{cell.back ? '여러 번 고쳤지만 처음 값으로 돌아왔다' : '파일에 없는 글이고 화면의 값도 비어 있다'}. 다시 들이면 파일을 따른다</p>
+      ) : cell.state === 'same' ? (
         <p>{cell.back ? '여러 번 고쳤지만 처음 값으로 돌아왔다. 파일은 바뀌지 않는다' : '이미 파일에 같은 값이 있다. 파일은 바뀌지 않는다'}</p>
       ) : (
         <dl>
@@ -177,8 +195,14 @@ function CellRow({ cell, busy, onDrop }: { cell: WriteCell; busy: boolean; onDro
           </dd>
         </dl>
       )}
+      {cell.changed?.map((c) => (
+        <p key={c.what} className="write-back__changed">
+          파일에서 {CHANGED[c.what]} 바뀌었다: {c.was ?? '없음'} → {c.now ?? '없음'}. 같은 글인지 본다
+        </p>
+      ))}
+      {cell.state === 'gone' && cell.field === 'description' && <p>메모가 필요하면 베껴 둔 뒤 버린다</p>}
       {cell.adds && <p className="muted">이 글에는 점검표가 없다. {FIELDS[cell.adds] ?? cell.adds} 칸도 빈 값(null)으로 함께 생긴다</p>}
-      {cell.state !== 'same' &&
+      {cell.state !== 'same' && cell.state !== 'file' &&
         (asking ? (
           <div className="book-files__form" role="group" aria-label={`${name} 버리기 확인`}>
             <span>화면에서 고친 이 값을 버린다. 화면의 값은 위의 “{cell.state === 'gone' ? '고치기 앞의 값' : '지금 파일'}”로 돌아간다.</span>

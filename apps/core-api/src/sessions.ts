@@ -17,8 +17,8 @@ const ID = /^[A-Za-z0-9-]{1,80}$/
 const NAME_MAX = 80 // 목록의 세션 이름 (자)
 const NAME_LOOK = 1000 // 이름을 지을 때 보는 원래 글 (자)
 export const MAX_PART = 20_000 // 조각 하나의 글 (자, 가리기 전으로 센다)
-const MAX_LINE_BYTES = 16 * 1024 * 1024 // 이보다 긴 줄은 모으지 않고 건너뜀 (요청 덩어리 줄은 1MB 남짓)
-const HEAD_BYTES = 256 * 1024 // 목록의 처음 때: 앞에서 이만큼만
+export const MAX_LINE_BYTES = 16 * 1024 * 1024 // 이보다 긴 줄은 모으지 않고 건너뜀 (요청 덩어리 줄은 1MB 남짓)
+export const HEAD_BYTES = 256 * 1024 // 목록의 처음 때: 앞에서 이만큼만
 export const TAIL_BYTES = 1024 * 1024 // 목록의 마지막 때 · 마지막 글(session-last.ts): 끝에서 이만큼만
 const TALK = new Set(['user', 'assistant', 'system'])
 const CHUNK_BYTES = 256 * 1024 // 기록을 흘려 읽는 덩어리
@@ -38,7 +38,7 @@ const WORKTREE = '--claude-worktrees-'
 const WORKTREE_NAME = /^[A-Za-z0-9-]+$/
 
 // 프로젝트 폴더 이름이 이 slug의 것인가: 꼭 같거나, 워크트리(<slug>--claude-worktrees-<글자 · 숫자 · 붙임표>) (plan-session-list 11-3 정한 것 2)
-function belongsTo(name: string, s: string): boolean {
+export function belongsTo(name: string, s: string): boolean {
   if (name === s) return true
   return name.startsWith(s + WORKTREE) && WORKTREE_NAME.test(name.slice(s.length + WORKTREE.length))
 }
@@ -97,8 +97,9 @@ export async function sessionDirs(projects: string, roots: Record<string, string
   return out
 }
 
-interface Picked {
+export interface Picked {
   file: string // realpath
+  node: string // 어느 파일인가 (dev:ino)
   size: number
   mtimeMs: number
   stamp: string
@@ -124,7 +125,7 @@ async function checkFile(realDir: string, id: string): Promise<Picked | [400, st
   if (!st.isFile()) return [400, '파일이 아님']
   const real = await realpath(file)
   if (dirname(real) !== realDir) return [400, '폴더 밖']
-  return { file: real, size: st.size, mtimeMs: st.mtimeMs, stamp: stampOf(st) }
+  return { file: real, node: `${st.dev}:${st.ino}`, size: st.size, mtimeMs: st.mtimeMs, stamp: stampOf(st) }
 }
 
 // 같은 id가 여러 폴더에 있으면 나중에 고쳐진 하나 (11-3 정한 것 5, 꼭 5). 같은 때면 sessionDirs 차례의 앞 것 — 목록과 열기가 같은 규칙
@@ -246,7 +247,7 @@ function namesIn(slices: string[]): Record<NameType, string[]> {
 }
 
 // 나쁜 글자(제어 · 방향 · 폭 없는 글자 · 짝 없는 대리 글자)는 빈칸으로, 가린 뒤에 80자까지. 남는 것이 없으면 null
-function cleanName(raw: string): string | null {
+export function cleanName(raw: string): string | null {
   const text = Array.from(maskHead(raw, NAME_LOOK).text, (ch) => (hasBadChar(ch) || /\p{Cs}/u.test(ch) ? ' ' : ch)).join('')
   const chars = Array.from(maskSecrets(text).text.trim()) // 한 번 더: 나쁜 글자가 빈칸이 되어 생긴 꼴
   return chars.slice(0, cutBeforeMask(chars, NAME_MAX)).join('').trimEnd() || null
@@ -265,7 +266,7 @@ export function nameOf(slices: string[], roles: readonly string[]): string | nul
 
 // 등록 폴더 하나의 세션 파일들 — 그 root의 프로젝트 폴더들(sessionDirs)을 합친다. 파일은 열지 않는다.
 // 파일마다 열기와 같은 검사(checkFile)를 거친 것만, 같은 id는 열기와 같은 규칙(later)으로 하나만 (꼭 4 · 5)
-async function findSessions(projects: string, roots: Record<string, string>, root: string): Promise<Map<string, Picked>> {
+export async function findSessions(projects: string, roots: Record<string, string>, root: string): Promise<Map<string, Picked>> {
   const found = new Map<string, Picked>()
   for (const dir of await sessionDirs(projects, roots, root)) {
     let ents

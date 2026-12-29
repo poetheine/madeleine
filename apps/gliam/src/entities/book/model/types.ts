@@ -18,7 +18,9 @@ export type Book = {
   clash?: boolean // 같은 id의 책이 Spring에도 있어 그쪽이 가려졌다
   noSet?: true // 매니페스트에 "set": false — 이 책은 세트를 쓰지 않는다 (이슈 #218). 묶인 세트가 있으면 그래도 보인다
   docs?: { desk: boolean; draft: boolean } // 문서 서버로 읽게 지어 둔 것이 있나 (이슈 #217). 쓰는 사이트의 답에만 있다
-  pendingEdits: number // 화면에서 고친 것 중 파일에 아직 안 들어간 것
+  pendingEdits: number // 화면에서 고친 것 중 파일에 아직 안 들어간 것 (고친 횟수)
+  differs: number | null // 그 가운데 정말 다른 칸의 수 = 들이기가 멈추며 말하는 수. 파일을 읽지 못하면 null (이슈 #247)
+  seat?: 'same' | 'other' | 'unknown' // 들인 자리가 지금 파일과 같은가. 같을 때만 파일이 바뀐 뒤에도 적힌다
 }
 
 // root: 원고 폴더, 없으면 Spring · places: 두 자리를 읽은 결과 · from: 원고 폴더를 어디서 정했나 · settings: 그 설정 파일의 자리 (이 저장소에는 없다)

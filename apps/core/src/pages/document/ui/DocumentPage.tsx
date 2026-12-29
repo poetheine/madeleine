@@ -1,10 +1,13 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router'
 import { DOC_WHY, DOCS_BACKUPS, DOCS_FOLDER, DocText, editedText, isDocName, type DocView, type LoadCheckbox } from '@/entities/document'
+import { situationFrom, useSituations, veiled } from '@/entities/situation'
 import { SITE } from '@/shared/config'
 import { WHY } from '@/shared/draft'
 import { TextField, type TextFieldHandle } from '@/widgets/input-module'
+import { useMock } from '@madeleine/foundry/lib'
 import { Button, useLeaveGuard, type Asked } from '@madeleine/foundry/ui'
+import { looksLikeSituation } from '@schemas/situation-schema'
 import { useDocument } from '../model/useDocument'
 import './document-page.css'
 
@@ -31,8 +34,18 @@ const Plain = ({ text }: { text: string }) => (
 const SIDE_BY_SIDE = 900 // 이보다 좁게 받으면 둘을 오간다
 const whenText = (iso: string) => new Date(iso).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
+// 제목에 설 이름. 상황의 문서는 파일 이름이 상황의 id라 상황의 이름으로 — 읽는 중이거나 없는 상황이면 빈 글 (id를 보이지 않는다)
+function useShownName(name: string): string {
+  const all = useSituations()
+  const { on } = useMock()
+  if (!looksLikeSituation(name)) return name
+  const at = situationFrom(all, name)
+  return 'situation' in at ? veiled(at.situation, on).label : ''
+}
+
 function Document({ name, checkbox }: { name: string; checkbox?: LoadCheckbox }) {
   const { doc, failed, reload, changed, dirty, unkept, note, busy, onText, save, keep, openFile, dropAside, discard, discardAll } = useDocument(name)
+  const shown = useShownName(name)
   const field = useRef<TextFieldHandle>(null)
   const { mark, asked } = useLeaveGuard(() => {}) // 나가도 글은 이 브라우저에 남는다
   useEffect(() => mark(name, dirty), [mark, name, dirty])
@@ -63,7 +76,7 @@ function Document({ name, checkbox }: { name: string; checkbox?: LoadCheckbox })
     <div className="document" data-fill>
       <header className="document__head">
         <h2 id="document-title">
-          문서 <small>{name}</small>
+          문서{shown && <> <small>{shown}</small></>}
         </h2>
         <span role="status" data-document-state>
           {state}

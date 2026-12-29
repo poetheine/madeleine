@@ -2,16 +2,17 @@
 // 규칙: 가장 길게 맞는 앞머리가 주인. 주인이 아닌 곳으로 가는 길은 다른 주인이 있든 없든 문서 통째 이동 — 모르는 주인이 늘어도 깨지지 않게.
 // 지금은 시험이라 docs-server 안에 둔다. NeuroLens 쪽도 이 표를 읽게 될 때(한 서버로 합칠 때) 공용 자리로 옮긴다.
 
-import { BOOKS_PREFIX, SITES } from '../../sites.ts'
+import { BOOKS_PREFIX, DOCS_ROOT, SITES } from '../../sites.ts'
 
 declare const __DOCS_PREFIX__: string | undefined // 지금 그리는 사이트의 앞머리 (../config.ts의 define). Node(mount.ts)에는 없다 → 우리 문서
 
-export type Owner = 'docs-server' | 'docs-books' | 'core'
+export type Owner = 'docs-server' | 'docs-books' | 'docs-shelf' | 'core'
 
 // 앞머리는 '/'로 끝난다. '/'는 나머지 전부
 export const OWNERS: readonly { owner: Owner; prefix: string }[] = [
   { owner: 'docs-server', prefix: typeof __DOCS_PREFIX__ === 'string' ? __DOCS_PREFIX__ : SITES[0].prefix }, // 이 사이트 하나 — 문서 사이트끼리도 서로 남이라 통째로 옮긴다
   { owner: 'docs-books', prefix: BOOKS_PREFIX },
+  { owner: 'docs-shelf', prefix: DOCS_ROOT }, // 문서 묶음의 목록 (../../shelf.ts). 우리 글이 /docs/에 바로 서는 판에서는 앞머리가 같아 윗줄이 이긴다
   { owner: 'core', prefix: '/' },
 ]
 

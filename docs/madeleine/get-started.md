@@ -43,7 +43,7 @@ Madeleine 켜기
   …
 ```
 
-Open the address next to `열기` (it ends in `#k=…`) in your browser. It works once, within 10 minutes; after that this browser opens **http://127.0.0.1:19130** directly. Leave the terminal window open while you use it. These pages are at **http://127.0.0.1:19130/docs/**, and the `문서 · 도움말` (docs and help) button at the bottom of the app's left bar opens them. If it does not start, see the [FAQ](./faq.md#it-does-not-start).
+Open the address next to `열기` (it ends in `#k=…`) in your browser. It works once, within 10 minutes; after that this browser opens **http://127.0.0.1:19130** directly. Leave the terminal window open while you use it. These pages are at **http://127.0.0.1:19130/docs/madeleine/**, and the `문서 · 도움말` (docs and help) button at the bottom of the app's left bar opens them. If it does not start, see the [FAQ](./faq.md#it-does-not-start).
 
 ## 3. Save your first link
 

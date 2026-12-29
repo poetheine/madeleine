@@ -85,6 +85,17 @@ async function screen(at: string, element: Any) {
   const button = (name: string) => ([...ui.container.querySelectorAll('button, a')] as Any[]).find((b) => b.textContent === name)
   return { ui, router, $, button, text: () => ui.container.textContent as string, click: async (name: string) => { if (!button(name)) throw new Error(`없음: ${name}`); await act(async () => void fireEvent.click(button(name))) } }
 }
+const S = 's-aaaaaa'
+// 상황의 문서 (#248): 파일 이름이 상황의 id다
+async function held(at: string, answered: () => Promise<Response>) {
+  const { SituationsProvider } = (await import('../src/entities/situation')) as Any
+  const docs = G.fetch
+  G.fetch = (url: string, init: Any) => (url === '/api/situations' ? answered() : docs(url, init))
+  const router = createMemoryRouter([{ path: '/cns/:lens/document/:name', element: h(DocumentPage) }], { initialEntries: [at] })
+  const ui = render(inside(h(SituationsProvider, null, h(RouterProvider, { router }))))
+  await waitFor(() => expect(ui.container.querySelector('#document-title')).toBeTruthy())
+  return ui.container as HTMLElement
+}
 const page = () => screen('/cns/ceo/document/my-context', h('p', null, '다른 화면'))
 const type = async (t: Any, text: string) => act(async () => void fireEvent.change(t.$('#document-text'), { target: { value: text } }))
 const kept = () => waitFor(() => expect(drafts().length).toBeGreaterThan(0), { timeout: 2000 })
@@ -98,6 +109,37 @@ const card = (id = 'a', over: object = {}, source: object = {}) => ({ id, title:
 const drawnWith = (c: Any, more: object = {}) => h(DocumentCard, { key: c.id, c, h: 4, screenName: String, goes: false, to: undefined, still: false, head: (x: Any) => h('h3', null, x), ...more })
 
 const drawn = drawnWith
+
+describe('상황의 문서의 제목 (#248)', () => {
+  const list = (situations: object[]) => async () => answer(200, { situations, problems: [] })
+  const one = { id: S, label: '지어낸 이사', badge: '이사', seen: '0'.repeat(64), held: { links: 0, keywords: 0 } }
+  const title = (el: HTMLElement) => el.querySelector('#document-title')!.textContent
+  it('상황의 이름으로 선다. 치워 둔 것도. 읽는 중 · 못 읽음 · 없는 상황이면 `문서`만이고 id는 보이지 않는다', async () => {
+    const at = `/cns/${S}/document/${S}`
+    for (const [name, answered, want] of [
+      ['있다', list([one]), '문서 지어낸 이사'],
+      ['치웠다', list([{ ...one, away: '2026-12-01' }]), '문서 지어낸 이사'],
+      ['없다', list([]), '문서'],
+      ['못 읽음', async () => answer(500, { detail: '시험' }), '문서'],
+      ['읽는 중', () => new Promise<Response>(() => {}), '문서'],
+    ] as const) {
+      const el = await held(at, answered)
+      await act(async () => {})
+      await waitFor(() => expect([name, title(el)]).toEqual([name, want]))
+      expect([name, el.textContent!.includes(S), document.title.includes(S)]).toEqual([name, false, false])
+      cleanup()
+    }
+  })
+  it('갈무리 보기에서는 상황의 이름이 없다. 보통 문서는 전처럼 파일 이름', async () => {
+    const el = await held(`/cns/${S}/document/${S}`, list([one]))
+    await waitFor(() => expect(title(el)).toBe('문서 지어낸 이사'))
+    await toggleCapture(true)
+    expect([el.textContent!.includes('지어낸 이사'), el.textContent!.includes(S)]).toEqual([false, false])
+    await toggleCapture(false)
+    cleanup()
+    expect((await page()).$('#document-title').textContent).toBe('문서 my-context')
+  })
+})
 
 describe('카드', () => {
   it('빈 카드는 물음 둘과 쓰기. 파일이 있으면 글 · 고친 때 · 열기', async () => {

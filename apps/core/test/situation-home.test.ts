@@ -129,6 +129,18 @@ describe('기본 홈 (5-3절)', () => {
   })
 })
 
+describe('키워드 카드의 줄 (#248)', () => {
+  const row = (box: HTMLElement) => box.querySelector<HTMLAnchorElement>('[data-card=keywords] .home-card__rows a')
+  it('누르면 그 상황의 키워드 화면에서 그 키워드가 펼쳐진다', async () => {
+    const box = await open(`/cns/${OPEN}`, (b) => row(b) !== null)
+    expect([row(box)!.getAttribute('href'), row(box)!.getAttribute('aria-label')!.startsWith('낱말 1, '), box.querySelectorAll('[data-card=keywords] .home-card__rows a').length]).toEqual([`/cns/${OPEN}/keywords?open=1`, true, 1])
+    press(row(box))
+    const unfolded = () => box.querySelector('.kb-row__head[aria-expanded=true] .kb-row__term')?.textContent
+    for (let n = 0; n < 300 && !unfolded(); n++) await tick()
+    expect([where, unfolded()]).toEqual([`/cns/${OPEN}/keywords`, '낱말 1'])
+  })
+})
+
 describe('배지 메뉴 (5-2절)', () => {
   it('쓰는 중인 상황이 이름 차례로 제 묶음에 서고, 고르면 들어간다. 펼 때 다시 읽는다', async () => {
     const box = await open('/cns/ceo/company', () => asked.includes('/api/situations'))
@@ -142,13 +154,13 @@ describe('배지 메뉴 (5-2절)', () => {
     for (let n = 0; n < 200 && !badge(box).getAttribute('aria-label')!.startsWith('상황'); n++) await tick()
     expect([where, badge(box).getAttribute('aria-label')]).toEqual([`/cns/${OPEN}`, `상황: ${MARK} 나 (바꾸기)`])
   })
-  it('상황이 하나도 없으면 묶음도 제목도 전과 같고 `새 상황…` 한 줄만 는다', async () => {
+  it('상황이 하나도 없으면 묶음도 제목도 전과 같고 `새 상황…`과 `모든 상황…`만 는다 — 하나뿐이던 것을 지운 뒤에도 되돌리러 갈 수 있다 (#248)', async () => {
     list = []
     const box = await open('/cns/ceo/company', () => asked.includes('/api/situations'))
     await tick()
     press(badge(box))
     expect([groups(box), [...box.querySelectorAll('.shell-menu__head')].map((x) => x.textContent), box.querySelector('[role=menu]')!.getAttribute('aria-label')]).toEqual([[], ['페르소나'], '페르소나'])
-    expect([...box.querySelectorAll('[role=menuitem]')].map((x) => x.textContent).filter((t) => t!.includes('상황'))).toEqual(['새 상황…'])
+    expect([...box.querySelectorAll('[role=menuitem]')].map((x) => x.textContent).filter((t) => t!.includes('상황'))).toEqual(['새 상황…', '모든 상황…'])
     expect(openSituations(LIST).map((s) => s.id)).toEqual([NEXT, OPEN])
   })
   it('메뉴를 펴다 다시 읽지 못해도 보던 상황은 그대로다', async () => {

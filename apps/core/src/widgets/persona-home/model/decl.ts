@@ -1,6 +1,6 @@
 import guide from '@schemas/home-cards.schema.json'
 import { HOME_READS, homeReadOf, LENS_TABLES } from '@schemas/home-reads'
-import { CARD_ID_RE, isLocalServices, MEMO_ID, turnsRepoOf, type HomeCard, type HomeGo, type HomeKeyword } from '@schemas/home-cards'
+import { CARD_ID_RE, isLocalServices, isNow, MEMO_ID, turnsRepoOf, type HomeCard, type HomeGo, type HomeKeyword } from '@schemas/home-cards'
 import { CARD_TEXT_MAX, checkHomeSection, type HomeFilter, type HomeSource, type PageSchema } from '@schemas/page-schema'
 import { situationHome } from '@schemas/situation-home'
 import { keywordIdOf, linkIdOf, textProblem } from '@madeleine/db/home'
@@ -191,7 +191,7 @@ export function filterWord(table: string, f: HomeFilter, keyword?: HomeKeyword):
 }
 export function describeCard(c: Pick<HomeCard, 'title' | 'source' | 'keyword'>): { what: string; text: string }[] {
   const { table = '', filter = [], order = [], row, show, kind, to } = c.source
-  if (kind !== 'table') return [{ what: '이름', text: c.title }, { what: '무엇을', text: kind === 'shortcut' ? `바로가기 ${to ?? ''}` : kind === 'heading' ? '구분 제목' : kind === 'document' ? `문서 ${c.source.doc ?? ''}${c.source.from === 'end' ? ' · 끝에서부터' : ''}` : turnsRepoOf(c.source) ? `답이나 확인을 기다리는 이슈 · ${turnsRepoOf(c.source) === 'company' ? '회사' : '제품'}` : isLocalServices(c.source) ? '내 로컬 서비스의 켜짐 · 꺼짐' : '안내 카드' }]
+  if (kind !== 'table') return [{ what: '이름', text: c.title }, { what: '무엇을', text: kind === 'shortcut' ? `바로가기 ${to ?? ''}` : kind === 'heading' ? '구분 제목' : kind === 'document' ? `문서 ${c.source.doc ?? ''}${c.source.from === 'end' ? ' · 끝에서부터' : ''}` : turnsRepoOf(c.source) ? `답이나 확인을 기다리는 이슈 · ${turnsRepoOf(c.source) === 'company' ? '회사' : '제품'}` : isNow(c.source) ? '에이전트가 적어 둔 지금' : isLocalServices(c.source) ? '내 로컬 서비스의 켜짐 · 꺼짐' : '안내 카드' }]
   return [
     { what: '이름', text: c.title },
     { what: '무엇을', text: tableName(table) },

@@ -114,8 +114,8 @@ describe('자료마다의 모양 (5-1절)', () => {
     expect([heads(p), p.text.includes('글 목록을 두면 여기에 나온다'), p.all('table, dl, .bm-ring').length]).toEqual([['묶인 세트'], true, 0])
     expect(asked.filter((a) => /manifest|dashboard/.test(a))).toEqual([])
   })
-  it('안내 둘 · 목록에 없는 책', async () => {
-    expect((await draw({ line: { pendingEdits: 3, fresh: false, manifest: 'manifest.json' } })).all('.stale-note').length).toBe(2)
+  it('안내 하나 · 목록에 없는 책', async () => {
+    expect((await draw({ line: { pendingEdits: 3, differs: 1, fresh: false, manifest: 'manifest.json' } })).all('.stale-note').length).toBe(1)
     await act(async () => root?.unmount())
     document.body.innerHTML = ''
     const p = await draw({ id: 'no-such-book' })

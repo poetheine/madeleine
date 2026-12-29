@@ -84,6 +84,7 @@ export function useFilm(fps: number): Film {
         window.clearTimeout(o.rest)
         for (const [name, act] of Object.entries(on)) v.removeEventListener(name, act)
         v.pause()
+        if (document.pictureInPictureElement === v) document.exitPictureInPicture().catch(() => undefined) // 작은 창으로 띄운 채 화면을 떠나거나 갈무리 보기를 켤 때
         o.v = null
         if (o.count) o.back = (o.aim ?? o.frame) / fps
         Object.assign(o, { count: 0, aim: null, next: null, called: false })

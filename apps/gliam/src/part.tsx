@@ -7,7 +7,7 @@ import { PUBLIC } from '@madeleine/db/user-folder'
 import { lazy } from 'react'
 import { useLocation } from 'react-router'
 import { BooksProvider } from './entities/book'
-import { watchWorks, worksOpen } from './entities/work'
+import { WORKS_HERE, watchWorks, worksOpen } from './entities/work'
 import { BookPage, PostCardsPage } from './pages/book'
 import { BookMainPage } from './pages/book-main'
 import { BooksPage } from './pages/books'
@@ -29,13 +29,12 @@ const WORKSPACES: ScopeItem[] = [
   { id: 'brunch', label: 'Brunch', note: '발행처 · 온라인', badge: 'b', to: writerPath('/brunch') },
 ]
 
-// 작업 공간 Works (이슈 #117, docs/security/security-gliam-works.md GW4): 줄 · 화면 · 요청이 개발 사이트의 화면에만 있다. 빌드와 공개판에서는 조각째 빠진다.
+// 작업 공간 Works (이슈 #117, docs/security/security-gliam-works.md GW4 · GW15): 줄 · 화면 · 요청이 공개판에는 없다.
 // 줄은 서버가 열려 있다고 답한 뒤에만 선다 (lateScope). 화면의 주소로 바로 들어오면 답이 오기 전에도 Works 안이다
-const HERE = import.meta.env.DEV && !PUBLIC
 const WORKS: ScopeItem = { id: 'works', label: 'Works', note: '작품 · 영상과 그림', badge: 'W', to: writerPath('/works') }
 const SHOWN = [WORKS]
 const HIDDEN: ScopeItem[] = []
-const inWorks = (pathname: string) => HERE && (pathname === WORKS.to || pathname.startsWith(`${WORKS.to}/`))
+const inWorks = (pathname: string) => WORKS_HERE && (pathname === WORKS.to || pathname.startsWith(`${WORKS.to}/`))
 // Works 안에서는 "책" 활동의 이름만 "작품"이다 (고른 작업 공간의 첫 화면)
 function useWorksActivities(): Activity[] {
   const works = inWorks(useLocation().pathname)
@@ -68,7 +67,7 @@ const writer: PersonaDef = withBase({
   scope: { label: '작업 공간', items: WORKSPACES, addLabel: '작업 공간 더하기 (나중에, 설정에서)' },
   scopeOf: (pathname) => (inWorks(pathname) ? WORKS : undefined) ?? WORKSPACES.find((w) => pathname === w.to || pathname.startsWith(`${w.to}/`)) ?? WORKSPACES[0],
   activities: ACTIVITIES,
-  ...(HERE && { useActivities: useWorksActivities, lateScope: { subscribe: watchWorks, items: () => (worksOpen() ? SHOWN : HIDDEN) } }),
+  ...(WORKS_HERE && { useActivities: useWorksActivities, lateScope: { subscribe: watchWorks, items: () => (worksOpen() ? SHOWN : HIDDEN) } }),
   note: PUBLIC ? '원고 본문은 이 앱이 만들지도 고치지도 않는다 — 화면은 글 목록과 세트를 다룬다' : '화면은 원고를 읽기만 한다 — 고치는 일은 원고 저장소에서 한다',
   source: '코드 apps/gliam/src/part.tsx · 메시지 schemas/personas/writer.messages.json',
   messages: messagesFrom(writerMessages, 'schemas/personas/writer.messages.json'), // 메시지 줄: JSON 파일 (껍데기 스키마 쪽)
@@ -108,8 +107,8 @@ export default {
     { id: 'book-set', path: ['<앱>/<Lens>/books/:bookId/set/:name/:view', '<앱>/<Lens>/books/:bookId/set/:name'], name: '책의 세트', element: <SetPage />, via: ['옆 패널 (책 안)', '책의 세트 목록'], source: `${PAGES}/set` },
     { id: 'set', path: '<앱>/<Lens>/set', name: '세트 목록', element: <SetPage />, via: ['책 목록', '책의 세트 목록'], source: `${PAGES}/set` },
     { id: 'set-one', path: ['<앱>/<Lens>/set/:name/:view', '<앱>/<Lens>/set/:name'], name: '세트', element: <SetPage />, via: ['책 목록', '세트 목록'], source: `${PAGES}/set` },
-    // 작품 (이슈 #117): 개발 사이트에서만. captureReady를 적지 않는다 — 갈무리 보기에서는 덮개가 선다 (docs/security/security-gliam-works.md GW4)
-    ...(HERE
+    // 작품 (이슈 #117): 공개판에는 없다. captureReady를 적지 않는다 — 갈무리 보기에서는 덮개가 선다 (docs/security/security-gliam-works.md GW4)
+    ...(WORKS_HERE
       ? [
           { id: 'works', path: '<앱>/<Lens>/works', name: '작품 목록', element: <WorksPage />, via: ['작업 공간 고르기'], source: `${PAGES}/works` },
           { id: 'work', path: '<앱>/<Lens>/works/:work', name: '작품', element: <WorkPage />, via: ['옆 패널', '작품 목록'], source: `${PAGES}/works` },

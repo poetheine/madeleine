@@ -1,7 +1,7 @@
 // 열쇠 판의 글과 자료 (docs/plan/plan-notice-pages.md 5 · 7절, 정할 것 1 · 4 · 11). 순수 — 그리기 · 걸기는 key-boot.ts
 import type { KeyMissing } from '@madeleine/foundry/api'
 import type { Notice, NoticeLang } from '@madeleine/shell'
-import { HOME_ORIGIN, OPEN_COMMAND, PUBLIC_EDITION } from '@/shared/config/notice'
+import { DOCS_HOME, docsKo, HOME_ORIGIN, OPEN_COMMAND, PUBLIC_EDITION } from '@/shared/config/notice'
 
 type Words = { title: string; why: Record<KeyMissing, string>; command: string; host: string; more: { to: string; label: string } | null }
 
@@ -17,7 +17,7 @@ export const KEY_WORDS: Record<NoticeLang, Words> = {
     },
     command: '앱을 켠 터미널에서 칩니다. 나온 주소를 이 브라우저에서 엽니다',
     host: '127.0.0.1로 열기',
-    more: PUBLIC_EDITION ? { to: '/docs/ko/faq#화면에-열쇠가-필요하다고-나옵니다', label: '자주 묻는 것: 열쇠' } : null,
+    more: PUBLIC_EDITION ? { to: docsKo('faq#화면에-열쇠가-필요하다고-나옵니다'), label: '자주 묻는 것: 열쇠' } : null,
   },
   en: {
     title: 'A key is needed',
@@ -29,7 +29,7 @@ export const KEY_WORDS: Record<NoticeLang, Words> = {
     },
     command: 'Run it in the terminal where the app is running. Open the new address in this browser',
     host: 'Open at 127.0.0.1',
-    more: PUBLIC_EDITION ? { to: '/docs/faq#the-screen-says-a-key-is-needed', label: 'FAQ: keys' } : null,
+    more: PUBLIC_EDITION ? { to: `${DOCS_HOME}faq#the-screen-says-a-key-is-needed`, label: 'FAQ: keys' } : null,
   },
 }
 

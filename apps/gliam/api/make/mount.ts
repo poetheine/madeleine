@@ -134,7 +134,7 @@ export function mountMake(road: Road, db: Db, doors: ReturnType<typeof makeDoors
         return [{ ...wrote, filed }, 200]
       } catch (e) {
         if (wrote.file === null) throw e
-        throw new HalfStop(wrote)
+        throw new HalfStop(wrote, e instanceof ImportStop ? (e.after ?? e.message) : e instanceof EditError ? e.message : undefined)
       }
     }),
   )

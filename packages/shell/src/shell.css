@@ -51,6 +51,9 @@ html { scroll-padding: var(--app-top) 0 var(--strip-h); } /* 앵커 · 초점 ·
 .page-drawer { display: flex; flex-direction: column; overflow: hidden; border: 0 solid var(--line); border-radius: var(--radius-drawer); background: var(--panel); color: var(--text); }
 .page-drawer:focus { outline: none; } /* 열면 초점이 서랍 자신에 선다 — 보이는 것은 안의 단추부터 */
 .page-drawer[data-from='top'] { top: var(--app-top); left: var(--sidebar-w); max-height: var(--top-drawer-max-h); border-bottom-width: 1px; background: var(--bg); clip-path: inset(0); --edge-x: var(--page-x); }
+/* 손잡이로 바꾼 높이. 변수가 없으면 이 줄은 없는 것이 되어 글만큼의 높이다. min-height까지 적는 것은 저절로 맞출 때의 max-height를 이기려고.
+   탭 줄이 창의 아래쪽에 있어 자리가 최소보다 좁으면 바닥에 붙어 선 것 위까지만 */
+.page-drawer[data-from='top'] { --drawer-room: calc(100vh - var(--drawer-top, var(--app-top)) - var(--app-bottom)); --drawer-limit: calc(var(--drawer-room) - var(--panel-main-min-h)); --drawer-h: min(var(--drawer-room) - var(--space-3), max(var(--top-drawer-min-h), min(var(--top-drawer-h), var(--drawer-limit)))); height: var(--drawer-h); min-height: var(--drawer-h); }
 .page-drawer[data-from='right'] { top: var(--app-top); height: calc(100vh - var(--app-top) - var(--app-bottom)); width: min(var(--memo-drawer-w), 80vw, 100vw - var(--sidebar-w) - var(--rightside-w)); border-left-width: 1px; box-shadow: -6px 0 18px rgb(0 0 0 / 0.12); --edge-x: var(--space-5); }
 .page-drawer[data-from='top'][hidden] { translate: 0 -100%; clip-path: inset(100% 0 0); }
 .page-drawer[data-from='right'][hidden] { translate: 100%; }
@@ -123,7 +126,21 @@ html { scroll-padding: var(--app-top) 0 var(--strip-h); } /* 앵커 · 초점 ·
 /* 폭 손잡이 (ui/SideResize.tsx): 경계선 위 8px의 누르는 자리, 올리거나 끌거나 초점이 오면 강조색 선 */
 .side-panel__resize { position: absolute; z-index: 2; top: 0; bottom: 0; right: calc(-1 * var(--space-1) - 1px); width: var(--space-3); cursor: col-resize; touch-action: none; }
 .side-panel__resize[data-edge='right'] { right: auto; left: calc(-1 * var(--space-1) - 1px); } /* 본문의 오른쪽에 선 패널 */
+/* 위 · 아래에서 뜨는 패널의 높이 손잡이 (#111): 가로로 눕는다. 좁은 창에서도 있다. 서랍은 넘침을 자르므로 그 안에 선다 */
+.side-panel__resize:is([data-edge='top'], [data-edge='bottom']) { inset: auto 0; display: block; width: auto; height: var(--space-3); cursor: row-resize; }
+.side-panel__resize[data-edge='bottom'] { top: calc(-1 * var(--space-1) - 1px); }
+.side-panel__resize[data-edge='top'] { bottom: calc(-1 * var(--space-1) - 1px); }
+.page-drawer > .side-panel__resize { bottom: 0; }
 .side-panel__resize::after { content: ''; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; background: var(--accent); opacity: 0; transition: opacity var(--motion-quick) var(--motion-ease); }
+.side-panel__resize:is([data-edge='top'], [data-edge='bottom'])::after { inset: calc(50% - 1px) 0 auto; width: auto; height: 2px; }
+/* 손가락: 올려 볼 수 없으므로 짧은 막대가 늘 보인다. 24px */
+@media (pointer: coarse) {
+  .side-panel__resize:is([data-edge='top'], [data-edge='bottom']) { height: var(--space-6); }
+  .side-panel__resize[data-edge='bottom'] { top: -20px; }
+  .side-panel__resize:is([data-edge='top'], [data-edge='bottom'])::after { inset: calc(50% - 2px) calc(50% - 20px) auto; height: 4px; border-radius: var(--radius-pill); background: var(--muted); opacity: 0.6; }
+  .side-panel__resize:is([data-edge='top'], [data-edge='bottom']):is(:focus-visible, [data-drag])::after { background: var(--accent); }
+  .page-drawer:has(> .side-panel__resize) .page-drawer__body { padding-bottom: 28px; } /* 마지막 줄이 손잡이에 가리지 않게 */
+}
 .side-panel__resize:is(:hover, :focus-visible, [data-drag])::after { opacity: 1; }
 .side-panel__resize:focus-visible { outline: none; } /* 초점은 위의 선으로 보인다 */
 @media (forced-colors: active) { .side-panel__resize::after { background: Highlight; } }

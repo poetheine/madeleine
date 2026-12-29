@@ -71,6 +71,8 @@ function world({ site = 'author' as 'author' | 'team' } = {}) {
   const write = async (id: string, by = ask) => by('POST', `/${id}/write`, { seal: (await by('GET', `/${id}/write`)).json.seal ?? '0'.repeat(64) })
   return { top, mine, given, open, ask, write }
 }
+// 자리의 표시가 생기기 전에 들인 사본
+const unmark = () => lived.owner.db.execute(sql`update writer.manifests set extra = null`)
 const rows = async () => ((await lived.owner.db.execute(sql`select b.id, b.position, b.title, (select count(*)::int from writer.posts p where p.book_id = b.id) posts, (select count(*)::int from writer.edits e where e.book_id = b.id and settled_at is null) edits from writer.books b order by b.id`)) as unknown as { rows: { id: string; posts: number; edits: number }[] }).rows
 beforeEach(async () => void (await lived.owner.db.execute(sql`truncate writer.books cascade`)))
 
@@ -247,7 +249,7 @@ describe('고친 것을 파일에 적기', () => {
     expect([book.pendingEdits, book.fresh, (await w.ask('POST', '/s/import')).status, (await w.write('s')).json, snap(w.given)]).toEqual([0, true, 200, { detail: '파일에 적을 고침이 없다', preview: expect.anything() }, others])
     expect(readdirSync(dirname(w.file))).toEqual(['list.json'])
   })
-  it('들여온 뒤 파일이 바뀌었거나 · 쓰는 사이에 바뀌었으면 적지 않는다', async () => {
+  it('쓰는 사이에 바뀌었거나, 들여온 뒤 파일이 바뀌었는데 들인 자리를 모르면 적지 않는다', async () => {
     const w = await lay()
     await fix(w)
     const places = { shelf: join(w.mine, 'writing'), given: w.given, from: 'beside' as const }
@@ -258,6 +260,7 @@ describe('고친 것을 파일에 적기', () => {
     expect(readFileSync(w.file, 'utf8')).toBe(`${text} `)
     const mine = text.replace('첫 글', '내 제목')
     writeFileSync(w.file, mine)
+    await unmark()
     const changed = await w.write('s')
     expect([changed.status, changed.json.detail.startsWith('들여온 뒤에'), readFileSync(w.file, 'utf8')]).toEqual([409, true, mine])
     expect((await rows()).find((r) => r.id === 's')!.edits).toBe(5)
@@ -317,17 +320,45 @@ describe('치운 책 · 적다 만 것 · 못 읽은 자리', () => {
     expect((await w.write(id)).json).toMatchObject({ filed: 4 })
     expect([readFileSync(file, 'utf8').includes('둘째'), readFileSync(file, 'utf8').includes('다시'), (await w.ask('POST', `/${id}/import`)).status, (await rows()).find((r) => r.id === id)!.edits]).toEqual([true, true, 200, 0])
   })
-  it('그 사이 사용자가 손으로 바꾼 것이 하나라도 있으면 덮지 않는다: 고친 칸 · 다른 칸 · 새 글', async () => {
-    const hands: ((m: any) => void)[] = [(m) => (m.groups[0].posts[0].description = '내가 쓴 것'), (m) => (m.groups[0].posts[1].title = '내 제목'), (m) => m.groups[1].posts.push({ key: 'mine' }), (m) => (m.groups[0].posts[0].checks.facts = 'hold')]
-    for (const hand of hands) {
-      const { w, id, file } = await half()
-      const m = JSON.parse(readFileSync(file, 'utf8'))
-      hand(m)
-      put(file, m)
-      const text = readFileSync(file, 'utf8')
+  // 이슈 #247 걸음 2에서 뜻이 갈렸다 (docs/security/security-book-drift.md BD6 ~ BD8)
+  const HANDS: Record<'고친 칸' | '다른 칸', ((m: any) => void)[]> = {
+    '고친 칸': [(m) => (m.groups[0].posts[0].description = '내가 쓴 것'), (m) => (m.groups[0].posts[0].checks.facts = 'hold')],
+    '다른 칸': [(m) => (m.groups[0].posts[1].title = '내 제목'), (m) => m.groups[1].posts.push({ key: 'mine' })],
+  }
+  const byHand = async (hand: (m: any) => void) => {
+    const { w, id, file } = await half()
+    const m = JSON.parse(readFileSync(file, 'utf8'))
+    hand(m)
+    put(file, m)
+    return { w, id, file, m, text: readFileSync(file, 'utf8') }
+  }
+  it('그 사이 사용자가 고친 칸을 손으로 바꿨으면 덮지 않는다', async () => {
+    for (const hand of HANDS['고친 칸']) {
+      const { w, id, file, text } = await byHand(hand)
       expect([(await w.write(id)).status, readFileSync(file, 'utf8') === text]).toEqual([409, true])
       await lived.owner.db.execute(sql`truncate writer.books cascade`)
     }
+  })
+  it('다른 칸이나 새 글을 손으로 바꿨으면 고친 칸만 적히고 그것은 그대로 남는다', async () => {
+    for (const hand of HANDS['다른 칸']) {
+      const { w, id, file, m } = await byHand(hand)
+      expect((await w.write(id)).status).toBe(200)
+      const by = (key: string) => m.groups.flatMap((g: any) => g.posts).find((p: any) => p.key === key)
+      Object.assign(by('empty-bottle'), { description: '다시' })
+      Object.assign(by('first-furnace'), { description: '둘째' })
+      expect([JSON.parse(readFileSync(file, 'utf8')), (await w.ask('GET', `/${id}/manifest`)).json]).toEqual([m, m])
+      await lived.owner.db.execute(sql`truncate writer.books cascade`)
+    }
+  })
+  it('들인 자리가 다르거나 모르면 셋 다 덮지 않는다: 고친 칸 · 다른 칸 · 새 글', async () => {
+    const other = () => lived.owner.db.execute(sql`update writer.manifests set extra = ${JSON.stringify({ 'madeleine:from': 'f'.repeat(64) })}::json`)
+    for (const mark of [unmark, other])
+      for (const hand of [...HANDS['고친 칸'], ...HANDS['다른 칸']]) {
+        const { w, id, file, text } = await byHand(hand)
+        await mark()
+        expect([(await w.write(id)).status, readFileSync(file, 'utf8') === text]).toEqual([409, true])
+        await lived.owner.db.execute(sql`truncate writer.books cascade`)
+      }
   })
   it('파일을 적은 뒤 들이기가 멈추면 적었다고 말하고, 다시 누르면 이어진다', async () => {
     const w = world()
@@ -651,7 +682,7 @@ describe('원고 폴더의 책에 적기 (10절)', () => {
       m.groups[1].posts = []
       put(w.file, m)
       const seen = await look(w)
-      expect([seen.seal, seen.cells.map((c: any) => [c.now, c.state]), (await w.ask('POST', '/mine/import')).status]).toEqual([undefined, [['손으로 쓴 값', 'write'], [null, 'gone']], 409])
+      expect([seen.seal, seen.cells.map((c: any) => [c.now, c.state]), (await w.ask('POST', '/mine/import')).status]).toEqual([undefined, [['손으로 쓴 값', 'clash'], [null, 'gone']], 409])
       expect((await drop(w, 'post:p3', 'description')).status).toBe(200)
       expect((await drop(w, 'post:p2', 'description')).status).toBe(200)
       expect([(await inDb()).groups[0].posts[1].description, (await w.ask('POST', '/mine/import')).status]).toEqual(['손으로 쓴 값', 200])

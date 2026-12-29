@@ -226,7 +226,7 @@
             "type": "object",
             "required": ["kind", "ref"],
             "properties": {
-              "kind": { "enum": ["table", "file", "spec", "external", "shortcut", "heading", "document"], "description": "table = 이 PC의 표 · file = 이 PC의 파일 (table에 issue-turns · issue-turns-company를 적으면 답 · 확인을 기다리는 이슈, local-services를 적으면 내 로컬 서비스의 켜짐 · 꺼짐) · spec = 명세에만 (표 없음) · external = 바깥 (누를 때만) · shortcut = 바로가기 · heading = 구분 제목 · document = 자료 폴더의 문서 하나" },
+              "kind": { "enum": ["table", "file", "spec", "external", "shortcut", "heading", "document"], "description": "table = 이 PC의 표 · file = 이 PC의 파일 (table에 issue-turns · issue-turns-company를 적으면 답 · 확인을 기다리는 이슈, now를 적으면 에이전트가 적어 둔 지금, local-services를 적으면 내 로컬 서비스의 켜짐 · 꺼짐) · spec = 명세에만 (표 없음) · external = 바깥 (누를 때만) · shortcut = 바로가기 · heading = 구분 제목 · document = 자료 폴더의 문서 하나" },
               "ref": { "type": "string", "description": "사람이 읽는 출처 글" },
               "table": { "type": "string" },
               "order": { "type": "array", "items": { "type": "string" } },

@@ -14,7 +14,7 @@ import { columnsFor } from '../src/pages/book/ui/BookPage'
 import { writerPath } from '../src/shared/lens'
 
 const SECRET = 'canary-q7z'
-const line = (id: string) => ({ id, title: `${SECRET} ${id}`, status: 'seed', version: '0.1.0', path: `books/${id}`, manifest: 'manifest.json', hasDashboard: false, hasManifest: true, importedAt: null, fresh: true, pendingEdits: 0 })
+const line = (id: string) => ({ id, title: `${SECRET} ${id}`, status: 'seed', version: '0.1.0', path: `books/${id}`, manifest: 'manifest.json', hasDashboard: false, hasManifest: true, importedAt: null, fresh: true, pendingEdits: 0, differs: 0 })
 const PLACES = [{ name: 'given', root: `~/${SECRET}/w`, state: 'ok' }, { name: 'shelf', root: `~/${SECRET}/shelf`, state: 'ok' }]
 const CLOSED = '개발 사이트에서는 만들지 않는다'
 const MANIFEST = { title: SECRET, groups: [] }
@@ -267,11 +267,11 @@ describe('고친 것을 파일에 적기', () => {
   const S1 = '1'.repeat(64)
   const cell = (over: object) => ({ target: 'post:p', field: 'description', title: `글 ${SECRET}`, now: null, next: `긴 메모 ${SECRET}\n둘째 줄`, ids: [1, 2, 3], seal: S1, state: 'write', ...over })
   const LOOK = { place: 'given', file: `~/${SECRET}/m.json`, seal: S1, candidate: true, cells: [cell({}), cell({ target: 'group:g', field: 'include', now: false, next: true, ids: [4] }), cell({ target: 'post:q', field: 'checks.facts', now: 'agree', next: 'agree', ids: [5, 6], state: 'same', back: true })] }
-  const start = async (place = 'given', seed?: number) => {
-    books = { ...books, books: [{ ...line('a'), place, pendingEdits: 6 }] }
+  const start = async (place = 'given', seed?: number, over: object = {}, opener = '고친 것을 파일에 적기') => {
+    books = { ...books, books: [{ ...line('a'), place, pendingEdits: 6, differs: 2, ...over }] }
     answers['GET /api/books/a/write'] = say(LOOK)
     const p = await draw('/books/a', { seed })
-    await p.press('고친 것을 파일에 적기')
+    await p.press(opener)
     await until(() => expect(p.at.querySelector('[aria-label="파일에 적을 것"]')).toBeTruthy())
     return p
   }
@@ -331,6 +331,7 @@ describe('고친 것을 파일에 적기', () => {
     answers['POST /api/books/a/drop'] = () => ((books = { ...books, books: [{ ...line('a'), place: 'given' }] }), say({ dropped: 1, preview: { ...LOOK, seal: undefined, stop: '없다', cells: [] } })())
     await p.press('버리기')
     await until(() => expect(p.text()).toContain('남아 있지 않다'))
+    await until(() => expect([p.names().includes('고친 것을 파일에 적기'), focused().textContent]).toEqual([false, '고침을 버렸다. 파일에 적을 고침이 남아 있지 않다']))
   })
   it('갈무리 보기: 값 · 제목 · 자리가 어디에도 없다 — 켠 채로 열거나, 연 뒤에 켜거나, 적은 뒤에 켜거나', async () => {
     const q = await start('given', 7)
@@ -346,6 +347,88 @@ describe('고친 것을 파일에 적기', () => {
     await capture(p.at)
     expect(p.at.outerHTML.includes(SECRET)).toBe(false)
     await capture(p.at)
+  })
+})
+
+describe('책의 안내 하나 (이슈 #247)', () => {
+  const S1 = '2'.repeat(64)
+  const cell = (key: string, over: object) => ({ target: `post:${key}`, field: 'description', title: `글 ${key}`, now: '파일의 값', next: '화면의 값', ids: [1], seal: S1, state: 'write', ...over })
+  const set = (over: object) => (books = { ...books, books: [{ ...line('a'), place: 'given', importedAt: '2026-12-27T05:20:00Z', ...over }] })
+  const note = (at: HTMLElement) => at.querySelector('.book-notice')
+  it('둘 다 바뀜: “다른 칸 보기”가 첫 줄이고, 부딪힌 칸 · 사라진 글 · 되돌아온 칸이 칸마다 글로 표시된다. 적기 단추는 없다', async () => {
+    set({ pendingEdits: 9, differs: 3, fresh: false })
+    const cells = [cell('p', {}), cell('q', { state: 'clash' }), cell('r', { state: 'gone' }), cell('s', { state: 'file', back: true, ids: [5, 6] })]
+    answers['GET /api/books/a/write'] = say({ place: 'given', file: '~/m.json', stop: '화면에서 고친 칸이 파일에서도 바뀌었다', cells })
+    const p = await draw('/books/a')
+    expect([p.at.querySelectorAll('.stale-note').length, note(p.at)!.querySelector('p')!.textContent, p.text().includes('화면에서 고친 3칸이 파일에 없고')]).toEqual([1, '다음: 다른 칸 보기', true])
+    expect(p.names()).not.toContain('고친 것을 파일에 적기')
+    await p.press('다른 칸 보기')
+    await until(() => expect(focused().getAttribute('aria-label')).toBe('파일에 적을 것'))
+    expect(p.text()).toContain('먼저 고를 칸 2')
+    expect([...p.at.querySelectorAll('.write-back > li')].map((li) => [li.getAttribute('aria-label'), li.querySelector('.write-back__mark')?.textContent, li.textContent!.includes('이 고침 버리기')])).toEqual([
+      ['글 p — 메모', undefined, true],
+      ['글 q — 메모, 파일에서도 바뀜', '파일에서도 바뀜', true],
+      ['글 r — 메모, 파일에 없는 글', '파일에 없는 글', true],
+      ['글 s — 메모', undefined, false],
+    ])
+    expect([p.text().includes('메모가 필요하면 베껴 둔 뒤 버린다'), p.names().some((x) => /칸을 파일에 적기$/.test(x!)), /db:|--candidate/.test(p.text())]).toEqual([true, false, false])
+    await p.press('그만두기')
+    expect(focused().textContent).toBe('다른 칸 보기')
+  })
+  it('둘 다 바뀌었고 들인 자리가 같음: “고친 것을 파일에 적기” 한 번으로 끝난다. 달라진 글 · 파일의 다른 곳의 수 · 편집기 안내가 보이고, 갈무리 보기에서는 가린다', async () => {
+    set({ pendingEdits: 1, differs: 1, fresh: false, seat: 'same' })
+    const changed = [{ what: 'title', was: '옛 제목', now: '새 제목' }, { what: 'file', was: null, now: '원고/2장.md' }, { what: 'no', was: '3', now: '7' }]
+    answers['GET /api/books/a/write'] = say({ place: 'given', file: '~/m.json', seal: S1, cells: [cell('p', { changed })], others: { changed: true, before: 40, after: 3, added: 2, gone: 39, retitled: 0 } })
+    answers['POST /api/books/a/write'] = () => (set({}), say({ file: '~/m.json', backup: null, place: 'given', filed: 1 })())
+    const p = await draw('/books/a')
+    expect(note(p.at)!.textContent).toContain('적기 전에 무엇이 바뀌는지 먼저 보이고, 파일에서도 바뀐 칸이 있으면 거기서 먼저 고른다. 적으면 파일의 바뀐 곳은 그대로 두고 그 칸만 더해 함께 들인다.')
+    await p.press('고친 것을 파일에 적기')
+    await until(() => expect(p.names()).toContain('1칸을 파일에 적기'))
+    expect([...p.at.querySelectorAll('.write-back__changed')].map((x) => x.textContent)).toEqual(['파일에서 제목이 바뀌었다: 옛 제목 → 새 제목. 같은 글인지 본다', '파일에서 원고 파일이 바뀌었다: 없음 → 원고/2장.md. 같은 글인지 본다', '파일에서 글 번호가 바뀌었다: 3 → 7. 같은 글인지 본다'])
+    expect(p.text()).toContain('파일의 다른 곳도 바뀌었다. 적은 뒤 함께 들인다. 글 40편 → 3편 · 더해진 글 2 · 사라진 글 39')
+    expect([p.text().includes('제목이 바뀐 글'), p.text().includes('편집기에 이 파일이 열려 있으면')]).toEqual([false, true])
+    await capture(p.at)
+    expect(/옛 제목|새 제목|2장/.test(p.at.outerHTML)).toBe(false)
+    await capture(p.at)
+    await p.press('1칸을 파일에 적기')
+    await until(() => expect(note(p.at)).toBeNull())
+  })
+  it('다른 폴더에서 들인 화면: 적기를 권하지 않는다', async () => {
+    set({ pendingEdits: 1, differs: 1, fresh: false, seat: 'other' })
+    const p = await draw('/books/a')
+    expect([note(p.at)!.querySelector('p')!.textContent, note(p.at)!.textContent!.includes('다른 폴더에서 들인 것이다')]).toEqual(['다음: 다른 칸 보기', true])
+  })
+  it('파일만 바뀜: 안내 안의 단추로 들이면 안내가 사라지고 초점은 결과로', async () => {
+    set({ fresh: false })
+    const p = await draw('/books/a')
+    expect(note(p.at)!.textContent).toMatch(/^다음: 파일에서 다시 들이기마지막으로 들인 뒤\(2026.+\) 파일이 바뀌었다/)
+    answers['POST /api/books/a/import'] = () => (set({}), say({ groups: 1, posts: 2 })())
+    await act(async () => note(p.at)!.querySelector('button')!.click())
+    await until(() => expect(note(p.at)).toBeNull())
+    expect([p.text().includes('글 2편을 들였다'), focused().getAttribute('aria-label'), asked.filter((a) => a.startsWith('POST'))]).toEqual([true, '파일에서 다시 들인 결과', ['POST /api/books/a/import {}']])
+  })
+  it('적고 나서 닫으면 안내가 이미 없다: 초점은 제목으로', async () => {
+    set({ pendingEdits: 1, differs: 1 })
+    answers['GET /api/books/a/write'] = say({ place: 'given', file: '~/m.json', seal: S1, cells: [cell('p', {})] })
+    answers['POST /api/books/a/write'] = () => (set({}), say({ file: '~/m.json', backup: null, place: 'given', filed: 1 })())
+    const p = await draw('/books/a')
+    await p.press('고친 것을 파일에 적기')
+    await until(() => expect(p.names()).toContain('1칸을 파일에 적기'))
+    await p.press('1칸을 파일에 적기')
+    await until(() => expect([note(p.at), p.text().includes('파일에 적었다')]).toEqual([null, true]))
+    await p.press('닫기')
+    expect(focused().tagName).toBe('H2')
+  })
+  it('개발 사이트에서는 안내의 단추도 눌리지 않고 까닭이 설명이 된다', async () => {
+    for (const over of [{ pendingEdits: 1, differs: 1 }, { fresh: false }]) {
+      set(over)
+      books = { ...books, closed: CLOSED }
+      const p = await draw('/books/a')
+      const b = note(p.at)!.querySelector('button')!
+      await act(async () => b.click())
+      expect([b.getAttribute('aria-disabled'), document.getElementById(b.getAttribute('aria-describedby')!)!.textContent!.includes(CLOSED), asked.filter((a) => /POST|write/.test(a))]).toEqual(['true', true, []])
+      await act(async () => root?.unmount())
+    }
   })
 })
 

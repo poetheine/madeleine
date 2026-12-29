@@ -1,4 +1,4 @@
-import { UNREAD_CARDS, type HomeView } from '@schemas/home-cards'
+import { NOW, UNREAD_CARDS, type HomeView } from '@schemas/home-cards'
 import { HOME_ROW_TABLES } from '@schemas/home-reads'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { announceChange, getPages } from '@/entities/page-data'
@@ -106,6 +106,7 @@ export function useHomeLive(page: HomeView | undefined, on: boolean) {
     const { home, rows } = due.current
     due.current = { home: false, look: false, rows: new Set() }
     for (const t of rows) announceChange(t) // 듣는 카드가 저마다 제 표만 다시 읽는다. 이 탭에서만 울린다
+    if (home) announceChange(NOW) // "지금" 카드의 파일도 이 알림으로 온다. 그 카드가 없으면 듣는 이가 없다
     if (!home && !(now.current.view && goesBy(now.current.view, rows))) return
     const r = await read()
     if (!r) return

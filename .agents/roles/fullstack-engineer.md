@@ -18,7 +18,7 @@ This list is where to start, not a fence. Help with other work in the code too.
 
 ## Read first
 
-1. `docs/concepts.md`
+1. `docs/madeleine/concepts.md`
 2. The files next to the one you will change. Follow how they are written
 3. `schemas/README.md`, for anything on the home
 

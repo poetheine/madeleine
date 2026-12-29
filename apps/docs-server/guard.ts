@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
 import type { MarkdownRenderer } from 'vitepress-react'
 
-// 개발 서버가 파일 주소(/docs/@fs/…)로 내주는 자리. 두 곳이 이것을 쓴다: 프로그램의 허락 목록(.vitepress-react/config.ts)과 그 앞의 검사(mount.ts).
+// 개발 서버가 파일 주소(<앞머리>@fs/…)로 내주는 자리. 두 곳이 이것을 쓴다: 프로그램의 허락 목록(.vitepress-react/config.ts)과 그 앞의 검사(mount.ts).
 // 이 앱은 폴더째가 아니라 테마가 쓰는 것만 적는다 — dist/에는 지은 결과와 짓는 동안의 책의 글이 있다 (docs/security/security-book-reading.md BK3)
 const REPO = fileURLToPath(new URL('../..', import.meta.url)).replace(/[\\/]$/, '')
 export const FS_ALLOW: readonly string[] = [
@@ -12,6 +12,7 @@ export const FS_ALLOW: readonly string[] = [
   join(REPO, 'apps/docs-server/.vitepress-react'), // 테마 · 미리 묶기 자리
   join(REPO, 'apps/docs-server/cover.ts'),
   join(REPO, 'apps/docs-server/sites.ts'),
+  join(REPO, 'apps/docs-server/place.ts'),
   join(REPO, 'packages'), // 셸 · 리간드
   join(REPO, 'node_modules'), // 프로그램의 런타임 · react
 ]

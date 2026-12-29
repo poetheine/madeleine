@@ -5,16 +5,16 @@
 **A local-first workspace that points at things where they are, so you can find them again, instead of importing them.** A React web app and a Hono API run on `127.0.0.1`. The data is in PGlite and in your own files.
 
 - **One place to find things again.** Save URLs and keywords, and they gather on the cards of your home.
-- **A home for each role you play.** Change persona, and the cards, the menu and the memos change. You can [make your own](docs/personas.md).
+- **A home for each role you play.** Change persona, and the cards, the menu and the memos change. You can [make your own](docs/madeleine/personas.md).
 - **Only what one piece of work needs.** Make a situation, put links and keywords in it, and put it away when you are done.
 - **Gliam, a place to write a book.** See the list of posts next to your characters, places and scenes, straight from your own files.
 - **Screens are JSON files.** Drag a card or edit the file by hand: the same file changes.
 
 **This is an early version.** The screens are in Korean only for now. It is checked mainly on macOS. On Windows we have checked that it installs, starts, and keeps your data after a restart. Linux is untested.
 
-**It is young, and things still change**, including the shape of the database and the files it keeps for homes, personas and situations. We suggest that you do not let it update by itself. Before you take a new version, [see what it changes](docs/faq.md#see-what-changes-before-you-update) and copy your `~/.madeleine` folder.
+**It is young, and things still change**, including the shape of the database and the files it keeps for homes, personas and situations. We suggest that you do not let it update by itself. Before you take a new version, [see what it changes](docs/madeleine/faq.md#see-what-changes-before-you-update) and copy your `~/.madeleine` folder.
 
-**Docs:** [Get started](docs/get-started.md) · [Start with an agent](docs/start-with-an-agent.md) · [Ideas](docs/concepts.md) · [Where your data lives](docs/your-data.md) · [Other editors](docs/other-editors.md) · [Personas](docs/personas.md) · [Situations](docs/situations.md) · [Home cards](docs/home-cards.md) · [Gliam](docs/gliam.md) · [Bookshelf](docs/bookshelf.md) · [Mixing UI libraries](docs/mixing-ui-libraries.md) · [FAQ](docs/faq.md)
+**Docs:** [Get started](docs/madeleine/get-started.md) · [Start with an agent](docs/madeleine/start-with-an-agent.md) · [Ideas](docs/madeleine/concepts.md) · [Where your data lives](docs/madeleine/your-data.md) · [Other editors](docs/madeleine/other-editors.md) · [Personas](docs/madeleine/personas.md) · [Situations](docs/madeleine/situations.md) · [Home cards](docs/madeleine/home-cards.md) · [Gliam](docs/madeleine/gliam.md) · [Bookshelf](docs/madeleine/bookshelf.md) · [Mixing UI libraries](docs/madeleine/mixing-ui-libraries.md) · [FAQ](docs/madeleine/faq.md)
 
 ## Tech stack
 
@@ -104,7 +104,7 @@ Write only the fields you need in `~/.madeleine/config.json`, and start again.
 ### Back up, update, remove
 
 - **Back up:** stop the app, then copy the whole `~/.madeleine` folder. The app does not make regular backups by itself.
-- **Update:** [look and copy first](docs/faq.md#see-what-changes-before-you-update), then `git pull`, `pnpm install`, `pnpm start`. Only when a new version changes the shape of the database does it keep a copy of the state before (the last three). Changed data does not open in an older version. To go back, [take the program and the data back together](docs/faq.md#i-want-to-go-back-after-an-update). `pnpm restore` restores `db/` only.
+- **Update:** [look and copy first](docs/madeleine/faq.md#see-what-changes-before-you-update), then `git pull`, `pnpm install`, `pnpm start`. Only when a new version changes the shape of the database does it keep a copy of the state before (the last three). Changed data does not open in an older version. To go back, [take the program and the data back together](docs/madeleine/faq.md#i-want-to-go-back-after-an-update). `pnpm restore` restores `db/` only.
 - **Remove:** delete the cloned folder and `~/.madeleine`. Nothing is installed anywhere else.
 
 ## Writing a book: Gliam
@@ -115,7 +115,7 @@ Put a manuscript folder you already have in `writing`, and its books are listed 
 
 A **set** is the stage your characters stand on. Pick a scene and you see **what a character knows and does not know at that moment**. You can also interview the character at that point and keep the answers.
 
-Posts and scenes can be seen as cards too, and you can write a memo beside the card of a post. The books you read go on a separate [bookshelf](docs/bookshelf.md).
+Posts and scenes can be seen as cards too, and you can write a memo beside the card of a post. The books you read go on a separate [bookshelf](docs/madeleine/bookshelf.md).
 
 ## Screens are files
 
@@ -172,7 +172,7 @@ To work on the code, run `pnpm api:dev` and `pnpm core:dev` in two terminals. De
 
 - Every server listens on `127.0.0.1` only. There are no accounts, because there is no remote access; a one-time key (below) tells the app which browser is yours.
 - The API checks `Host` and `Origin`, so another site open in your browser cannot call it.
-- The app does not send your data anywhere by itself. When you click a link, your browser opens that site. [You can check this yourself](docs/faq.md#can-i-check-that-myself).
+- The app does not send your data anywhere by itself. When you click a link, your browser opens that site. [You can check this yourself](docs/madeleine/faq.md#can-i-check-that-myself).
 - **Each start makes a one-time key.** On the first start, the address next to `열기` (open) ends in `#k=…`; later starts print it under `새 브라우저` (new browser). Open it once, within 10 minutes, in the browser you use. That browser then opens the app at the plain address until it goes unused for 30 days. For another browser, run `pnpm open` for a new address. Without the key the app answers nothing, so other user accounts on this computer and programs in containers cannot read your data. **It does not stop programs running under your own user account** (they can read the data folder directly) **or browser extensions that can read every site.** If someone may have seen a key, run `pnpm key --reset`: every browser and the agent key stop working at once. The data is not encrypted.
 - On Windows the key files are not yet limited to your user account. Do not run the app on a Windows computer that other accounts use.
 - Documents are handed only to the screen through the app's own API. A program that can open the file, a coding agent included, is not stopped.

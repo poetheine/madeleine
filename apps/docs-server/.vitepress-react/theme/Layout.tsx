@@ -230,7 +230,8 @@ function DocsLayout() {
   // 새 쪽을 그린 뒤(이 효과) 주소의 # 절을 한 번 더 찾아 옮긴다. 같은 쪽 안의 # 이동은 라우터가 바로 옮기므로 쪽 경로가 바뀔 때만
   useEffect(() => {
     const id = decodeURIComponent(window.location.hash.slice(1))
-    if (id) document.getElementById(id)?.scrollIntoView()
+    // 제목의 id는 프로그램이 한글을 풀어서(NFKD) 짓는다 — 모아 쓴 글자로 적은 주소(앱의 고리 · 손으로 적은 것)도 찾게
+    if (id) (document.getElementById(id) ?? document.getElementById(id.normalize('NFKD')))?.scrollIntoView()
   }, [route.path])
   const terms = EDITION.terms
   return (

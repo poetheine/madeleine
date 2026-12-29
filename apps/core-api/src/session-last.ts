@@ -15,8 +15,8 @@ export interface LastWords {
 const LAST_MAX = 200 // 글자(코드 포인트)
 
 // 사람이나 어시스턴트가 쓰지 않은 글의 머리: 명령 · 셸 · 시스템이 끼운 것
-const MADE = /^\s*<(?:command-|bash-|local-command-|system-reminder|task-notification)/
-const PASTE_TAGS = /^[^\S\n]*<\/?pasted_content id="[0-9A-Za-z_-]+">[^\S\n]*$/gm
+export const MADE = /^\s*<(?:command-|bash-|local-command-|system-reminder|task-notification)/
+export const PASTE_TAGS = /^[^\S\n]*<\/?pasted_content id="[0-9A-Za-z_-]+">[^\S\n]*$/gm
 
 // 보이지 않는 글자. 빈칸 · 줄바꿈 갈래는 아래에서 한 칸으로 접으므로 여기서 빼지 않는다 (U+FEFF는 빈칸이 아니다)
 const unseen = (ch: string) => !/[^\S\uFEFF]/.test(ch) && (hasBadChar(ch) || /\p{Cs}/u.test(ch))

@@ -23,12 +23,23 @@ const RULES: Rule[] = [
   /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
   /\bAIza[0-9A-Za-z_-]{30,}/g,
   /\bnpm_[A-Za-z0-9]{30,}/g,
+  /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{10,}/g, // Stripe
+  /\bglpat-[A-Za-z0-9_.-]{16,}(?<!\.)/g, // GitLab (마침표가 든 새 꼴까지, 문장 끝의 마침표는 빼고)
+  /\bhf_[A-Za-z0-9]{20,}/g, // Hugging Face
+  { lead: /\b(?=(hooks\.slack\.com\/(?:services|workflows|triggers)\/))/gi, value: /[A-Za-z0-9_\/-]{8,}/y }, // Slack 웹훅: 주소의 뒤쪽이 비밀이다
+  { lead: /(?=(#k=))/g, value: /[A-Za-z0-9_-]{16,}/y }, // 우리 한 번 주소
   // JWT. 이어진 글자 덩어리마다 첫 eyJ 하나에서만 맞춰 본다 — 그것이 안 되면 같은 덩어리의 뒤쪽 eyJ도 안 된다
   { lead: /(?<![A-Za-z0-9_-])(?=([A-Za-z0-9_-]*?)\beyJ)/g, value: /eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/y },
   // 주소 속 암호 칸: scheme://user:pass@ 꼴의 pass
   /(?<=[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:)[^\s/@]+(?=@)/gi,
   // Bearer 토큰
   { lead: /\b(?=(Bearer\s+))/g, value: /[A-Za-z0-9._~+/=-]{8,}/y },
+  // Authorization: Basic …
+  { lead: /\b(?=(Authorization["'`]?\s*[=:]\s*["'`]?Basic\s+))/gi, value: /[A-Za-z0-9+\/=_-]{4,}/y },
+  // Cookie: 이름=값; 이름=값 — 이름까지 통째로. 이름=값 꼴이 아니면(코드의 형 · 함수) 두고 본다
+  { lead: /\b(?=((?:Set-)?Cookie["'`]?\s*[=:]\s*["'`]?))/gi, value: /[\w.-]{1,100}=(?![=>])[^\s;"'`]*(?:;[ \t]*[\w.-]{1,100}=[^\s;"'`]*)*/y },
+  // 비밀번호: 값 · 암호: 값 (자모가 풀린 글도). 빈칸이 든 암호는 첫 낱말만 가린다
+  { lead: new RegExp(String.raw`(?=((?:${['비밀번호', '암호'].flatMap((w) => [w, w.normalize('NFD')]).join('|')})["'\`*]*\s*[=:：]\s*["'\`*]*))`, 'g'), value: new RegExp(NOT_VALUE + VALUE, 'y') },
   // 큰 글자 환경 변수: GH_TOKEN=… · API_KEY="…"
   {
     lead: /\b(?=([A-Z][A-Z0-9_]*(?:TOKEN|SECRET|KEY|PASSWORD|PASSWD|PWD|CREDENTIALS?)["']?\s*[=:]\s*["']?))/g,
@@ -64,20 +75,19 @@ function* matchesOf(rule: Rule, text: string): Generator<Span> {
 }
 
 // 이미 가린 자리(MASK 그대로)는 다시 세지 않는다 — 두 겹으로 가려도 가린 곳 수가 한 번만 늘게.
-// 앞 규칙이 찾은 자리와 겹치는 것은 버린다
+// 두 규칙이 찾은 자리가 겹치면 합친다 — password=abc-<토큰>에서 토큰만 가리면 앞의 abc-가 남는다
 export function findSecrets(text: string): Span[] {
-  let found: Span[] = [] // 늘 앞에서부터의 차례
-  for (const rule of RULES) {
-    const more: Span[] = []
-    let k = 0
-    for (const s of matchesOf(rule, text)) {
-      if (s.to === s.from || (s.to - s.from === MASK.length && text.startsWith(MASK, s.from))) continue
-      while (k < found.length && found[k].to <= s.from) k++
-      if (k === found.length || found[k].from >= s.to) more.push(s)
-    }
-    if (more.length) found = [...found, ...more].sort((a, b) => a.from - b.from)
+  const all: Span[] = []
+  for (const rule of RULES)
+    for (const s of matchesOf(rule, text)) if (s.to > s.from && !(s.to - s.from === MASK.length && text.startsWith(MASK, s.from))) all.push(s)
+  all.sort((a, b) => a.from - b.from)
+  const out: Span[] = []
+  for (const s of all) {
+    const last = out.at(-1)
+    if (last && s.from < last.to) last.to = Math.max(last.to, s.to)
+    else out.push(s)
   }
-  return found
+  return out
 }
 
 function masked(text: string, spans: readonly Span[], end: number): { text: string; hidden: number } {
@@ -94,7 +104,7 @@ function masked(text: string, spans: readonly Span[], end: number): { text: stri
 // 가린 글과 가린 곳 수
 export const maskSecrets = (text: string): { text: string; hidden: number } => masked(text, findSecrets(text), text.length)
 
-const HEAD_ROOM = 200 // 자른 자리 앞에서 시작한 것이 비밀인지 알려면 더 볼 글자 수: 열쇠 묶음의 머리가 가장 길다
+const HEAD_ROOM = 200 // 자른 자리 앞에서 시작한 것이 비밀인지 알려면 더 볼 글자 수: Cookie의 이름(100자까지)이 가장 길다
 const OPEN_ROOM = 1_000_000 // 끝까지 보아야 갈리는 것(openAt)도 여기까지만. 이보다 긴 JWT · 암호는 없다고 본다
 
 // 비밀인지가 아주 뒤에서야 갈리는 것 둘이 end에 걸쳐 있나: JWT(셋째 토막까지) · 주소 속 암호(@까지)

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// 작품 목록과 나란히 보기를 실제로 그려 본다 (이슈 #117, docs/security/security-gliam-works.md T5 · T7 · T8). 작품 · 답은 지어낸 것
+// 작품 목록과 나란히 보기를 실제로 그려 본다 (이슈 #117, docs/security/security-gliam-works.md T5 · T8, W3 · W7 · W8). 작품 · 답은 지어낸 것
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { act } from 'react'
@@ -24,7 +24,7 @@ const ROWS = [
 
 let root: Root | null = null
 let asked: string[] = []
-let files: { path: string; signal: AbortSignal; give: () => void }[] = []
+let files: { path: string; signal: AbortSignal; give: (at?: number) => void; fail: () => void }[] = []
 let blobs = new Set<string>()
 let list: unknown
 let work: unknown
@@ -43,11 +43,12 @@ beforeEach(() => {
   vi.stubGlobal('fetch', (path: string, init: RequestInit = {}) => {
     asked.push(path)
     const json = (v: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(v), { status }))
-    if (path === '/api/works') return json(list)
+    if (path === '/api/works') return json({ open: (list as { open: boolean }).open })
+    if (path === '/api/works?list') return json(list)
     if (path.includes('/doc/')) return json({ text: `# 대본\n\n${BAD}` })
     if (path.includes('/file/'))
       return new Promise((done, fail) => {
-        files.push({ path, signal: init.signal!, give: () => done(new Response('x')) })
+        files.push({ path, signal: init.signal!, give: (at = 9) => done(new Response('x', { headers: { 'X-File-At': String(at) } })), fail: () => done(new Response('{}', { status: 404 })) })
         init.signal!.addEventListener('abort', () => fail(new DOMException('끊김', 'AbortError')))
       })
     return work ? json(work) : json({ detail: '그런 작품이 없다' }, 404)
@@ -82,11 +83,14 @@ describe('작품 목록', () => {
     const at = await draw('/works')
     expect([...at.querySelectorAll('tbody tr')].map((r) => r.querySelector('td, th')!.textContent)).toEqual(['지어낸 작품', '목록 없는 작품', 'mock-bad 목록 파일을 읽지 못함'])
     expect([...at.querySelectorAll('tbody a')].map((a) => a.getAttribute('href'))).toEqual([writerPath('/works/mock-one')])
-    expect([at.textContent!.includes('1080 × 1920 · 20초'), at.textContent!.includes('1 / 2'), asked]).toEqual([true, true, ['/api/works']])
+    expect([at.textContent!.includes('1080 × 1920 · 20초'), at.textContent!.includes('1 / 2'), asked]).toEqual([true, true, ['/api/works?list']])
+    expect(at.textContent).toMatch(/\d{2}:\d{2}에 읽음/)
+    expect(at.textContent).toContain('스튜디오가 쓰는 중일 수 있다')
   })
   it('닫혀 있으면 안내만 선다', async () => {
     list = { open: false }
-    expect((await draw('/works')).textContent).toContain('이 사이트에서는 작품을 열지 않는다')
+    const text = (await draw('/works')).textContent
+    expect([text!.includes('스튜디오 폴더를 찾지 못했다'), text!.includes('개발 사이트')]).toEqual([true, false])
   })
 })
 
@@ -108,7 +112,7 @@ describe('나란히 보기', () => {
     await act(async () => files[0].give()) // 첫 판은 다 받은 뒤에 바꾼다 — 그 주소도 거두는지
     for (const id of [...'bcdef']) await choose(select(), id)
     expect(files.map((f) => f.signal.aborted)).toEqual([true, true, true, true, true, false])
-    await act(async () => files.forEach((f) => f.give()))
+    await act(async () => files.forEach((f) => f.give(4)))
     expect([where, [...blobs], at.querySelector('video')!.getAttribute('src')]).toEqual([writerPath('/works/mock-one/look/1?take=f'), ['blob:mock-2'], 'blob:mock-2'])
     await act(async () => root!.unmount())
     root = null
@@ -140,7 +144,7 @@ describe('나란히 보기', () => {
     vi.resetModules()
     list = { open: false }
     asked = []
-    expect(await say('/works/mock-one/look/1')).toContain('이 사이트에서는 작품을 열지 않는다')
+    expect(await say('/works/mock-one/look/1')).toContain('스튜디오 폴더를 찾지 못했다')
     expect(asked).toEqual(['/api/works']) // 작품은 묻지 않았다
   })
   it('글만 있는 작품: 영상 칸 없이 글, 받는 파일 0', async () => {
@@ -148,6 +152,78 @@ describe('나란히 보기', () => {
     const at = await draw('/works/mock-one/look/1')
     expect([at.querySelector('.sf')!.getAttribute('data-has'), at.querySelector('.sf-axis'), files.length, at.querySelector('.sf-text')!.textContent!.includes('대본')]).toEqual(['story', null, 0, true])
   })
+})
+
+const press = (at: HTMLElement, label: string) =>
+  act(async () => {
+    ;[...at.querySelectorAll('button')].find((b) => b.textContent === label)!.click()
+    await new Promise((go) => setTimeout(go, 80))
+  })
+const count = (path: string) => asked.filter((p) => p === path).length
+
+describe('스튜디오가 쓰는 동안 (GW16 · GW19 · GW22)', () => {
+  it('영상을 열지 못했으면 까닭과 다시 받기. 누르기 전에는 다시 묻지 않고, 누르면 작품부터 새로 읽는다', async () => {
+    const at = await draw('/works/mock-one/look/1?take=b')
+    await act(async () => files[0].fail())
+    await act(async () => void (await new Promise((go) => setTimeout(go, 60))))
+    expect([at.textContent!.includes('만드는 중일 수 있다'), files.length, count('/api/works/mock-one')]).toEqual([true, 1, 1])
+    await press(at, '다시 받기')
+    expect([files.length, count('/api/works/mock-one'), where]).toEqual([2, 2, writerPath('/works/mock-one/look/1?take=b')])
+    await act(async () => files[1].give(8))
+    expect([!!at.querySelector('video'), at.textContent!.includes('만드는 중일 수 있다')]).toEqual([true, false])
+  })
+  it('받은 영상이 작품을 읽은 뒤의 새 파일이면 알리고, 다시 읽으면 사라진다', async () => {
+    const at = await draw('/works/mock-one/look/1')
+    await act(async () => files[0].give(9))
+    expect(at.textContent).not.toContain('새것으로 바뀌었다')
+    await choose(at.querySelector<HTMLSelectElement>('select[aria-label="이 순간의 판"]')!, 'b')
+    await act(async () => files[1].give(77))
+    expect([at.textContent!.includes('새것으로 바뀌었다'), !!at.querySelector('video')]).toEqual([true, true])
+    work = { ...WORK, takes: WORK.takes.map((t) => (t.id === 'b' ? { ...t, file: { at: 77, size: 1 } } : t)) }
+    await press(at, '다시 읽기')
+    await act(async () => files.at(-1)!.give(77))
+    expect(at.textContent).not.toContain('새것으로 바뀌었다')
+  })
+  it('목록 파일이 깨졌으면 다시 읽기, 작품이 사라졌으면 목록을 한 번 다시 읽고 목록으로 가는 고리', async () => {
+    work = { id: 'mock-one', broken: true }
+    const at = await draw('/works/mock-one/look/1')
+    expect(at.textContent).toContain('쓰는 중일 수 있다')
+    work = null
+    await press(at, '다시 읽기')
+    await act(async () => void (await new Promise((go) => setTimeout(go, 60))))
+    expect([at.textContent!.includes('그런 작품이 없다'), at.querySelector('a')!.getAttribute('href'), count('/api/works?list'), count('/api/works/mock-one')]).toEqual([true, writerPath('/works'), 1, 2])
+  })
+  it('너무 큰 영상은 파일이 없다고 하지 않고, 받지 않는다', async () => {
+    const takes = [take('huge', 0, { file: null, big: true }), take('none', 0, { file: null })]
+    work = { ...WORK, takes }
+    const at = await draw('/works/mock-one/look/1')
+    expect([at.textContent!.includes('판 huge: 너무 커서 열지 않음'), at.textContent!.includes('판 none: 파일 없음'), files.length]).toEqual([true, true, 0])
+    work = { ...WORK, takes: [...takes, take('ok', 0)] }
+    await press(at, '다시 읽기')
+    expect([...at.querySelectorAll<HTMLOptionElement>('select[aria-label="이 순간의 판"] option')].map((o) => [o.textContent, o.disabled])).toEqual([['판 ok', false], ['판 huge · 너무 커서 열지 않음', true], ['판 none · 파일 없음', true]])
+  })
+})
+
+describe('W3 · 공개판에는 없다 (GW13 · GW15)', () => {
+  const partOf = async (isPublic: boolean) => {
+    vi.resetModules()
+    vi.doMock('@madeleine/db/user-folder', async (real) => ({ ...(await real<object>()), PUBLIC: isPublic }))
+    const { default: part } = await import('../src/part')
+    const def = part.personas[0].def
+    vi.doUnmock('@madeleine/db/user-folder')
+    return { ids: part.screens.map((s) => s.id).filter((id) => id.startsWith('work')), late: !!def.lateScope, scope: def.scopeOf(writerPath('/works/x')).id, def }
+  }
+  it('화면 셋 · 작업 공간의 줄 · 묻는 요청이 공개판이 아닐 때만 있다', async () => {
+    const { def, ...open } = await partOf(false)
+    expect(open).toEqual({ ids: ['works', 'work', 'work-look'], late: true, scope: 'works' })
+    expect(asked).toEqual([])
+    const leave = def.lateScope!.subscribe(() => undefined)
+    await new Promise((go) => setTimeout(go, 20))
+    expect([asked, def.lateScope!.items().map((s) => s.label)]).toEqual([['/api/works'], ['Works']]) // 셸이 묻는 답에는 이름이 없다 (GW21)
+    leave()
+    const { def: _, ...shut } = await partOf(true)
+    expect(shut).toEqual({ ids: [], late: false, scope: 'books' })
+  }, 60_000)
 })
 
 describe('T8 · 화면 쪽은 스튜디오를 여는 함수를 부르지 않는다', () => {

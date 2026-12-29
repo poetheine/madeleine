@@ -9,7 +9,8 @@ export type StopWhy = 'edits' | 'clash' | 'list' | 'file'
 export class ImportStop extends EditError {
   why: StopWhy
   long?: string
-  constructor(why: StopWhy, message: string, more: { long?: string } = {}) {
+  after?: string // 파일에 적은 뒤에 멈췄을 때의 글: “바뀐 것은 없다”가 맞지 않는다 (security-book-drift.md BD15)
+  constructor(why: StopWhy, message: string, more: { long?: string; after?: string } = {}) {
     super(409, message)
     this.why = why
     Object.assign(this, more)

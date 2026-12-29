@@ -1,16 +1,17 @@
 // 우리 문서로 가는 고리 (이슈 #176 · #114, docs/plan/plan-one-docs.md 11-1절 4): 활동 막대의 세션 기록과 휴지통 사이, 모든 페르소나.
 // 화면은 여기 없다 — 주소 /docs/는 문서 앱(apps/docs-server)의 것이라 고리를 누르면 문서를 통째로 연다
 import { useSyncExternalStore } from 'react'
+import { DOCS_HOME as ROOT } from '@/shared/config/notice'
 import { EDITION } from '../edition'
 import type { Part } from '../part'
 
 // 지은 문서가 이 사이트에 있나. 화면과 문서는 따로 지으므로(pnpm site:docs) 화면의 빌드에 굳히지 않고 열 때 한 번 묻는다.
 // 모르는 동안과 못 물은 때는 없는 것으로 본다 — 눌러서 404가 나오는 고리를 두지 않게
-// 들어가는 쪽: 브라우저 언어가 한국어이고 한국어 글(/docs/ko/)이 지어져 있으면 그쪽, 아니면 뿌리. 문서 안에서는 저절로 옮기지 않는다
-// 다만 받은 사람이 시작 언어를 정했으면(자료 폴더 config.json의 docsLanguage, #204) 문서 서버(apps/docs-server/serve.ts)가 /docs/를 그 언어로 보낸다 —
-// /docs/의 답이 다른 자리로 보내거나(redirect) 정한 언어의 머리(X-Docs-Language)를 달았으면 브라우저 언어를 묻지 않고 /docs/로 간다
-const ROOT = '/docs/'
-const KO = '/docs/ko/'
+// 들어가는 쪽: 브라우저 언어가 한국어이고 한국어 글(ko/)이 지어져 있으면 그쪽, 아니면 뿌리. 문서 안에서는 저절로 옮기지 않는다
+// 다만 받은 사람이 시작 언어를 정했으면(자료 폴더 config.json의 docsLanguage, #204) 문서 서버(apps/docs-server/serve.ts)가 첫 쪽을 그 언어로 보낸다 —
+// 첫 쪽의 답이 다른 자리로 보내거나(redirect) 정한 언어의 머리(X-Docs-Language)를 달았으면 브라우저 언어를 묻지 않고 첫 쪽으로 간다
+// 받은 사람의 판에서도 목록(/docs/)이 아니라 안내로 바로 간다: 묶음이 하나뿐이면 목록은 한 번 더 누르게 할 뿐이다
+const KO = `${ROOT}ko/`
 const wantsKo = () => typeof navigator !== 'undefined' && /^ko\b/i.test(navigator.languages?.[0] ?? navigator.language ?? '')
 let built = false
 let asked = false

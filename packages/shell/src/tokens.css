@@ -100,6 +100,7 @@
   --side-panel-min-w: 180px; /* 손잡이로 줄일 수 있는 끝 */
   --side-panel-max-w: 480px; /* 손잡이로 넓힐 수 있는 끝 */
   --side-panel-main-min-w: 400px; /* 본문이 이보다 좁아지면 옆 패널이 더 넓어지지 않는다 (좁은 창 · 오른쪽 서랍이 선 때) */
+  --panel-main-min-h: 200px; /* 위 · 아래에서 뜨는 패널의 높이를 손잡이로 키울 때 본문에 남기는 높이 (#111) */
   --row-h: 58px; /* 종목 목록 줄 높이 (정수) */
   --group-h: 28px; /* 묶음 머리 줄 높이 */
   --lead-w: 18px; /* 종목 목록 줄 맨 앞 상태 칸 = 색 띠 16px + 틈 2px */
@@ -107,6 +108,7 @@
   --side-drawer-w: 400px; /* 오른쪽 주문 Drawer · 목록이 비켜 주는 폭 */
   --bottom-drawer-h: 60vh; /* 바닥 보유 · 기록 Drawer */
   --top-drawer-max-h: 75vh; /* 위 봇 상태 Drawer */
+  --top-drawer-min-h: 112px; /* 손잡이로 줄일 수 있는 끝: 머리와 두 줄. 바꾼 높이는 셸(ui/SideResize.tsx)이 html에 --top-drawer-h로 적는다 */
   --widget-bar-w: 44px; /* 오른쪽 끝 위젯 막대 폭 (spec-top-header 6절) */
   --memo-drawer-w: 380px; /* 공통 메모 Drawer 폭 (에이전트 Drawer와 같게 시작) */
   --rightside-w: 0px; /* 본문 오른쪽 끝에서 비워 둘 폭: 위젯 막대 + 핀으로 선 메모. 껍데기가 있는 화면에서만 shell.css가 바꾼다 (왼쪽의 --sidebar-w와 짝) */

@@ -1,7 +1,7 @@
 {
   "name": "docs-server",
   "private": true,
-  "description": "The docs site: VitePress React draws docs/ at /docs/ inside the same shell as the app",
+  "description": "The docs site: VitePress React draws docs/madeleine/ at /docs/madeleine/ inside the same shell as the app",
   "type": "module",
   "scripts": {
     "dev": "vitepress-react dev .",

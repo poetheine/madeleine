@@ -15,7 +15,7 @@ export type Take = {
   kind: 'film' | 'image'
   fps: number
   mark?: string // 고르는 목록에서 이름 뒤에 붙는 말
-  missing?: boolean // 파일이 없다: 목록에는 있지만 고를 수 없다
+  shut?: string // 열 수 없는 까닭 (파일 없음 · 너무 커서 열지 않음): 목록에는 있지만 고를 수 없다
 }
 export type At = { moment: string; take?: string } // take가 없거나 그 순간의 것이 아니면 첫 판
 export type Shown = { src: string | null /* null = 받는 중 */; bad: boolean }
@@ -26,4 +26,5 @@ export type StoryFilmProps = {
   onAt: (at: At) => void
   shown: Shown // lookAt이 고른 판의 것
   onBad: () => void // 받은 파일을 브라우저가 열지 못했다
+  onAgain: () => void // 못 연 것을 사람이 다시 읽으려 한다. 모듈은 저절로 부르지 않는다
 }

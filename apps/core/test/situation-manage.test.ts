@@ -310,12 +310,12 @@ const capture = (on: boolean) =>
   })
 
 describe('배지 메뉴와 만드는 창', () => {
-  it('상황이 하나도 없으면 `새 상황…` 한 줄만 는다. 이름만 적으면 만들어지고 바로 들어간다', async () => {
+  it('상황이 하나도 없으면 `새 상황…`과 `모든 상황…`만 는다. 이름만 적으면 만들어지고 바로 들어간다', async () => {
     await open('/cns/ceo/company')
     await until(() => asked.length)
     const items = await menu()
-    expect([items.at(-1)!.textContent, all('[role=menu] [role=group]').length, items.filter((i) => i.textContent!.includes('상황')).length]).toEqual(['새 상황…', 0, 1])
-    press(items.at(-1))
+    expect([items.slice(-2).map((i) => i.textContent), all('[role=menu] [role=group]').length, items.filter((i) => i.textContent!.includes('상황')).length]).toEqual([['새 상황…', '모든 상황…'], 0, 2])
+    press(items.at(-2))
     await until(() => all('dialog input').length)
     expect([focused(), button('만들기')!.getAttribute('aria-disabled'), all('dialog a')[0].getAttribute('href')]).toEqual(['', 'true', '/cns/situations'])
     type(all('dialog input')[0] as HTMLInputElement, ` ${MARK} 하나 `)
@@ -330,7 +330,7 @@ describe('배지 메뉴와 만드는 창', () => {
   it('만드는 동안에는 닫히지 않는다: 그만두기 · Esc · 바깥 누름 · 목록으로 가는 고리. 다 만들면 들어간다', async () => {
     await open('/cns/ceo/company')
     await until(() => asked.length)
-    press((await menu()).at(-1))
+    press((await menu()).at(-2))
     await until(() => all('dialog input').length)
     type(all('dialog input')[0] as HTMLInputElement, MARK)
     const hold = gate()
@@ -345,7 +345,7 @@ describe('배지 메뉴와 만드는 창', () => {
   it('못 만들면 까닭이 보이고 친 이름이 남는다. 목록을 못 읽었으면 메뉴에 "읽지 못했다"와 다시 읽기', async () => {
     await open('/cns/ceo/company')
     await until(() => asked.length)
-    press((await menu()).at(-1))
+    press((await menu()).at(-2))
     await until(() => all('dialog input').length)
     const input = all('dialog input')[0] as HTMLInputElement
     type(input, 'x'.repeat(41))
@@ -385,7 +385,7 @@ describe('모든 상황', () => {
     await open('/cns/ceo/company')
     await until(() => asked.length)
     expect(asked.map((a) => [a.path, a.text.includes(MARK)])).toEqual([['/api/situations', false]])
-    press((await menu()).at(-1))
+    press((await menu()).at(-2))
     await until(() => all('dialog a').length)
     press(all('dialog a')[0]) // 지운 것만 남아도 만드는 창에서 갈 수 있다
     await until(() => button(`「${MARK} a」 되돌리기`))

@@ -65,6 +65,7 @@ export type OpenPart = {
   situations?: SituationStates // 지금 있는 상황 — 새 링크 · 키워드를 저장할 때 담을 수 있는지 공통 길이 묻는다. 이름은 건네지 않는다
   draws?: SituationDraws // 상황의 홈 카드가 읽어도 되는 페르소나 — 홈의 공통 길이 읽고, 페르소나의 카드를 놓을 때 더한다
   homeFolder?: () => string | null // 여기 든 파일이 바뀌면 홈도 바뀌는 폴더 (상황 파일) — 켜 둔 홈에 알리려고 공통 길이 이름 · 때 · 크기만 본다. 없으면 null
+  homeFile?: () => string | null // 바뀌면 홈도 다시 읽을 파일 하나 ("지금" 카드). homeFolder와 같은 규칙으로 때 · 크기만 본다
   sessionsChanged?: (start: boolean) => Promise<boolean> // 세션의 상태를 다시 물을 때인가 — 켜 둔 화면의 알림(home/live.ts)이 1초마다 묻는다. 그렇다 · 아니다만. start = 듣기 시작하고 처음
   socket?: (server: UpgradeServer) => void // WebSocket. 웹 터미널만
   says?: string // 켤 때의 한 줄에 보탤 말

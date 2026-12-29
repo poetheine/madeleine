@@ -1,3 +1,4 @@
+import { Button } from '@madeleine/foundry/ui'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { lookAt } from '../model/at'
 import { clock, firstFrameAt, secondsOf } from '../model/frame'
@@ -10,12 +11,13 @@ import './story-film.css'
 
 // 모듈 (docs/plan/plan-gliam-works.md 6 · 7절): 위에 순간의 줄, 왼쪽에 고른 순간의 글, 오른쪽에 그 순간을 만든 판. 받은 것만 그리고 아무것도 읽어 오지 않는다
 export function StoryFilm(props: StoryFilmProps) {
-  const { moments, takes, at, onAt } = props
+  const { moments, takes, at, onAt, onAgain } = props
   const [kind, setKind] = useState<string>() // 고른 글의 이름. 순간을 옮겨도 같은 이름을 편다
   const { moment, build, take } = lookAt(moments, takes, at)
   // 고른 판이 옮겨 간 순간에도 있으면 그대로 이어 본다
   const pick = (id: string) => onAt({ moment: id, ...(take && moments.find((m) => m.id === id)?.builds.some((b) => b.take === take.id) && { take: take.id }) })
   const story = moment.stories.length > 0
+  const shut = moment.builds.flatMap((b) => takes.find((t) => t.id === b.take) ?? []).map((t) => `${t.title}: ${t.shut}`)
   return (
     <div className="sf" data-has={take ? (story ? 'both' : 'film') : story ? 'story' : 'none'}>
       {moments.length > 1 && <Axis moments={moments} now={moment.id} pick={pick} />}
@@ -23,8 +25,11 @@ export function StoryFilm(props: StoryFilmProps) {
         <Look key={take.id} {...props} {...{ moment, take, build, kind, setKind, pick }} />
       ) : (
         <>
-          {story && <Read {...{ moment, kind, setKind }} seconds={null} why="" time={0} onSeek={() => {}} />}
-          <p className="sf-empty">{moment.builds.length ? '이 순간의 파일을 찾지 못했다.' : story ? '이 순간은 아직 영상이 없다.' : '이 순간에는 아직 글도 영상도 없다.'}</p>
+          {story && <Read {...{ moment, kind, setKind, onAgain }} seconds={null} why="" time={0} onSeek={() => {}} />}
+          <div className="sf-empty">
+            <p>{shut.length ? `이 순간에 열 수 있는 파일이 없다. ${shut.join(' · ')}` : story ? '이 순간은 아직 영상이 없다.' : '이 순간에는 아직 글도 영상도 없다.'}</p>
+            {shut.length > 0 && <Button label="다시 읽기" size="sm" onClick={onAgain} />}
+          </div>
         </>
       )}
     </div>
@@ -59,9 +64,9 @@ function Axis({ moments, now, pick }: { moments: Moment[]; now: string; pick: (i
   )
 }
 
-type Reading = { moment: Moment; kind?: string; setKind: (k: string) => void }
+type Reading = { moment: Moment; kind?: string; setKind: (k: string) => void; onAgain: () => void }
 type ReadProps = Reading & { seconds: number | null; why: string; time: number; onSeek: (t: number) => void }
-function Read({ moment, kind, setKind, ...script }: ReadProps) {
+function Read({ moment, kind, setKind, onAgain, ...script }: ReadProps) {
   const { stories } = moment
   const story = stories.find((s) => s.title === kind) ?? stories[0]
   const same = (title: string, i: number) => stories.findIndex((s) => s.title === title) === i // 이름이 같은 글이 둘이면 차례를 붙인다
@@ -85,13 +90,21 @@ function Read({ moment, kind, setKind, ...script }: ReadProps) {
           <strong>{shown.title}</strong>
         )}
       </div>
-      {shown.text === null ? <p className="muted">{shown.bad ? '이 글을 열지 못했다.' : '불러오는 중…'}</p> : <Script key={moment.id + shown.id} text={shown.text} {...script} />}
+      {shown.bad ? <Failed what="이 글을" button="다시 읽기" onAgain={onAgain} /> : shown.text === null ? <p className="muted">불러오는 중…</p> : <Script key={moment.id + shown.id} text={shown.text} {...script} />}
     </section>
   )
 }
 
+// 만드는 중인 파일은 반쪽이라 열리지 않는다. 저절로 되풀이하지 않고 누를 때만 다시 읽는다 (docs/security/security-gliam-works.md GW19)
+const Failed = ({ what, button, onAgain }: { what: string; button: string; onAgain: () => void }) => (
+  <div className="sf-failed" role="status">
+    <p>{what} 열지 못했다. 만드는 중일 수 있다.</p>
+    <Button label={button} size="sm" onClick={onAgain} />
+  </div>
+)
+
 type LookProps = StoryFilmProps & Reading & { take: Take; build: Build; pick: (id: string) => void }
-function Look({ take, takes, build, moment, moments, kind, setKind, pick, onAt, shown, onBad }: LookProps) {
+function Look({ take, takes, build, moment, moments, kind, setKind, pick, onAt, shown, onBad, onAgain }: LookProps) {
   const film = useFilm(take.fps)
   const isFilm = take.kind === 'film'
   const ready = isFilm && !shown.bad && film.count > 0
@@ -142,12 +155,11 @@ function Look({ take, takes, build, moment, moments, kind, setKind, pick, onAt, 
   })
   const length = film.count / take.fps
   const own = moment.builds.flatMap((b) => takes.find((t) => t.id === b.take) ?? [])
-  const wait = shown.bad ? '이 파일을 열지 못했다.' : shown.src === null ? '받는 중…' : null
   return (
     <>
       {moment.stories.length > 0 && (
         <Read
-          {...{ moment, kind, setKind, time }}
+          {...{ moment, kind, setKind, time, onAgain }}
           seconds={ready ? length : null}
           why={!isFilm ? '그림이라 따라갈 때가 없다. 글만 읽는다' : shown.bad ? '영상을 열지 못해 글만 읽는다' : '영상을 받는 중이다. 글은 먼저 읽을 수 있다'}
           onSeek={(t) => film.seek(firstFrameAt(t, take.fps))}
@@ -157,7 +169,7 @@ function Look({ take, takes, build, moment, moments, kind, setKind, pick, onAt, 
         <div className="sf-row">
           {own.length > 1 ? (
             <select aria-label="이 순간의 판" value={take.id} onChange={(e) => onAt({ moment: moment.id, take: e.currentTarget.value })}>
-              {own.map((t) => <option key={t.id} value={t.id} disabled={t.missing}>{[t.title, t.mark, t.missing && '파일 없음'].filter(Boolean).join(' · ')}</option>)}
+              {own.map((t) => <option key={t.id} value={t.id} disabled={!!t.shut}>{[t.title, t.mark, t.shut].filter(Boolean).join(' · ')}</option>)}
             </select>
           ) : (
             <strong>{take.title}</strong>
@@ -165,7 +177,7 @@ function Look({ take, takes, build, moment, moments, kind, setKind, pick, onAt, 
           {build.to !== undefined && <span className="muted">{`${build.from ?? 0} ~ ${build.to}초가 이 순간`}</span>}
         </div>
         <div className="sf-ground">
-          {wait ? <p role="status">{wait}</p> : isFilm ? <video ref={film.ref} src={shown.src!} preload="auto" playsInline aria-label={take.title} onError={onBad} /> : <img src={shown.src!} alt={take.title} onError={onBad} />}
+          {shown.bad ? <Failed what="이 파일을" button="다시 받기" onAgain={onAgain} /> : shown.src === null ? <p role="status">받는 중…</p> : isFilm ? <video ref={film.ref} src={shown.src!} preload="auto" playsInline aria-label={take.title} onError={onBad} /> : <img src={shown.src!} alt={take.title} onError={onBad} />}
         </div>
         {ready && spans.length > 0 && (
           <div className="sf-spans" aria-hidden="true">

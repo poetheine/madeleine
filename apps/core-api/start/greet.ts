@@ -1,5 +1,6 @@
 // 다 켜진 뒤 맨 끝에 한 번 나오는 글. 처음 켠 때(와 --guide)는 안내까지, 다음부터는 짧게.
 // 문서는 받은 폴더에서 본 자리다 (release 시험이 있는 파일인지 본다). 한글은 터미널에서 두 칸이라 맞춘 빈칸이 글자 수와 다르다
+// 문서 주소가 길어 이름표를 짧게 둔다 — 한 줄이 80칸을 넘으면 터미널이 주소를 꺾는다
 // docs = 지은 문서의 주소(끝 '/'). 있으면 처음 볼 글을 파일 자리 대신 주소로 보인다
 // docsLanguage = 자료 폴더 config.json에서 정한 문서의 시작 언어 (#204). 'en'이면 영어 쪽을 앞에, 없거나 'ko'면 한국어 쪽을 앞에 (지금처럼)
 // open = 한 번 주소 (주소 + /#k=<값>, docs/security/security-local-key.md KEY10). 터미널에 나오는 것은 이 한 줄뿐 — 주소만 한 줄을 차지해 눌러 열거나 베끼기 쉽게
@@ -10,7 +11,7 @@ export const OPEN_AGAIN = 'pnpm open'
 
 export function greeting({ name, address, open, docs, docsLanguage, data, writing, guide, bold }: Greeting): string {
   const strong = (text: string) => (bold ? `\x1b[1m${text}\x1b[22m` : text)
-  const at = (page: string) => (docs ? `${docs}${page}` : `docs/${page}.md`)
+  const at = (page: string) => (docs ? `${docs}${page}` : `docs/madeleine/${page}.md`)
   const en = docsLanguage === 'en'
   const ko = en ? '' : 'ko/'
   const once = open ? `\n  새 브라우저는 아래 주소로 한 번 (10분 안 · 다시 받기 ${OPEN_AGAIN})\n  ${strong(open)}` : ''
@@ -28,9 +29,9 @@ export function greeting({ name, address, open, docs, docsLanguage, data, writin
   끄기     Ctrl+C
 
   처음이라면
-    시작하기              ${at(`${ko}get-started`)}
-    에이전트로 시작하기   ${at(`${ko}start-with-an-agent`)}
-    막혔을 때             ${at(`${ko}faq`)}
+    시작하기     ${at(`${ko}get-started`)}
+    에이전트로   ${at(`${ko}start-with-an-agent`)}
+    막혔을 때    ${at(`${ko}faq`)}
 
   ${en ? `한국어: ${at('ko/get-started')}` : `English: ${at('get-started')}`}
 

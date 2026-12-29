@@ -16,6 +16,7 @@ const book = (id: string, title: string, status: Book['status'], hasManifest: bo
   importedAt: null,
   fresh: null,
   pendingEdits: 0,
+  differs: 0,
 })
 
 // 옆 패널의 책 목록 · 상태바의 "writing: …" (root)

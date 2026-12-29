@@ -55,6 +55,11 @@ a.home-card__head:hover .home-card__name { text-decoration: underline; text-unde
 .home-card__rows[data-tall] li { min-height: 48px; flex-direction: column; align-items: stretch; justify-content: center; gap: 0; }
 .home-card__rows[data-tall] .home-card__text { flex: none; }
 .home-card .home-card__rows[data-tall] .home-card__meta { max-width: none; line-height: 16px; }
+/* 누르면 이 앱의 화면으로 가는 줄: 줄의 모양을 고리가 그대로 받는다 */
+.home-card__rows li:has(> .home-card__open) { padding: 0; }
+.home-card__open { box-sizing: border-box; flex: 1; min-width: 0; min-height: inherit; padding: 4px 0 2px; display: flex; flex-direction: inherit; align-items: inherit; justify-content: inherit; gap: inherit; color: inherit; text-decoration: none; }
+.home .home-card__open:focus-visible { outline-offset: -2px; }
+a.home-card__open:hover .home-card__text { text-decoration: underline; text-underline-offset: 3px; }
 /* 링크의 줄: 이름 아래에 갈 곳. 줄 높이는 model/grid.ts LINK_ROW_PX와 짝 */
 .home-card__rows[data-links] li { height: 44px; padding: 0; }
 .home-card__link { flex: 1; min-width: 0; padding: 4px 0; display: flex; flex-direction: column; color: inherit; text-decoration: none; }

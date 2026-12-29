@@ -119,7 +119,7 @@ describe('쓰는 사이트', () => {
     // FB11 · FB14: 화면에서 고친 값은 답에 싣지 않고 멈춘다. 본문의 force는 400
     expect((await ask('PATCH', `/api/books/${ID}/posts/by-hand`, { body: { description: `값 ${SECRET}` } })).status).toBe(200)
     const held = await post(`/api/books/${ID}/import`)
-    expect([held.status, held.json.why, held.text.includes('1개'), held.text.includes(SECRET)]).toEqual([409, 'edits', true, false])
+    expect([held.status, held.json.why, held.text.includes('1칸'), held.text.includes(SECRET)]).toEqual([409, 'edits', true, false])
     expect((await post(`/api/books/${ID}/import`, { force: true })).status).toBe(400)
     // 고친 것을 파일에 적으면 다시 들이기가 멈추지 않는다. 그다음 시험을 위해 다시 고쳐 둔다
     expect((await post(`/api/books/${ID}/write`)).status).toBe(400)

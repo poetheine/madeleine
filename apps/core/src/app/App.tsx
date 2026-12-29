@@ -13,6 +13,7 @@ import { EmptyContentPage } from '@/pages/empty'
 import { GonePage } from '@/pages/gone'
 import { SchemaPage } from '@/pages/schema-page'
 import { usePersonaNav } from '@/widgets/activity-bar'
+import { ApiBehind } from '@/widgets/api-behind'
 import { ControlBar } from '@/widgets/control-bar'
 import { GlobalSearch } from '@/widgets/global-search'
 import { HomePiecesProvider } from '@/widgets/persona-home'
@@ -138,6 +139,7 @@ function PersonaFrame({ children, Provider: data, inertNav }: { children?: React
             </>
           }
         >
+          {!mode.focus && !inertNav && <ApiBehind />}
           {/* 갈무리 보기: "갈무리 준비됨"이 아닌 화면은 켬일 때 본문 대신 덮개 (app/capture-ready.ts — 기본이 가림). 시안의 본문(children)은 늘 목업이라 덮지 않는다 */}
           {/* 화면이 그리다 던지면 본문만 안내로 바뀐다 — 셸 · 활동 막대 · 메모는 남는다 (crash.tsx) */}
           {children ?? (

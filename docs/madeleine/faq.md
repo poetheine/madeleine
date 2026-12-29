@@ -206,7 +206,7 @@ Run `pnpm build:docs`, and reload the page. The app can stay on. `pnpm start` al
 
 ### It says `문서를 짓지 못했다`
 
-The app still starts, with the docs from before (or without docs). The lines under the message say why. Usually one page in `docs/` cannot be built: for example a line that starts with `<script>`, or a tag that is not closed. Fix the page, and run `pnpm build:docs`. What you write in `docs/` is shown as text and never runs as code. Links to other folders (symbolic links) and files named like `[x].md` are skipped, and the build says how many.
+The app still starts, with the docs from before (or without docs). The lines under the message say why. Usually one page in `docs/madeleine/` cannot be built: for example a line that starts with `<script>`, or a tag that is not closed. Fix the page, and run `pnpm build:docs`. What you write in `docs/madeleine/` is shown as text and never runs as code. Links to other folders (symbolic links) and files named like `[x].md` are skipped, and the build says how many.
 
 ### It says `앱 서버에 닿지 못합니다`
 

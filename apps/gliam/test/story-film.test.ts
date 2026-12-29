@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { OpenWork } from '../src/entities/work'
 import { momentsOf, takesOf } from '../src/pages/works/model/moments'
 import { lookAt, type Moment, type Take } from '../src/widgets/story-film'
-import { fits, nextStart, partsOf, rowsAt, spansOf, type Timed } from '../src/widgets/story-film/model/script'
+import { fits, MOST, nextStart, partsOf, rowsAt, spansOf, type Timed } from '../src/widgets/story-film/model/script'
 
 const SCRIPT = `# 지어낸 대본
 
@@ -64,8 +64,44 @@ describe('대본의 표에서 초를 읽는다', () => {
   })
 })
 
+describe('W5 · 긴 글이 화면을 멈추지 않는다 (GW17)', () => {
+  const MB = 1024 * 1024
+  const HEAD = '| 초 | 말 |\n|---|---|\n'
+  const rows = (n: number) => HEAD + '| 1.0 | 말 |\n'.repeat(n)
+  // 덜 바쁜 때의 값을 본다: 셋 가운데 가장 빠른 것
+  const quick = (text: string) => {
+    const took = [0, 0, 0].map(() => {
+      const from = performance.now()
+      for (const p of partsOf(text)) if (p.kind === 'table') rowsAt(p.table, 1)
+      return performance.now() - from
+    })
+    return Math.min(...took)
+  }
+  // 앞의 둘과 줄 10,000은 지킬 것이 정한 300ms. 나머지는 바쁜 PC에서도 흔들리지 않게 넉넉히 — 고치기 전에는 11초이거나 던졌다
+  const LONG: [string, string, number?][] = [
+    ['여는 괄호 1MB인 제목', `# ${'('.repeat(MB)}`],
+    ['여는 괄호 1MB인 때의 칸', `${HEAD}| 1.0 ${'('.repeat(MB)} | 말 |`],
+    ['여는 괄호 1MB인 칸 이름', `| 초 | ${'('.repeat(MB)} |\n|---|---|\n| 1.0 | 말 |`],
+    ['줄 10,000인 표', rows(10_000)],
+    ['초가 아닌 줄 340,000', `| 가 |\n|---|\n${'|a\n'.repeat(340_000)}`, 3000],
+    ['칸 120,000인 표', `| 초 |${' a |'.repeat(120_000)}\n|---|\n${'| 1 | 말 |\n'.repeat(1000)}`, 3000],
+    ['초 500,000인 칸', `${HEAD}| ${'1·'.repeat(500_000)} | 말 |`, 3000],
+  ]
+  for (const [what, text, limit = 300] of LONG) it(what, () => expect(quick(text)).toBeLessThan(limit), 20_000)
+  it('한도까지는 초를 읽고, 넘는 표는 글로만. 글은 한 글자도 잃지 않는다', () => {
+    const kinds = (text: string) => partsOf(text).map((p) => p.kind)
+    expect([kinds(rows(MOST)), kinds(rows(MOST + 1)), kinds(`${rows(600)}\n${rows(600)}`)]).toEqual([['table'], ['text'], ['table', 'text']])
+    const long = rows(MOST + 1)
+    expect(partsOf(long)).toEqual([{ kind: 'text', heading: null, text: long }])
+    const many = '# 제목\n글\n'.repeat(MOST + 500)
+    const parts = partsOf(many)
+    expect([parts.length, parts.map((p) => (p.kind === 'text' ? p.text : '')).join('\n')]).toEqual([MOST + 1, many])
+  })
+  it('겹친 괄호는 안쪽만 뺀다', () => expect(spansOf('1.0 ~ 2.0 (3 (4) 5)')).toEqual([[1, 2]]))
+})
+
 describe('지금 보일 순간과 판', () => {
-  const takes: Take[] = ['a', 'b', 'gone'].map((id) => ({ id, title: id, kind: 'film', fps: 30, ...(id === 'gone' && { missing: true }) }))
+  const takes: Take[] = ['a', 'b', 'gone'].map((id) => ({ id, title: id, kind: 'film', fps: 30, ...(id === 'gone' && { shut: '파일 없음' }) }))
   const moments: Moment[] = [
     { id: '1', title: '첫', stories: [], builds: [{ take: 'gone' }, { take: 'a' }, { take: 'b' }] },
     { id: '2', title: '둘', stories: [], builds: [{ take: 'gone' }] },
@@ -97,7 +133,7 @@ describe('작품의 자료 → 모듈의 모양', () => {
       ['1', '첫 컷', ['new', 'old', 'none'], [{ id: 'd1', title: '대본', text: '글' }, { id: 's1', title: '이야기', text: null }]],
       ['2', '둘째 컷', [], [{ id: 'd1', title: '대본', text: '글' }, { id: 's1', title: '이야기', text: null }]],
     ])
-    expect(takesOf(work).map((t) => [t.id, t.fps, t.mark, t.missing])).toEqual([['old', 30, undefined, undefined], ['none', 24, undefined, true], ['new', 30, '작가 차례', undefined]])
+    expect(takesOf(work).map((t) => [t.id, t.fps, t.mark, t.shut])).toEqual([['old', 30, undefined, undefined], ['none', 24, undefined, '파일 없음'], ['new', 30, '작가 차례', undefined]])
   })
   it('컷이 없으면 이야기만으로 순간 하나, 이야기도 없으면 순간이 없다', () => {
     expect(momentsOf({ ...work, cuts: [], takes: [] }, {}).map((m) => [m.id, m.title, m.stories.length, m.builds])).toEqual([['1', '지어낸 작품', 2, []]])

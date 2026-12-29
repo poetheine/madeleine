@@ -65,4 +65,4 @@ The originals are in `.agents/` and are not tied to the tool of one company. `.c
 
 ## If you have a team already
 
-Keep using the agent or team you have. Let it read `docs/concepts.md` and `AGENTS.md` first, and it knows what it needs to work in Madeleine.
+Keep using the agent or team you have. Let it read `docs/madeleine/concepts.md` and `AGENTS.md` first, and it knows what it needs to work in Madeleine.

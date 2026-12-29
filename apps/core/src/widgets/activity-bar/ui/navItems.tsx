@@ -82,7 +82,7 @@ export function usePersonaNav({ bar, gear, checks }: NavScreens, onlyWorking = f
   const navigate = useNavigate()
   const ons = checks.map((c) => c.useOn())
   const capture = useMock()
-  // 쓰는 중인 상황 (docs/spec/spec-situations.md 5-2절). 하나도 없으면 묶음 대신 `새 상황…` 한 줄이다. 갈무리 보기에서는 이름과 배지를 가린다 (security-situations.md SI9)
+  // 쓰는 중인 상황 (docs/spec/spec-situations.md 5-2절). 하나도 없으면 묶음 없이 `새 상황…`과 `모든 상황…`만 선다 — 지운 것을 되돌리는 자리가 `모든 상황…`이다 (#248). 갈무리 보기에서는 이름과 배지를 가린다 (security-situations.md SI9)
   const { status, list: known, problems, reload, make } = useSituations()
   const situations = useOpenSituations()
   const failed = status === 'error'
@@ -90,7 +90,7 @@ export function usePersonaNav({ bar, gear, checks }: NavScreens, onlyWorking = f
   const acts = failed
     ? [{ key: 'why', label: '읽지 못했다', disabled: true }, { key: 'again', label: '다시 읽기', onSelect: reload }]
     : status === 'ready'
-      ? [{ key: 'new', label: '새 상황…', disabled: unread, onSelect: () => make(true) }, ...(some ? [{ key: 'all', label: '모든 상황…', onSelect: () => navigate(ALL_SITUATIONS) }] : [])]
+      ? [{ key: 'new', label: '새 상황…', disabled: unread, onSelect: () => make(true) }, { key: 'all', label: '모든 상황…', onSelect: () => navigate(ALL_SITUATIONS) }]
       : []
   // 설정 메뉴: 이어진 것은 선언된 화면들(gear)과 켜고 끄는 항목(checks — 집중 모드 배경 영상, docs/spec/spec-focus-background.md 정한 것 6, 이 브라우저에 기억), 나머지 둘은 자리만 (이름만, 눌러도 안 감)
   const settings: ShellMenuEntry[] = [

@@ -21,12 +21,12 @@ export function bookRows(books: Book[], manifests: BookManifest[], show: Show): 
       status: show.status(b.status),
       posts: m ? `글 ${postsOf(m).length}` : '',
       imported: b.importedAt ? `들여옴 ${show.when(b.importedAt)}` : '',
-      fresh: b.fresh === null ? '' : b.fresh ? '파일과 같음' : '파일보다 오래됨',
+      fresh: b.fresh === null ? '' : b.fresh ? '파일과 같음' : '파일이 바뀜',
     }
   })
 }
 
-// 교정 기다림: 아직 닫히지 않은 고친 기록, 최근 것부터. 무엇을 고쳤나는 글 화면의 칸 이름으로
+// 교정 기다림: 파일과 다른 칸마다 마지막 고침 하나, 최근 것부터. 어느 칸이 다른지는 서버의 답을 쓴다 — 책 화면의 안내와 수가 같다 (docs/security/security-book-drift.md BD1). 무엇을 고쳤나는 글 화면의 칸 이름으로
 const FIELD_NAMES: Record<string, string> = { description: '메모', 'checks.facts': '사실 점검', 'checks.metaphor': '은유 점검', include: '책에 넣음' }
 
 // masked: 갈무리 보기 — 매니페스트에서 못 찾은 대상의 날 글(post:<key> · group:<slug>)은 가림 글자로
@@ -34,7 +34,7 @@ export function editRows(sources: { book: Book; edits: Edit[]; manifest?: Manife
   return sources
     .flatMap(({ book, edits, manifest }) =>
       edits
-        .filter((e) => e.settledAt === null)
+        .filter((e) => e.differs)
         .map((e) => ({ id: e.id, post: targetName(e.target, manifest, masked), book: book.title, field: FIELD_NAMES[e.field] ?? e.field, at: e.at })),
     )
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id - a.id)

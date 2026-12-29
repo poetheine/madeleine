@@ -235,6 +235,37 @@ describe('목록의 자리를 빌려 설 때', () => {
     await tick(350)
     expect(calls.length).toBe(1)
   })
+  it('메뉴를 폈다 닫아도 남는다: Esc · 단추를 다시 · 빈 곳을 눌러. 닫은 뒤에 다른 곳으로 가면 걷힌다 (#248)', async () => {
+    const pad = (menu: boolean) => h(MemoryRouter, null, h('h1', { id: 't' }, '메모'), h('button', { id: 'badge', 'aria-haspopup': 'menu' }, '배지'), h('a', { id: 'away', href: '#' }, '다른 곳'), menu && h('div', { role: 'menu', tabIndex: -1 }, h('button', { role: 'menuitem' }, '하나')), h(MemoPad, { persona: 'ceo', id: 'x', labelledBy: 't' }))
+    for (const way of ['Esc', '빈 곳'] as const) {
+      const ui = render(pad(false))
+      const $ = (s: string) => ui.container.querySelector(s)
+      act(() => $('#x').focus())
+      fireEvent.change($('#x'), { target: { value: A } })
+      await tick(5)
+      await calls[0].answer({ plan: planOf(), seal: 's' })
+      act(() => $('#badge').focus())
+      await leave($('#badge'))
+      ui.rerender(pad(true))
+      act(() => $('[role=menu]').focus())
+      expect([way, '폈다', state(ui)]).toEqual([way, '폈다', 'offer'])
+      if (way === 'Esc') act(() => $('#badge').focus())
+      else {
+        act(() => (document.activeElement as HTMLElement).blur())
+        fireEvent.pointerDown(document.body)
+        fireEvent.pointerUp(document.body)
+        await tick(5)
+      }
+      ui.rerender(pad(false))
+      expect([way, '닫았다', state(ui), !!$('[data-offer-save]')]).toEqual([way, '닫았다', 'offer', true])
+      if (way === 'Esc') act(() => $('#away').focus())
+      else await leave(document.body)
+      expect([way, '떠났다', state(ui)]).toEqual([way, '떠났다', undefined])
+      cleanup()
+      calls = []
+      dom.window.localStorage.clear()
+    }
+  })
   it('펼친 홈을 단추로 접어도(집중 모드) 다시 묻는다 — 떼고 난 뒤의 늦은 판정이 새 자리를 덮지 않는다', async () => {
     const pad = (rows: number) => h(MemoryRouter, null, h('h1', { id: 't' }, '메모'), h('button', { id: 'fold' }, '집중 모드'), h(MemoPad, { persona: 'ceo', id: 'x', labelledBy: 't', recent: { rows, all: '/cns/memo' } }))
     const ui = render(pad(3))
@@ -292,6 +323,16 @@ describe('홈의 줄 (LC13 ~ LC16)', () => {
     const items = [...el.querySelectorAll('li')]
     expect([items.length, links(el).length, items[3].textContent!.includes('받은'), el.textContent!.includes('u:p'), el.textContent!.includes('javascript')]).toEqual([6, 4, true, false, false])
     expect(items.every((li) => li.querySelector('.home-card__place'))).toBe(true)
+  })
+  it('이 앱의 화면으로 가는 줄: 줄 전체가 고리 하나. 고치는 중에는 글로 선다 (#248)', () => {
+    G.ResizeObserver ??= class { observe() {} disconnect() {} }
+    const c = { id: 'words', title: '키워드', source: { kind: 'table', ref: '', table: 'portal.keywords', row: { text: 'term' } }, empty: '' }
+    const state = { status: 'ready', count: 1, at: new Date(), rows: [{ id: 1, text: '가마', meta: ['링크 2'], to: '/cns/ceo/keywords?open=1' }] }
+    const draw = (still: boolean) => render(h(MemoryRouter, null, h(CardFace, { c, h: 3, state, still, screenName: String, head: (x: Any) => x }))).container as HTMLElement
+    expect([...draw(false).querySelectorAll('li a')].map((a) => [a.getAttribute('href'), a.getAttribute('aria-label')])).toEqual([['/cns/ceo/keywords?open=1', '가마, 링크 2']])
+    cleanup()
+    const el = draw(true)
+    expect([el.querySelectorAll('a').length, el.querySelector('li')!.textContent]).toEqual([0, '가마링크 2'])
   })
   it('이름 없는 링크는 호스트와 길 — 물음과 조각은 빼고 %는 풀지 않는다', async () => {
     rows = [row(1, 'https://mock.example/slow%E2%80%AE?token=1#x', { label: '' })]

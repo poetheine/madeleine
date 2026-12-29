@@ -65,4 +65,4 @@ cd madeleine
 
 ## 내 팀이 이미 있다면
 
-쓰던 에이전트나 팀이 있으면 그대로 쓰면 됩니다. `docs/concepts.md`와 `AGENTS.md`를 먼저 읽게 하면 Madeleine에서 일하는 데 필요한 것을 알 수 있습니다.
+쓰던 에이전트나 팀이 있으면 그대로 쓰면 됩니다. `docs/madeleine/concepts.md`와 `AGENTS.md`를 먼저 읽게 하면 Madeleine에서 일하는 데 필요한 것을 알 수 있습니다.

@@ -1,8 +1,8 @@
 // 화면에서 고치기 (2단계, docs/spec/spec-gliam-forms.md 5 ~ 7절)
 // 고칠 수 있는 칸은 여기서만 정한다. 화면이 막는 것만으로는 막지 않는다
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import type { Db, Exec } from './client.ts'
-import { ImportStop } from './book-check.ts'
+import { ImportStop, parseJson } from './book-check.ts'
 import { EditError, OvertakenError } from './edit-error.ts'
 import { edits, groups, posts } from './schema.ts'
 import { SHELF_NAME, type PlaceName } from './book-places.ts'
@@ -89,23 +89,26 @@ export async function updateGroup(db: Db, bookId: string, slug: string, body: un
   })
 }
 
-// 파일로 아직 안 들어간 고침 (책별 개수)
-export async function pendingCounts(db: Db) {
-  const rows = await db
-    .select({ bookId: edits.bookId, n: sql<number>`count(*)::int` })
-    .from(edits)
-    .where(isNull(edits.settledAt))
-    .groupBy(edits.bookId)
-  return Object.fromEntries(rows.map((r) => [r.bookId, r.n])) as Record<string, number>
+export type Edit = typeof edits.$inferSelect
+
+// 고친 차례는 번호(id)로만 정한다. 시각(at)은 시계가 뒤로 가면 뒤집히고, 그러면 마지막 값을 잘못 골라 말없이 잃는다 (docs/security/security-book-drift.md BD14)
+const IN_ORDER = asc(edits.id)
+// 파일로 아직 안 들어간 고침 (책마다, 고친 차례로)
+export async function openByBook(db: Db): Promise<Map<string, Edit[]>> {
+  const books = new Map<string, Edit[]>()
+  for (const e of await db.select().from(edits).where(isNull(edits.settledAt)).orderBy(IN_ORDER)) {
+    const mine = books.get(e.bookId)
+    if (mine) mine.push(e)
+    else books.set(e.bookId, [e])
+  }
+  return books
 }
 
-export async function listEdits(db: Db, bookId: string) {
-  return db
-    .select()
-    .from(edits)
-    .where(eq(edits.bookId, bookId))
-    .orderBy(sql`${edits.settledAt} is not null`, desc(edits.at))
-    .limit(200)
+// 고친 기록, 최근 것부터: 안 들어간 것은 모두, 이어서 닫힌 것을 200줄까지
+export async function listEdits(db: Db, bookId: string): Promise<Edit[]> {
+  const open = (await openEdits(db, bookId)).reverse()
+  const left = 200 - open.length
+  return left <= 0 ? open : [...open, ...(await db.select().from(edits).where(and(eq(edits.bookId, bookId), isNotNull(edits.settledAt))).orderBy(desc(edits.at)).limit(left))]
 }
 
 // 파일(매니페스트 JSON)에서 고친 칸의 값을 읽는다
@@ -126,31 +129,76 @@ export function fileValue(manifest: JsonObject, target: string, field: string): 
 }
 
 // 안 들어간 고침, 고친 차례로
-export const openEdits = (tx: Exec, bookId: string) => tx.select().from(edits).where(and(eq(edits.bookId, bookId), isNull(edits.settledAt))).orderBy(asc(edits.at), asc(edits.id))
+export const openEdits = (tx: Exec, bookId: string) => tx.select().from(edits).where(and(eq(edits.bookId, bookId), isNull(edits.settledAt))).orderBy(IN_ORDER)
 
-// db:import 앞에서: 안 들어간 고침이 새 파일에 다 들어 있는지 본다 (칸마다 마지막 고침 값 = 파일 값)
-// 다 들어 있으면 filed로 닫는다. 아니면 멈춘다 (force면 dropped로 닫고 넘어간다)
-export async function settleEdits(tx: Exec, bookId: string, manifest: JsonObject, force: boolean, place: PlaceName) {
+// ── 고친 칸 하나를 가른다 (docs/security/security-book-drift.md BD1 · BD2) ──
+// 안내의 수 · 들이기의 멈춤 · 적기의 미리 보기 · 작가 홈의 카드가 모두 이것을 쓴다. 따로 셈하면 수가 어긋난다
+// same = 파일에 이미 그 값이 있다 · file = 잃을 고침이 없어 파일을 따른다 · write = 파일에 적을 것 · clash = 파일에서도 바뀌었거나 그 글이 사라졌다
+export type OpenCell = {
+  target: string
+  field: string
+  edits: Edit[] // 이 칸의 안 들어간 고침, 고친 차례로
+  answer: 'same' | 'file' | 'write' | 'clash'
+  gone: boolean // 그 글이나 묶음이 파일에 없다
+  back: boolean // 여러 번 고쳐 처음 값으로 돌아왔다
+}
+export function cellsOf(open: Edit[], manifest: JsonObject): OpenCell[] {
+  const byCell = new Map<string, Edit[]>()
+  for (const e of open) {
+    const at = JSON.stringify([e.target, e.field])
+    byCell.set(at, [...(byCell.get(at) ?? []), e])
+  }
+  const text = (v: unknown) => JSON.stringify(v ?? null)
+  return [...byCell.values()].map((list) => {
+    const { target, field } = list[0]
+    const value = fileValue(manifest, target, field)
+    const [now, first, last] = [value, list[0].before, list.at(-1)!.after].map(text)
+    const ours = list.some((e) => text(e.after) === now) // 파일의 값이 화면이 적었던 값이다
+    const gone = value === undefined
+    const back = list.length > 1 && first === last
+    const answer = gone ? (back || last === 'null' ? 'file' : 'clash') : now === last ? 'same' : ours ? 'write' : back ? 'file' : now === first ? 'write' : 'clash'
+    return { target, field, edits: list, answer, gone, back }
+  })
+}
+// 다른 칸 = 들이면 화면의 값이 사라지는 칸
+const differs = (c: OpenCell) => c.answer === 'write' || c.answer === 'clash'
+const lastOf = (c: OpenCell) => c.edits.at(-1)!
+
+// 지문을 낸 그 글에서 다른 칸마다 마지막 고침의 번호. 풀거나 찾지 못하면 null — 까닭은 넘기지 않는다: 오류 글에 파일의 글 조각이 들 수 있다 (security-book-drift.md BD3)
+export function waitingIn(text: string, open: Edit[]): number[] | null {
+  try {
+    const manifest = parseJson(text) as JsonObject
+    return Array.isArray(manifest.groups) ? cellsOf(open, manifest).filter(differs).map((c) => lastOf(c).id) : null
+  } catch {
+    return null
+  }
+}
+
+const FIELD_NAMES: Record<string, string> = { description: '메모', 'checks.facts': '사실 점검', 'checks.metaphor': '은유 점검', include: '책에 넣음' }
+
+// 들이기 앞에서: 들이면 사라질 고침이 있으면 멈춘다 (force면 dropped로 닫고 넘어간다). 없으면 파일에 있는 것은 filed, 파일을 따른 것은 dropped로 닫는다
+// moved = 마지막으로 들인 뒤에 파일이 바뀌었다 — 그때는 터미널의 후보 길도 막혀 있어 권하지 않는다. writable = 적기가 되는 때다 (파일이 그대로거나 들인 자리가 같다) — 아니면 화면의 버튼 이름도 다르다
+export async function settleEdits(tx: Exec, bookId: string, manifest: JsonObject, { force, place, moved, writable }: { force: boolean; place: PlaceName; moved: boolean; writable: boolean }) {
   const open = await openEdits(tx, bookId)
   if (!open.length) return { filed: 0, dropped: 0 }
-  const latest = new Map<string, (typeof open)[number]>()
-  for (const e of open) latest.set(`${e.target}|${e.field}`, e)
-  const missing = [...latest.values()].filter((e) => JSON.stringify(fileValue(manifest, e.target, e.field) ?? null) !== JSON.stringify(e.after ?? null))
+  const cells = cellsOf(open, manifest)
+  const missing = cells.filter(differs)
   if (missing.length && !force) {
-    const list = missing.map((e) => `${e.target} ${e.field} = ${JSON.stringify(e.after)}`).join('\n  ')
-    const fields = [...new Set(missing.map((e) => e.field))].sort().join(' · ')
-    throw new ImportStop('edits', `화면에서 고친 것 가운데 파일에 없는 것이 ${missing.length}개 있어 멈췄다 (칸: ${fields}). 책 화면의 “고친 것을 파일에 적기”를 누르거나 거기서 버린다`, {
-      long: `파일에 아직 안 들어간 고침이 있어 들여오기를 멈춘다 (덮으면 사라짐):\n  ${list}\n→ 책 화면의 “고친 것을 파일에 적기”를 누른다${place === 'shelf' ? '' : `. 터미널로는 pnpm db:export ${bookId} --candidate 뒤 그 책 폴더에서 pnpm manifest:apply`}. 버리려면 --force`,
+    const list = missing.map((c) => `${c.target} ${c.field} = ${JSON.stringify(lastOf(c).after)}`).join('\n  ')
+    const fields = [...new Set(missing.map((c) => FIELD_NAMES[c.field] ?? c.field))].join(' · ')
+    const next = moved ? '파일도 그사이 바뀌었다. 책 화면을 열어 맨 위 안내의 버튼을 누른다' : `책 화면의 “고친 것을 파일에 적기”를 누른다${place === 'shelf' ? '' : `. 터미널로는 pnpm db:export ${bookId} --candidate 뒤 그 책 폴더에서 pnpm manifest:apply`}`
+    const why = `화면에서 고친 ${missing.length}칸(${fields})이 파일에 없어, 들이면 사라진다. 다음: “${writable ? '고친 것을 파일에 적기' : '다른 칸 보기'}”`
+    throw new ImportStop('edits', `들이지 않았다. 바뀐 것은 없다. ${why}`, {
+      after: why,
+      long: `파일에 아직 안 들어간 고침이 있어 들여오기를 멈춘다 (덮으면 사라짐):\n  ${list}\n→ ${next}. 버리려면 --force`,
     })
   }
-  // 칸마다: 파일에 들어간 칸의 고침들은 filed, 안 들어간 칸(force)의 고침들은 dropped
-  const lost = new Set(missing.map((e) => `${e.target}|${e.field}`))
   const now = new Date()
   let filed = 0
-  for (const e of open) {
-    const outcome = lost.has(`${e.target}|${e.field}`) ? 'dropped' : 'filed'
-    if (outcome === 'filed') filed++
-    await tx.update(edits).set({ settledAt: now, outcome }).where(eq(edits.id, e.id))
+  for (const c of cells) {
+    const outcome = c.answer === 'same' ? 'filed' : 'dropped'
+    if (outcome === 'filed') filed += c.edits.length
+    await tx.update(edits).set({ settledAt: now, outcome }).where(inArray(edits.id, c.edits.map((e) => e.id)))
   }
   return { filed, dropped: open.length - filed }
 }

@@ -93,7 +93,7 @@ export type HomeSource = {
   kind: HomeSourceKind
   ref: string // 사람이 읽는 출처 글 (화면에서 출처 글의 title)
   of?: string // table: 이 자료의 페르소나. 상황의 홈에서만, 그 상황의 draws 안의 것만 (docs/spec/spec-situations.md 5-4절 — 판정은 packages/db/src/home-bind.ts)
-  table?: string // table: DATA_TABLES의 이름 (schema:check가 확인) · file: 앱이 읽을 줄 아는 파일의 이름 (home-cards.ts ISSUE_TURNS · LOCAL_SERVICES — 없으면 안내 카드) · spec: 명세에 적힌 표 이름 (아직 없음)
+  table?: string // table: DATA_TABLES의 이름 (schema:check가 확인) · file: 앱이 읽을 줄 아는 파일의 이름 (home-cards.ts ISSUE_TURNS · NOW · LOCAL_SERVICES — 없으면 안내 카드) · spec: 명세에 적힌 표 이름 (아직 없음)
   order?: string[] // 줄 차례 (source.order와 같은 약속, '-'면 큰 것부터)
   filter?: HomeFilter[] // 모두 맞는 줄만
   to?: string // shortcut: 저장된 링크의 번호(link:40) 또는 이 페르소나의 화면 이름 그대로. 주소를 적는 칸은 없다

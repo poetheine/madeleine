@@ -57,8 +57,8 @@ export const DOCS_EDITION: DocsEdition = {
         first: 'Guide',
         side: 'Pages',
         outline: 'On this page',
-        note: 'The guide in the docs folder. Edit a file there and run pnpm build:docs',
-        help: { title: 'This screen', body: ['The guide from the docs folder, inside the same frame as the app. Search with ⌘K or Ctrl+K.', 'Switch language at the top right. Home at the bottom left goes back to the app.'] },
+        note: 'The guide in the docs/madeleine folder. Edit a file there and run pnpm build:docs',
+        help: { title: 'This screen', body: ['The guide from the docs/madeleine folder, inside the same frame as the app. Search with ⌘K or Ctrl+K.', 'Switch language at the top right. Home at the bottom left goes back to the app.'] },
         noPage: '',
         top: [
           { key: 'index', to: '', end: true, label: 'Start here', icon: 'book' },
@@ -81,8 +81,8 @@ export const DOCS_EDITION: DocsEdition = {
         first: '안내',
         side: '안내 목록',
         outline: '이 쪽에서',
-        note: 'docs 폴더의 안내 글. 거기서 고치고 pnpm docs를 친다',
-        help: { title: '이 화면', body: ['docs 폴더의 안내 글을 앱과 같은 틀 안에 보인다. ⌘K나 Ctrl+K로 찾는다.', '오른쪽 위에서 언어를 바꾼다. 왼쪽 아래 홈은 앱으로 돌아간다.'] },
+        note: 'docs/madeleine 폴더의 안내 글. 거기서 고치고 pnpm build:docs를 친다',
+        help: { title: '이 화면', body: ['docs/madeleine 폴더의 안내 글을 앱과 같은 틀 안에 보인다. ⌘K나 Ctrl+K로 찾는다.', '오른쪽 위에서 언어를 바꾼다. 왼쪽 아래 홈은 앱으로 돌아간다.'] },
         noPage: '',
         top: [
           { key: 'index', to: '', end: true, label: '처음 쪽', icon: 'book' },

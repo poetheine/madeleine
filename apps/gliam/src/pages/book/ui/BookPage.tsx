@@ -219,7 +219,7 @@ export function BookPage() {
         <p className="muted">
           {book?.manifest ? (
             <>
-              매니페스트를 아직 DB로 들여오지 않았다 → <HowToImport shownId={shownId} />
+              매니페스트를 아직 DB로 들여오지 않았다 → <HowToImport />
             </>
           ) : (
             <>
@@ -238,7 +238,7 @@ export function BookPage() {
               const columns = columnsFor(bookId, data.groups.flatMap((g) => g.posts))
               return (
                 <>
-                  {book && <BookNotices book={book} shownId={shownId} />}
+                  {book && <BookNotices book={book} />}
                   <p className="muted">
                     {data.credit && <>{data.credit} · </>}
                     {data.description}

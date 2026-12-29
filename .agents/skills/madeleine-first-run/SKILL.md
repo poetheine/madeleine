@@ -25,14 +25,14 @@ It is ready when it prints an address. The first start also builds the screens a
 
 The messages are in Korean, as UTF-8. If they look garbled on Windows, the reading went wrong, not the app. Read the output again as UTF-8, for example with `Get-Content -Encoding UTF8`.
 
-If it stops instead, read the message. `docs/faq.md` lists the messages with what to do. Two things never to do:
+If it stops instead, read the message. `docs/madeleine/faq.md` lists the messages with what to do. Two things never to do:
 
 - Do not delete or rename `~/.madeleine`, or any `db.lock` file, to get past an error. If the message says that another program's folder is there, show the person the two choices in the FAQ and let them do it.
 - Do not stop a program you did not start. If the port is taken, say which port, and offer to change it in `~/.madeleine/config.json` instead. Keep the other fields in that file, and say first that unfinished text and memos still waiting in the browser do not follow to the new address.
 
 ## 4. The first five minutes
 
-Ask the person to open the address. Then suggest one step: paste a web address they want to see again into the memo box, and press `링크로 저장` (save as link). `docs/get-started.md` has the rest.
+Ask the person to open the address. Then suggest one step: paste a web address they want to see again into the memo box, and press `링크로 저장` (save as link). `docs/madeleine/get-started.md` has the rest.
 
 Do not save anything for them unless they ask. The example button `예시로 채운 홈 보기` only shows a sample and saves nothing.
 

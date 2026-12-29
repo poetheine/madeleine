@@ -7,17 +7,18 @@ import { hint, quote, tooMany, unknownKeys } from './unknown-keys.ts'
 // ── 카드 꼴의 칸 — 여기 한 곳에만 (새 9-1 · 잰 근거는 새 9-2). 파일 검사 · 화면 격자 · 안내문이 이 표를 읽는다 ──
 // min = 이보다 작아지지 않는다 · start = 처음 놓을 때의 크기. 최대는 모든 꼴이 폭 GRID_COLS · 높이 MAX_H
 export const GRID_COLS = 12
-export const MAX_H = 10
+export const MAX_H = 20
 export const CARD_SHAPES = {
   shortcut: { name: '바로가기', min: { w: 1, h: 1 }, start: { w: 2, h: 1 } }, // source.kind: "shortcut". 폭이 모양을 정한다 — 1이면 아이콘만, 2부터 이름과 갈 곳 (새 9-10)
   count: { name: '세기', min: { w: 2, h: 2 }, start: { w: 3, h: 2 } }, // source.show: "count"
   rows: { name: '줄', min: { w: 3, h: 2 }, start: { w: 6, h: 3 } },
   turns: { name: '내 차례', min: { w: 3, h: 2 }, start: { w: 6, h: 7 } }, // source.kind: "file" + table: ISSUE_TURNS. 막대와 목록 (docs/plan/plan-issue-turn-card.md 5-3)
+  now: { name: '지금', min: { w: 3, h: 2 }, start: { w: 6, h: 8 } }, // source.kind: "file" + table: NOW. 칸 셋이 가득 차도(5 · 5 · 3) 셋째 칸까지 보이는 높이 (이슈 #243, docs/spec/spec-now-card.md)
   services: { name: '내 로컬 서비스', min: { w: 3, h: 2 }, start: { w: 6, h: 5 } }, // source.kind: "file" + table: LOCAL_SERVICES (이슈 #151)
   document: { name: '문서', min: { w: 3, h: 2 }, start: { w: 6, h: 4 } }, // source.kind: "document". 자료 폴더의 마크다운 문서 하나를 읽기만 (docs/spec/spec-document-card.md)
   heading: { name: '구분 제목', min: { w: 2, h: 1 }, start: { w: 12, h: 1 } }, // source.kind: "heading". 자료도 갈 곳도 없는 글 한 줄 (새 9-10)
   notice: { name: '안내', min: { w: 3, h: 2 }, start: { w: 3, h: 2 } },
-  memo: { name: '메모', min: { w: 5, h: 6 }, start: { w: 6, h: 6 } }, // 왼쪽 맨 위 고정 — 카드로 선언하지 않고, 크기만 layout에 MEMO_ID로 적는다
+  memo: { name: '메모', min: { w: 3, h: 6 }, start: { w: 6, h: 6 } }, // 왼쪽 맨 위 고정 — 카드로 선언하지 않고, 크기만 layout에 MEMO_ID로 적는다
 } as const
 export type CardShape = keyof typeof CARD_SHAPES
 // ── 격자 (파일의 grid) ── 기준 칸 = 12칸 격자의 한 칸. 위의 표와 저장소의 기본 배치는 늘 기준 칸의 수다.
@@ -63,7 +64,7 @@ export const MEMO_ID = 'memo' // layout에서만 쓰는 이름 — 카드의 id�
 export function shapeOf({ source: s }: Pick<HomeSection, 'source'>): CardShape {
   if (s.kind === 'shortcut' || s.kind === 'heading' || s.kind === 'document') return s.kind
   if (s.kind === 'table') return s.show === 'count' ? 'count' : 'rows'
-  return turnsRepoOf(s) ? 'turns' : isLocalServices(s) ? 'services' : 'notice'
+  return turnsRepoOf(s) ? 'turns' : isNow(s) ? 'now' : isLocalServices(s) ? 'services' : 'notice'
 }
 // 앱이 읽을 줄 아는 파일 (source.kind: "file"의 table에 적는 이름) → 어느 저장소의 사본인가. 답 · 확인을 기다리는 이슈뿐이고 CEO 홈에서만 (이슈 #148 · #150)
 // 낱말은 apps/core-api/src/issue-turns/shape.ts TURN_REPOS와 짝. 모르는 이름은 안내 카드로 그린다 → 이름을 더해도 옛 화면 · 옛 API의 홈이 깨지지 않는다
@@ -72,9 +73,12 @@ export const turnsRepoOf = (s: { kind?: unknown; table?: unknown }) => (s.kind =
 // 내 로컬 서비스의 켜짐 · 꺼짐 (이슈 #151). 파일이 아니라 API의 좁은 길에서 오지만, 새 kind를 쓰면 옛 API가 홈을 통째로 거절하므로 같은 꼴로 적는다. 표 portal.local_services는 닫힌 자료 그대로다
 export const LOCAL_SERVICES = 'local-services'
 export const isLocalServices = (s: { kind?: unknown; table?: unknown }) => s.kind === 'file' && s.table === LOCAL_SERVICES
+// 에이전트가 적어 둔 "지금" (이슈 #243). 공개판에는 없다. 켜 둔 홈의 알림(home)이 오면 이 이름으로 카드를 다시 읽게 한다
+export const NOW = 'now'
+export const isNow = (s: { kind?: unknown; table?: unknown }) => s.kind === 'file' && s.table === NOW
 // 앱이 자료를 읽어 그리는 file 카드 (나머지 file은 안내 카드) — 이 페르소나의 홈에서만
 export const FILE_CARDS_PERSONA = 'ceo'
-export const isFileCard = (s: { kind?: unknown; table?: unknown }) => turnsRepoOf(s) !== undefined || isLocalServices(s)
+export const isFileCard = (s: { kind?: unknown; table?: unknown }) => turnsRepoOf(s) !== undefined || isNow(s) || isLocalServices(s)
 
 export const HOME_FILE_KEYS = ['$schema', 'persona', 'cards', 'hidden', 'grid', 'layout', 'note'] as const
 // 파일 전체의 한도: problems = 화면에 싣는 까닭의 수 (schema:check는 모두 출력한다)

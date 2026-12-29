@@ -248,6 +248,15 @@ describe('읽는 중 · 못 읽음 · 없음 (PC10)', () => {
     const box = await open(`/cns/${GONE}/links`)
     await settle(() => box.textContent!.includes('없는 페르소나다'))
     expect([drawn, held()]).toEqual([[], ['ceo', 'ceo']])
+    // 지운 것이면 되돌릴 자리로 — 이 안내로 돌아오지 않게 있는 페르소나의 앞머리로 간다 (#248)
+    expect([...box.querySelectorAll('.notice__actions a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([['페르소나 관리', `${PERSONAS[0].base}/personas`], ['홈으로', '/']])
+    expect([box.querySelector('.notice__why')!.textContent!.includes('되돌릴 수 있다'), box.textContent!.includes(GONE)]).toEqual([true, false])
+    hold(GONE) // 이 탭의 지금 페르소나가 바로 그 지운 것일 때
+    const again = await open(`/cns/${GONE}`)
+    await settle(() => again.querySelector('.notice__actions a') !== null)
+    flushSync(() => again.querySelector<HTMLElement>('.notice__actions a')!.click())
+    await settle(() => where === `${PERSONAS[0].base}/personas` && !again.querySelector('[data-notice=my-persona-missing]')) // 주소가 먼저 바뀌고 화면이 뒤따른다
+    expect([where, again.querySelector('[data-notice=my-persona-missing]')]).toEqual([`${PERSONAS[0].base}/personas`, null])
     hold(GONE)
     await open('/')
     await settle(() => where !== '/')

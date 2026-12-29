@@ -68,6 +68,7 @@ export type Edit = {
   after: unknown
   settledAt: string | null
   outcome: 'filed' | 'dropped' | null
+  differs?: true // 파일과 다른 칸의 마지막 고침 (서버가 가른다, 이슈 #247)
 }
 
 // 글 화면 주소: <작가 앞머리>/books/<책>/posts/<출처>/<그 출처의 번호>

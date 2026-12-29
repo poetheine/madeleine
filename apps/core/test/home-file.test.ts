@@ -455,8 +455,8 @@ describe('layout — 모양만 본다', () => {
 describe('카드 꼴의 칸 (새 9-2)', () => {
   it('최소 · 처음 크기', () => {
     const at = (k: 'min' | 'start') => Object.values(CARD_SHAPES).map((s) => `${s[k].w}×${s[k].h}`)
-    expect(at('min')).toEqual(['1×1', '2×2', '3×2', '3×2', '3×2', '3×2', '2×1', '3×2', '5×6'])
-    expect(at('start')).toEqual(['2×1', '3×2', '6×3', '6×7', '6×5', '6×4', '12×1', '3×2', '6×6'])
+    expect(at('min')).toEqual(['1×1', '2×2', '3×2', '3×2', '3×2', '3×2', '3×2', '2×1', '3×2', '3×6'])
+    expect(at('start')).toEqual(['2×1', '3×2', '6×3', '6×7', '6×8', '6×5', '6×4', '12×1', '3×2', '6×6'])
     expect(schema.$defs.box.description).toContain(`폭은 ${GRID_COLS}까지, 높이는 ${MAX_H}까지`)
   })
 })
@@ -651,8 +651,8 @@ describe('바로가기의 그림과 색 · 메모의 크기 (조각 4)', () => {
   })
   it('메모는 왼쪽 맨 위에서 크기만 — 카드의 id로는 쓰지 못한다', () => {
     const box = (memo: unknown) => merge({ persona: 'ceo', layout: { memo } })
-    expect([box([0, 0, 5, 7]).problems, box([0, 0, 5, 7]).home.layout]).toEqual([[], { memo: [0, 0, 5, 7] }])
-    for (const b of [[1, 0, 6, 6], [0, 2, 6, 6], [0, 0, 4, 6]]) expect([b, box(b).problems.length, box(b).home.layout]).toEqual([b, 1, undefined])
+    expect([box([0, 0, 3, 7]).problems, box([0, 0, 3, 7]).home.layout]).toEqual([[], { memo: [0, 0, 3, 7] }])
+    for (const b of [[1, 0, 6, 6], [0, 2, 6, 6], [0, 0, 2, 6]]) expect([b, box(b).problems.length, box(b).home.layout]).toEqual([b, 1, undefined])
     expect(merge(mine(links({ id: 'memo' }))).problems.join()).toContain('메모 자리의 이름')
     expect(merge({ persona: 'ceo', hidden: ['memo'] }).problems.length).toBe(1)
   })

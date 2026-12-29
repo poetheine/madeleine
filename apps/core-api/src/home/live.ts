@@ -1,5 +1,5 @@
 // 켜 둔 홈에 새 카드가 저절로 (이슈 #234, docs/spec/spec-home-live.md 3 · 4절, docs/security/security-home-live.md HL1 ~ HL5): 홈의 자료가 바뀌었다고 화면에 알리기만 한다.
-//   GET /api/home/stream (SSE) — home {} = 카드 파일 · 확인 사본 · 상황 파일이 바뀜 · rows {"tables":[…]} = 그 DB 표의 줄이 바뀜 · sessions {} = 세션의 상태를 다시 물을 때(커맨드 센터, #111 걸음 7). 싣는 것은 이것이 전부다: 이름 · id · 경로 · 때 · 지문을 싣지 않는다.
+//   GET /api/home/stream (SSE) — home {} = 카드 파일 · 확인 사본 · 상황 파일 · "지금" 파일(#243)이 바뀜 · rows {"tables":[…]} = 그 DB 표의 줄이 바뀜 · sessions {} = 세션의 상태를 다시 물을 때(커맨드 센터, #111 걸음 7). 싣는 것은 이것이 전부다: 이름 · id · 경로 · 때 · 지문을 싣지 않는다.
 //   싣는 것을 늘리면 "열린 연결은 열쇠를 다시 보지 않아도 된다"는 판단이 무효가 된다 (같은 문서 3절의 3)
 // 파일은 듣는 화면이 있을 때만 1초마다 이름 · 때 · 크기 · 번호를 본다. 열지도 만들지도 않고, 던지지도 터미널에 남기지도 않는다 — 여기서 잡지 않은 오류는 API를 끈다 (HL4)
 import { lstat, readdir } from 'node:fs/promises'
@@ -61,16 +61,15 @@ const missing = (where: string) => (e: unknown): string[] => {
   const code = (e as NodeJS.ErrnoException | undefined)?.code
   return code === 'ENOENT' ? [] : [`${where} ${code}`]
 }
-async function look(folders: readonly (string | null)[], fs: LookFs): Promise<string[]> {
+async function look(folders: readonly (string | null)[], single: readonly (string | null)[], fs: LookFs): Promise<string[]> {
+  const one = (file: string, word: string) =>
+    fs.lstat(file).then((s) => (s.isFile() ? [`${word} ${s.mtimeMs} ${s.size} ${s.ino}`] : [])).catch(missing(word))
   const each = folders.map(async (dir, i) => {
     if (dir === null) return []
     const names = (await fs.readdir(dir)).filter(isHomeName).sort().slice(0, NAMES_MAX)
-    const files = names.map(async (name) => {
-      const s = await fs.lstat(at(dir, name))
-      return s.isFile() ? [`${i} ${name} ${s.mtimeMs} ${s.size} ${s.ino}`] : []
-    })
-    return (await Promise.all(files.map((f, n) => f.catch(missing(`${i} ${names[n]}`))))).flat()
+    return (await Promise.all(names.map((name) => one(at(dir, name), `${i} ${name}`)))).flat()
   })
+  each.push(...single.map(async (file, i) => (file === null ? [] : one(file, `파일 ${i}`))))
   return (await Promise.all(each.map((f, i) => f.catch(missing(`${i}`))))).flat()
 }
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i])
@@ -78,9 +77,9 @@ const same = (a: readonly string[], b: readonly string[]) => a.length === b.leng
 // 듣는 화면 하나. 밀린 알림은 "홈" · "세션"과 표의 집합뿐이라 쌓이지 않는다 (HL5)
 type Ear = { home: boolean; sessions: boolean; rows: Set<RowTable>; wake: () => void }
 
-// foldersOf = 볼 폴더들 (바퀴마다 다시 묻는다). 기본 자리를 여기서 고르지 않는다
+// foldersOf = 볼 폴더들 · filesOf = 따로 볼 파일들 (바퀴마다 다시 묻는다). 기본 자리를 여기서 고르지 않는다
 // sessions = 세션의 상태를 다시 물을 때인가 (묶음이 답한다). start = 듣기 시작하고 처음 묻는다. 파일을 보는 바퀴와 따로 돌아 서로 막지 않는다
-export function homeLive(foldersOf: () => readonly (string | null)[], fs: LookFs = { readdir, lstat }, sessions?: (start: boolean) => Promise<boolean>) {
+export function homeLive(foldersOf: () => readonly (string | null)[], fs: LookFs = { readdir, lstat }, sessions?: (start: boolean) => Promise<boolean>, filesOf: () => readonly (string | null)[] = () => []) {
   const ears = new Set<Ear>()
   let timer: NodeJS.Timeout | undefined
   let looking = false
@@ -139,7 +138,7 @@ export function homeLive(foldersOf: () => readonly (string | null)[], fs: LookFs
     void askSessions()
     let wait = LOOK_MS
     try {
-      wait = judge(await look(foldersOf(), fs))
+      wait = judge(await look(foldersOf(), filesOf(), fs))
     } catch {
       // 다음 바퀴에 다시 본다
     }

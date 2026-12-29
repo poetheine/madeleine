@@ -26,17 +26,18 @@ export function useTexts(work: string, keys: string[]): Texts {
 }
 
 // 고른 판 하나만 받는다. 바꾸거나 떠나면 요청을 끊고 blob: 주소를 바로 거둔다 (docs/security/security-gliam-works.md GW11)
-export function useShown(work: string, take: string | undefined): { shown: Shown; onBad: () => void } {
-  const [got, setGot] = useState<Shown & { take?: string }>({ src: null, bad: false })
+// 받은 Blob은 어디에도 들고 있지 않는다 — 주소만 든다. 큰 것은 브라우저의 디스크에 쌓이고, 주소와 객체를 모두 놓아야 치워진다 (GW16). at = 받은 파일의 때
+export function useShown(work: string, take: string | undefined): { shown: Shown; at?: number; onBad: () => void } {
+  const [got, setGot] = useState<Shown & { take?: string; at?: number }>({ src: null, bad: false })
   useEffect(() => {
     if (take === undefined) return
     const stop = new AbortController()
     let src = ''
     getTakeFile(work, take, stop.signal).then(
-      (blob) => {
+      ({ blob, at }) => {
         if (stop.signal.aborted) return
         src = URL.createObjectURL(blob)
-        setGot({ take, src, bad: false })
+        setGot({ take, src, bad: false, at })
       },
       () => stop.signal.aborted || setGot({ take, src: null, bad: true }),
     )
@@ -47,5 +48,6 @@ export function useShown(work: string, take: string | undefined): { shown: Shown
     }
   }, [work, take])
   const onBad = useCallback(() => setGot((g) => ({ ...g, src: null, bad: true })), [])
-  return { shown: got.take === take ? got : { src: null, bad: false }, onBad }
+  const mine = got.take === take
+  return { shown: mine ? got : { src: null, bad: false }, at: mine ? got.at : undefined, onBad }
 }

@@ -5,7 +5,7 @@ import { asc, eq, sql } from 'drizzle-orm'
 import { checkManifest, ImportStop, MANIFEST_MAX } from './book-check.ts'
 import type { BookPlaces } from './book-places.ts'
 import type { Db } from './client.ts'
-import { settleEdits, stopOnClash } from './edit.ts'
+import { openEdits, settleEdits, stopOnClash, waitingIn, type Edit } from './edit.ts'
 import { books, groups, manifests, posts } from './schema.ts'
 import { hashOf, manifestPath, readBookFile, readBooksToChange, readSource, toFileText, type BookAt, type BookFileRefusal, type Json, type JsonObject } from './writing.ts'
 
@@ -58,6 +58,20 @@ const asArray = (v: Json | undefined): Json[] => (Array.isArray(v) ? v : [])
 
 export type ImportResult = { book: string; groups: number; posts: number; hash: string; filed: number; dropped: number }
 
+// 들인 자리의 표시 (docs/security/security-book-drift.md BD5): 들인 매니페스트의 실제 경로를 줄인 것 — 경로에는 계정 이름이 들어 있다.
+// extra에만 두고 keys에는 더하지 않아 파일로 나가지 않는다. 파일에 같은 이름의 칸이 있으면 그것은 우리 표시가 아니다 → 모름(null)
+const FROM = 'madeleine:from'
+export function importedFrom({ keys, extra }: { keys: string[]; extra: Record<string, unknown> | null }): string | null {
+  const mark = keys.includes(FROM) ? null : extra?.[FROM]
+  return typeof mark === 'string' ? mark : null
+}
+
+// 들인 자리가 지금의 파일과 같은가 (docs/security/security-book-drift.md BD6). file = 실제 경로. unknown = 표시가 생기기 전에 들였다
+export type Seat = 'same' | 'other' | 'unknown'
+export function seatOf(mark: string | null, file: string): Seat {
+  return mark === null ? 'unknown' : mark === hashOf(file) ? 'same' : 'other'
+}
+
 const POSTS_AT_ONCE = 1000 // 한 문장이 받는 값은 65,534개까지다 (글 한 줄에 스무 개쯤)
 
 const FILE_WHY: Record<BookFileRefusal, string> = {
@@ -86,14 +100,18 @@ export async function importBook(db: Db, bookId: string, places: BookPlaces, { f
   let settled = { filed: 0, dropped: 0 }
   await db.transaction(async (tx) => {
     if (clash && !force) await stopOnClash(tx, bookId)
-    settled = await settleEdits(tx, bookId, manifest, force, place)
+    const [was] = await tx.select({ hash: manifests.sourceHash, keys: manifests.keys, extra: manifests.extra }).from(manifests).where(eq(manifests.bookId, bookId))
+    const moved = !!was && was.hash !== hash
+    settled = await settleEdits(tx, bookId, manifest, { force, place, moved, writable: !moved || seatOf(importedFrom(was), source.file) === 'same' })
     const row = { ...toRow(entry, BOOK_FIELDS), position } as typeof books.$inferInsert
     await tx.insert(books).values(row).onConflictDoUpdate({ target: books.id, set: row })
 
     // 그 책의 매니페스트: 지우고 다시
     await tx.delete(manifests).where(eq(manifests.bookId, bookId))
     await tx.delete(groups).where(eq(groups.bookId, bookId)) // 글은 cascade
-    await tx.insert(manifests).values({ ...toRow(manifest, MANIFEST_FIELDS, ['groups']), bookId, sourceHash: hash } as typeof manifests.$inferInsert)
+    const top = toRow(manifest, MANIFEST_FIELDS, ['groups'])
+    const extra = Object.hasOwn(manifest, FROM) ? top.extra : { ...top.extra, [FROM]: hashOf(source.file) }
+    await tx.insert(manifests).values({ ...top, extra, bookId, sourceHash: hash } as typeof manifests.$inferInsert)
 
     for (const [gi, g] of asArray(manifest.groups).entries()) {
       const group = asObject(g)
@@ -122,14 +140,18 @@ export async function importBook(db: Db, bookId: string, places: BookPlaces, { f
 }
 
 // DB → 후보 파일 (매니페스트 옆의 desk/collect/manifest.candidate.json). 원고 폴더에 쓰는 유일한 길 (spec-gliam-forms 6절)이라 터미널에서만 부른다 — API에서 부르지 않는다 (FB1)
-// 파일이 들여온 뒤에 바뀌었으면 멈춘다: 후보가 파일의 새 내용을 되돌리게 되니까 (먼저 db:import)
+// 파일이 들여온 뒤에 바뀌었으면 멈춘다: 후보가 파일의 새 내용을 되돌리게 되니까 (먼저 db:import. 그것도 멈출 때면 책 화면을 가리킨다)
 export async function exportCandidate(db: Db, bookId: string, places: BookPlaces) {
   const entry = readBooksToChange(places).books.find((b) => b.row.id === bookId)
   const file = entry ? manifestPath(entry.row, entry.dir) : null
   if (!file) throw new Error(`${bookId}에는 매니페스트 파일이 없다`)
   const [m] = await db.select({ sourceHash: manifests.sourceHash }).from(manifests).where(eq(manifests.bookId, bookId))
   if (!m) throw new Error(`DB에 ${bookId}의 매니페스트가 없다 → pnpm db:import ${bookId}`)
-  if (hashOf(readSource(file).text) !== m.sourceHash) throw new Error(`${bookId}의 매니페스트 파일이 들여온 뒤에 바뀌었다 → 먼저 pnpm db:import ${bookId}`)
+  const { text } = readSource(file)
+  if (hashOf(text) !== m.sourceHash) {
+    const left = waitingIn(text, await openEdits(db, bookId))
+    throw new Error(`${bookId}의 매니페스트 파일이 들여온 뒤에 바뀌었다${left?.length ? '. 화면에서 고친 것도 남아 있다 → 책 화면을 열어 맨 위 안내의 버튼을 누른다' : ` → 먼저 pnpm db:import ${bookId}`}`)
+  }
   const dir = path.join(path.dirname(file), 'desk', 'collect')
   if (!existsSync(dir)) throw new Error(`후보 자리가 없다: ${dir}`)
   const out = path.join(dir, 'manifest.candidate.json')
@@ -170,15 +192,18 @@ export async function exportManifest(db: Db, bookId: string) {
 }
 
 // 책마다 DB 사본의 상태: 들여온 시각 · 파일과 같은지 · 세트를 쓰지 않는다고 적었는지(맨 위 칸 "set": false — 다른 값은 없는 것과 같다, 이슈 #218)
-export async function manifestStates(db: Db, list: BookAt[]) {
-  const rows = await db.select({ bookId: manifests.bookId, importedAt: manifests.importedAt, sourceHash: manifests.sourceHash, noSet: sql<boolean | null>`(${manifests.extra} -> 'set')::text = 'false'` }).from(manifests)
-  const states: Record<string, { importedAt: string; fresh: boolean; hash: string; noSet?: true }> = {}
+// open(책마다 안 들어간 고침)을 주면 다른 칸의 번호(waiting)도: 고침이 있는 책만, 지문을 낸 그 글을 푼다. 못 읽었거나 같은 id가 둘이면 null (security-book-drift.md BD3)
+export async function manifestStates(db: Db, list: BookAt[], open?: Map<string, Edit[]>) {
+  const rows = await db.select({ bookId: manifests.bookId, importedAt: manifests.importedAt, sourceHash: manifests.sourceHash, keys: manifests.keys, extra: manifests.extra, noSet: sql<boolean | null>`(${manifests.extra} -> 'set')::text = 'false'` }).from(manifests)
+  const states: Record<string, { importedAt: string; fresh: boolean; hash: string; from: string | null; seat: Seat; noSet?: true; waiting?: number[] | null }> = {}
   for (const r of rows) {
-    // 풀지 않고 지문만 견준다 — 손으로 고치다 틀린 파일 하나에 책 목록 전체가 서지 않게
+    // 고침이 없으면 풀지 않고 지문만 견준다 — 손으로 고치다 틀린 파일 하나에 책 목록 전체가 서지 않게
     const book = list.find((b) => b.row.id === r.bookId)
     if (!book) continue // 목록에서 뺐거나 지금 읽는 폴더에 없는 책 — 사본은 남아 있다
     const file = readBookFile(r.bookId, book.row.manifest, MANIFEST_MAX, book.dir)
-    states[r.bookId] = { importedAt: r.importedAt.toISOString(), fresh: file.ok && hashOf(file.text) === r.sourceHash, hash: r.sourceHash, ...(r.noSet && { noSet: true as const }) }
+    const mine = open?.get(r.bookId) ?? []
+    const waiting = !mine.length ? [] : file.ok && !book.clash ? waitingIn(file.text, mine) : null
+    states[r.bookId] = { importedAt: r.importedAt.toISOString(), fresh: file.ok && hashOf(file.text) === r.sourceHash, hash: r.sourceHash, from: importedFrom(r), seat: file.ok ? seatOf(importedFrom(r), file.file) : 'unknown', ...(r.noSet && { noSet: true as const }), ...(open && { waiting }) }
   }
   return states
 }

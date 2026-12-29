@@ -21,4 +21,4 @@ export function momentsOf(work: OpenWork, texts: Texts): Moment[] {
   }))
 }
 export const takesOf = (work: OpenWork): Take[] =>
-  work.takes.map(({ id, title, kind, fps, ask, file }) => ({ id, title, kind, fps: fps ?? FPS, ...(ask && { mark: '작가 차례' }), ...(!file && { missing: true }) }))
+  work.takes.map(({ id, title, kind, fps, ask, file, big }) => ({ id, title, kind, fps: fps ?? FPS, ...(ask && { mark: '작가 차례' }), ...(!file && { shut: big ? '너무 커서 열지 않음' : '파일 없음' }) }))

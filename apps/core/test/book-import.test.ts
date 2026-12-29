@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { sql } from '../../../packages/db/node_modules/drizzle-orm/index.js'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { ImportStop, MANIFEST_MAX } from '../../../packages/db/src/book-check'
-import { pendingCounts, updatePost } from '../../../packages/db/src/edit'
+import { openByBook, updatePost } from '../../../packages/db/src/edit'
 import { exportBook, exportManifest, importBook, manifestStates, roundtripOf } from '../../../packages/db/src/manifest'
 import { hashOf, readBooks } from '../../../packages/db/src/writing'
 import { LABS, openLab, TAGS, type LabDb } from './db-lab'
@@ -65,7 +65,7 @@ describe.each(LABS)('$name', (lab) => {
       for (const rows of [[line('a')], [line('a'), line('b2')]]) {
         list(...rows)
         await take('a', force)
-        expect([await exportBook(db(), 'b'), await exportManifest(db(), 'b'), await pendingCounts(db())]).toEqual([...copy, { b: 1 }])
+        expect([await exportBook(db(), 'b'), await exportManifest(db(), 'b'), [...(await openByBook(db()))].map(([id, open]) => [id, open.length])]).toEqual([...copy, [['b', 1]]])
       }
       // 빠진 책은 목록의 상태에 나오지 않는다
       expect(Object.keys(await seen())).toEqual(['a'])
@@ -73,7 +73,7 @@ describe.each(LABS)('$name', (lab) => {
     it('이 책의 안 들어간 고침: 멈추고, 화면에 낼 글에는 개수와 칸 이름만. 파일에 적으면 들어간다', async () => {
       await updatePost(db(), 'a', 'a-1', { description: SECRET, checks: { facts: 'agree' } })
       const e = await stopped('a')
-      expect([e.why, e.message.includes('2개'), e.message.includes('checks.facts · description'), e.message.includes(SECRET), e.long!.includes(SECRET), e.long!.includes('--candidate')]).toEqual(['edits', true, true, false, true, true])
+      expect([e.why, e.message.includes('2칸'), e.message.includes('메모 · 사실 점검'), e.message.includes(SECRET), e.long!.includes(SECRET), e.long!.includes('--candidate')]).toEqual(['edits', true, true, false, true, true])
       put('a', { ...manifest('a-1'), groups: [{ title: '하나', kind: 'magazine', slug: 'one', url: null, include: true, posts: [post('a-1', { description: SECRET, checks: { facts: 'agree', metaphor: null } })] }] })
       expect(await take('a')).toMatchObject({ filed: 2, dropped: 0 })
     })

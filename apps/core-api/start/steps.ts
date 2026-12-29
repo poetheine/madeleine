@@ -46,6 +46,7 @@ export async function docsStep({ say, stopping, root = ROOT }: { say: Say; stopp
   const { builtKey, filePrint, folderState, liveOf, makeDocs, DIST } = await import('../../docs-server/make.ts')
   const { SITES } = await import('../../docs-server/sites.ts')
   const site = SITES[0]
+  if (!existsSync(join(root, site.src))) return 'none' // 안내 글을 지운 판
   const dist = join(root, DIST)
   const had = existsSync(join(liveOf(dist, site), 'index.html'))
   const print = filePrint(root, site)
@@ -64,7 +65,7 @@ export async function docsStep({ say, stopping, root = ROOT }: { say: Say; stopp
       dist,
       look: () => {
         const { committed, skip, skipDirs, links, brackets } = folderState(join(root, site.src))
-        if (links || brackets) say(`  docs 안의 ${[links && `고리 ${links}개`, brackets && `대괄호 이름의 글 ${brackets}개`].filter(Boolean).join(' · ')}는 싣지 않는다`)
+        if (links || brackets) say(`  ${site.src} 안의 ${[links && `고리 ${links}개`, brackets && `대괄호 이름의 글 ${brackets}개`].filter(Boolean).join(' · ')}는 싣지 않는다`)
         return { committed, skip, skipDirs, note: { key: print } }
       },
       // 짓는 사이에 글을 고쳤으면 지은 것은 싣되, 다음 켜기가 다시 짓게 지문을 비운다

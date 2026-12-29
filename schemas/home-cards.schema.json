@@ -202,7 +202,7 @@
             "heading",
             "document"
           ],
-          "description": "table = 자료를 이은 카드. document = 문서 카드: 자료 폴더의 마크다운 문서 하나(doc)를 읽기만 한다. shortcut = 바로가기: 누르면 to의 한 곳을 연다. heading = 구분 제목: 자료 없이 title만 보이는 글 한 줄, 누르는 자리가 아니다. 나머지는 줄이 없는 안내 카드: file = 이 PC의 파일(table에 \"issue-turns\"(제품) · \"issue-turns-company\"(회사)를 적으면 안내가 아니라 그 저장소에서 답 · 확인을 기다리는 이슈의 막대와 목록, \"local-services\"를 적으면 내 로컬 서비스의 켜짐 · 꺼짐) · spec = 아직 표가 없음 · external = 바깥 서비스"
+          "description": "table = 자료를 이은 카드. document = 문서 카드: 자료 폴더의 마크다운 문서 하나(doc)를 읽기만 한다. shortcut = 바로가기: 누르면 to의 한 곳을 연다. heading = 구분 제목: 자료 없이 title만 보이는 글 한 줄, 누르는 자리가 아니다. 나머지는 줄이 없는 안내 카드: file = 이 PC의 파일(table에 \"issue-turns\"(제품) · \"issue-turns-company\"(회사)를 적으면 안내가 아니라 그 저장소에서 답 · 확인을 기다리는 이슈의 막대와 목록, \"now\"를 적으면 에이전트가 적어 둔 지금 도는 일 · 다음 · 답하면 움직이는 것, \"local-services\"를 적으면 내 로컬 서비스의 켜짐 · 꺼짐) · spec = 아직 표가 없음 · external = 바깥 서비스"
         },
         "ref": {
           "type": "string",
@@ -216,7 +216,7 @@
         },
         "table": {
           "type": "string",
-          "description": "이을 자료의 이름. 그 페르소나에 자료를 그리는 화면이 있는 것만. kind file에는 \"issue-turns\" · \"issue-turns-company\" · \"local-services\"만(ceo만)"
+          "description": "이을 자료의 이름. 그 페르소나에 자료를 그리는 화면이 있는 것만. kind file에는 \"issue-turns\" · \"issue-turns-company\" · \"now\" · \"local-services\"만(ceo만)"
         },
         "order": {
           "type": "array",
@@ -280,7 +280,7 @@
       },
       "allOf": [
         {"if": {"properties": {"kind": {"enum": ["file", "spec", "external"]}}}, "then": {"required": ["ref"]}},
-        {"if": {"properties": {"kind": {"const": "file"}}}, "then": {"properties": {"table": {"enum": ["issue-turns", "issue-turns-company", "local-services"]}}}},
+        {"if": {"properties": {"kind": {"const": "file"}}}, "then": {"properties": {"table": {"enum": ["issue-turns", "issue-turns-company", "now", "local-services"]}}}},
         {"if": {"properties": {"kind": {"const": "shortcut"}}}, "then": {"required": ["to"], "properties": {"table": false, "order": false, "filter": false}}},
         {"if": {"properties": {"kind": {"const": "heading"}}}, "then": {"properties": {"table": false, "order": false, "filter": false}}},
         {"if": {"properties": {"kind": {"const": "document"}}}, "then": {"required": ["doc"], "properties": {"table": false, "order": false, "filter": false}}},
@@ -433,7 +433,7 @@
     },
     "box": {
       "type": "array",
-      "description": "[x, y, 폭, 높이] — 정수. x · y는 0부터, x + 폭은 12까지, 높이는 10까지. grid.cols가 24이면 모두 두 배(24 · 20까지). 카드 꼴마다 최소 칸은 schemas/home-cards.ts의 CARD_SHAPES",
+      "description": "[x, y, 폭, 높이] — 정수. x · y는 0부터, x + 폭은 12까지, 높이는 20까지. grid.cols가 24이면 모두 두 배(24 · 40까지). 카드 꼴마다 최소 칸은 schemas/home-cards.ts의 CARD_SHAPES",
       "minItems": 4,
       "maxItems": 4,
       "items": {

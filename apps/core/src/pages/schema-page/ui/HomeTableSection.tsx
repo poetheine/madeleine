@@ -4,7 +4,7 @@ import type { HomeRowShow, HomeSection, PageSchema } from '@schemas/page-schema'
 import { DATA_CHANGED, type Row } from '@/entities/page-data'
 import { ApiError, useFetch } from '@madeleine/foundry/api'
 import { formatKst, loremTitle, rngFor, useMock } from '@madeleine/foundry/lib'
-import { usePersona, usePersonas } from '@madeleine/foundry/persona'
+import { commonTo, usePersona, usePersonas } from '@madeleine/foundry/persona'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { countFor, sortByOptions, type HomeRowsState } from '@/widgets/persona-home'
 import { display, mockRow, useResolvedCells } from '@/widgets/schema-views'
@@ -84,6 +84,8 @@ export function HomeTableSection({ section, page, today, fit, show: draw }: Prop
     const { rows, counted, count, at } = state.data
     const options = Object.fromEntries(used.flatMap((c) => (Array.isArray(c.options) ? [[c.key, c.options.map((o) => o.value)]] : [])))
     const isLinks = source.table === 'portal.links'
+    // 상황의 홈의 키워드 줄: 그 키워드를 펼친 그 상황의 키워드 화면으로 (글로벌 검색과 같은 ?open=, #248). 갈무리 보기에는 고리가 없다
+    const board = persona.situation && source.table === 'portal.keywords' && seed === null ? commonTo(persona.base, 'keywords') : null
     const text = (row: Row, key: string) => {
       const cell = cells.find((c) => c.key === key)
       const v = row[key]
@@ -105,6 +107,7 @@ export function HomeTableSection({ section, page, today, fit, show: draw }: Prop
             label: show.label && text(row, show.label),
             text: text(row, show.text) || nameless || '(비어 있음)',
             ...(go && { go }),
+            ...(board && { to: `${board}?open=${row.id}` }),
             meta: [
               ...(show.counts ?? []).map((c, i) => `${c.label} ${countFor(row.id, c, counted[i].list, counted[i].alive)}`),
               ...(show.meta ?? []).filter((k) => !(go && k === 'url')).map((k) => text(row, k)),

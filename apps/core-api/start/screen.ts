@@ -4,6 +4,7 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, 
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { moveDir, removeAll } from '@madeleine/db/file-moves'
+import { markBuild } from '../src/api-behind.ts'
 import { startChild } from './child.ts'
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url))
@@ -68,12 +69,14 @@ export async function buildScreen(print: string, onChild: (c: ReturnType<typeof 
   const clean = () => removeAll(next)
   process.once('exit', clean) // 짓는 중에 끄면 아래의 finally까지 가지 못한다
   const lines: string[] = []
+  const marked = markBuild(SCREEN) // API가 뒤처졌는지 견줄 표시 (docs/spec/spec-api-behind.md)
   try {
     const child = startChild(BUILD, [next], { env: { NODE_ENV: 'production' }, say: (line) => void lines.push(line) }) // 개발 값이 남아 있으면 개발 화면이 묶음에 든다
     onChild(child)
     const code = await new Promise((done) => child.once('close', done))
     if (code !== 0) throw new Error(lines.slice(0, 30).join('\n') || '까닭 모름')
     await swapIn(next, SCREEN, print)
+    marked()
   } finally {
     clean()
     process.off('exit', clean)

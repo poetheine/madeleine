@@ -42,6 +42,7 @@ import {
 import { readEnv } from '@madeleine/db/env'
 import { jsonBody, READ, WRITE, type OpenPart, type Part, type PartSite, type Road, type WriteDoor } from '@madeleine/gate'
 import { Hono } from 'hono'
+import { BEHIND_HEADER, behindNow } from './api-behind.ts'
 import { withMoreTrash } from './common/trash.ts'
 import { mountCapture } from './capture.ts'
 import { mountCues } from './cues.ts'
@@ -107,6 +108,7 @@ app.use('*', async (c, next) => {
     if (!who) return c.body(JSON.stringify({ detail: KEY_REASON }), 401, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
     if (who.who === 'agent' && (origin !== undefined || secFetchSite !== undefined)) return c.json({ detail: AGENT_BROWSER_REASON }, 403)
     if (who.who === 'seat' && who.refresh) c.header('Set-Cookie', who.refresh)
+    if (behind) c.header(BEHIND_HEADER, behind()) // 화면보다 뒤처졌나 (api-behind.ts). 열쇠가 맞는 답에만
   }
   const door = assembly.doorOf(c)
   const denied = writeDenyReason(method, host, origin) ?? (door ? doorDenyReason(door, { method, secFetchSite, origin }) : readOnlyDenyReason(method))
@@ -139,7 +141,7 @@ const situationDraws: SituationDraws = { read: (id) => drawsNow().read(id), bad:
 const live = homeLive(() => {
   const home = myHome()
   return [home, home && join(home, CONFIRMED_DIR), ...[...opened.values()].map((p) => p.homeFolder?.() ?? null)]
-}, undefined, async (start) => (await Promise.all([...opened.values()].map((p) => p.sessionsChanged?.(start) ?? false))).includes(true))
+}, undefined, async (start) => (await Promise.all([...opened.values()].map((p) => p.sessionsChanged?.(start) ?? false))).includes(true), () => [...opened.values()].map((p) => p.homeFile?.() ?? null))
 // 묶음에 내려 주는 이 사이트의 이름. 사이트의 판정은 여기(origin.ts의 SITE) 한 곳 — 묶음은 이 값으로 제 스위치를 정한다 (작가 API의 세트 쓰기)
 const PART_SITE: PartSite = Object.freeze({
   id: SITE.id,
@@ -324,6 +326,7 @@ for (const [name, part] of parts) {
 app.notFound((c) => c.json({ detail: `없는 주소: ${c.req.path}` }, 404))
 app.onError(answerError)
 assembly.seal(KEYLESS)
+const behind = SITE.id === 'author' ? behindNow(BY_START ? 'start' : 'site') : null // 개발 사이트의 API는 파일이 바뀌면 스스로 다시 켜진다
 
 // 열쇠 파일을 맞추고 한 번 주소 하나를 만든다 (KEY10). 값은 pnpm start에 IPC로만 넘기고, 이 저장소에서는 이 터미널에 한 줄만
 // 폴더 · 파일을 만들지 못하면(권한 등) 포트를 열기 전에 DB를 닫고 까닭 한 줄로 끝난다. 고리 · 폴더 아님은 key-site.ts가 DB를 열기 전에 이미 멈췄다

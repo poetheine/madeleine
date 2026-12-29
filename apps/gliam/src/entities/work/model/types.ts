@@ -1,4 +1,4 @@
-// GET /api/works · /api/works/<작품>의 답 (apps/gliam/api/works/read.ts). 이름은 늘 폴더 이름이고, 파일의 경로는 오지 않는다
+// GET /api/works · /api/works?list · /api/works/<작품>의 답 (apps/gliam/api/works/read.ts). 이름은 늘 폴더 이름이고, 파일의 경로는 오지 않는다
 export type WorkStatus = 'draft' | 'in-production' | 'published' | 'on-hold'
 export type WorkSize = { width?: number | string; height?: number | string; seconds?: number | string; count?: number | string }
 type Broken = { id: string; broken: true }
@@ -9,7 +9,7 @@ export type WorkRow = Broken | (Facts & {
   asks: number // 작품이 사용자에게 묻는 것
   opens: boolean // 나란히 볼 것이 있다
 })
-export type WorkTake = { id: string; cut: number; title: string; kind: 'film' | 'image'; fps: number | null; ask: string; file: { at: number; size: number } | null }
+export type WorkTake = { id: string; cut: number; title: string; kind: 'film' | 'image'; fps: number | null; ask: string; file: { at: number; size: number } | null; big?: true /* 있지만 너무 커서 열지 않는다 */ }
 export type WorkStory = { title: string; key: string | null /* null = 제목만 */ }
 export type WorkDetail = Broken | (Facts & {
   cuts: { title: string; docs: string[] }[]
@@ -20,6 +20,7 @@ export type WorkDetail = Broken | (Facts & {
   skipped: number // 꼴이 틀려 읽지 못한 것
 })
 export type OpenWork = Extract<WorkDetail, { broken: false }>
+export type WorksOpen = { open: boolean }
 export type WorkList = { open: false } | { open: true; works: WorkRow[] }
 
 export const WORK_STATUS: Record<WorkStatus, string> = { draft: '구상', 'in-production': '만드는 중', published: '발행함', 'on-hold': '멈춤' }

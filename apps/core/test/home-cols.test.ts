@@ -203,7 +203,7 @@ describe('무작위로 — 읽고 · 옮기고 · 저장하기를 되풀이', ()
     ...overlaps(g),
     ...Object.entries(g).flatMap(([id, [x, y, w, h]]) => {
       const c = v.sections.find((s) => s.id === id)
-      const [mw, mh] = c ? least(c, cols) : [(5 * cols) / GRID_COLS, (6 * cols) / GRID_COLS]
+      const [mw, mh] = c ? least(c, cols) : [(3 * cols) / GRID_COLS, (6 * cols) / GRID_COLS]
       return x < 0 || y < 0 || x + w > cols || w < mw || h < mh || h > (MAX_H * cols) / GRID_COLS || ![x, y, w, h].every(Number.isInteger) ? [`${id} ${g[id]}`] : []
     }),
   ]
@@ -241,7 +241,7 @@ describe('무작위로 — 읽고 · 옮기고 · 저장하기를 되풀이', ()
     const roll = dice(24)
     const n = (max: number) => Math.floor(roll() * max)
     for (let i = 0; i < 300; i++) {
-      const layout = Object.fromEntries([...CARDS, { id: 'memo' }].filter(() => n(4)).map(({ id }) => { const c = seen({ cards: CARDS }).home.sections.find((x) => x.id === id); const [w, h] = c ? least(c, 12) : [5, 6]; const W = w + n(13 - w); return [id, id === 'memo' ? [0, 0, W, h + n(9 - h)] : [n(13 - W), n(24), W, h + n(9 - h)]] })) as Record<string, Box>
+      const layout = Object.fromEntries([...CARDS, { id: 'memo' }].filter(() => n(4)).map(({ id }) => { const c = seen({ cards: CARDS }).home.sections.find((x) => x.id === id); const [w, h] = c ? least(c, 12) : [3, 6]; const W = w + n(13 - w); return [id, id === 'memo' ? [0, 0, W, h + n(9 - h)] : [n(13 - W), n(24), W, h + n(9 - h)]] })) as Record<string, Box>
       const at = (k: number) => seen({ cards: CARDS, layout: times(layout, k), grid: { cols: 12 * k } })
       const [one, two] = [at(1), at(2)]
       expect([i, one.problems, two.problems, drawn(two.home)]).toEqual([i, [], [], times(drawn(one.home), 2)])

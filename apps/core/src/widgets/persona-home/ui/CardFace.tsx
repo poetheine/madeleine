@@ -2,7 +2,8 @@ import { shapeOf, type HomeCard, type HomeCheck, type HomeGo, type HomePendingGo
 import type { HomeSourceKind } from '@schemas/page-schema'
 import { Icon } from '@madeleine/icons'
 import { normalize } from '@/entities/keyword'
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { errorReason, useMock, useTerms } from '@madeleine/foundry/lib'
 import { isTall, LINK_ROW_PX } from '../model/grid'
 import type { HomeRow, HomeRowsState } from '../model/rows'
@@ -188,21 +189,54 @@ function Body({ c, h, state, still, taken }: { c: HomeCard; h: number; state?: H
         ))}
       </ul>
     )
+  return <TextRows rows={state.rows} still={still} tall={isTall(c)} tight={room < TWO_LINES_PX} />
+}
+
+// 보통 줄. to가 있으면 줄 전체가 이 앱의 화면으로 가는 고리다
+function TextRows({ rows, still, tall, tight }: { rows: HomeRow[]; still: boolean; tall: boolean; tight: boolean }) {
+  const box = useRef<HTMLUListElement>(null)
+  // 안 들어가 옆 단으로 넘어간 줄(persona-home.css)의 고리는 초점도 받지 않는다. 글이 두 줄로 바뀌는지는 그려 봐야 안다
+  const opens = !still && rows.some((r) => r.to)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el || !opens) return
+    const read = () => {
+      const right = el.getBoundingClientRect().right
+      for (const a of el.querySelectorAll('a')) a.inert = a.getBoundingClientRect().left >= right
+    }
+    read()
+    const watch = new ResizeObserver(read)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [opens, rows])
   return (
-    <ul className="home-card__rows" data-tall={isTall(c) || undefined} data-tight={room < TWO_LINES_PX || undefined}>
-      {state.rows.map((r) => (
-        <li key={r.id}>
-          {r.label !== undefined && <span className="home-card__label">{r.label}</span>}
-          <span className="home-card__text">
-            <span title={r.text}>{r.text}</span>
-          </span>
-          {r.meta.length > 0 && (
-            <small className="home-card__meta" title={r.meta.join(' · ')}>
-              {r.meta.join(' · ')}
-            </small>
-          )}
-        </li>
-      ))}
+    <ul ref={box} className="home-card__rows" data-tall={tall || undefined} data-tight={tight || undefined}>
+      {rows.map((r) => {
+        const inside = (
+          <>
+            {r.label !== undefined && <span className="home-card__label">{r.label}</span>}
+            <span className="home-card__text">
+              <span title={r.text}>{r.text}</span>
+            </span>
+            {r.meta.length > 0 && (
+              <small className="home-card__meta" title={r.meta.join(' · ')}>
+                {r.meta.join(' · ')}
+              </small>
+            )}
+          </>
+        )
+        return (
+          <li key={r.id}>
+            {r.to && !still ? (
+              <Link className="home-card__open" to={r.to} aria-label={[r.label, r.text, ...r.meta].filter(Boolean).join(', ')}>
+                {inside}
+              </Link>
+            ) : (
+              inside
+            )}
+          </li>
+        )
+      })}
     </ul>
   )
 }

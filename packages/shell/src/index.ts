@@ -21,7 +21,7 @@ export { SideGroup, SideLink, SidePanel, type ShellScope, type ShellScopeItem, t
 export { SideResize, type SideMemory, type SideResizeProps } from './ui/SideResize'
 export { ScrollArea } from './ui/ScrollArea'
 export { THUMB_MIN, thumbOf, type Sizes, type Thumb } from './model/thumb'
-export { clampSide, firstSide, readSide, SIDE_DEFAULT, SIDE_MAIN_MIN, SIDE_MAX, SIDE_MIN, SIDE_RANGE, SIDE_STEP, sideKey, sideMax, type SideEdge, type SideRange } from './model/sideWidth'
+export { clampSide, firstSide, heightRange, heldBack, readSide, SIDE_DEFAULT, SIDE_MAIN_MIN, SIDE_MAX, SIDE_MIN, SIDE_RANGE, SIDE_STEP, sideKey, sideMax, type SideEdge, type SideRange } from './model/sideWidth'
 export { ShellFrame, type ShellFocus, type ShellFocusAttrs, type ShellFrameProps, type ShellSide, type ShellWidgets } from './ui/ShellFrame'
 export { StatusBar, type StatusBarProps } from './ui/StatusBar'
 export { TopHeader, type TopHeaderProps } from './ui/TopHeader'

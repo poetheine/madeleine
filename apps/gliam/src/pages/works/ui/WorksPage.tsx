@@ -1,3 +1,4 @@
+import { formatKst } from '@madeleine/foundry/lib'
 import { Button, DataTable, Loadable, type Column } from '@madeleine/foundry/ui'
 import { Link } from 'react-router'
 import { sizeText, useWorks, WORK_STATUS, type WorkRow } from '../../../entities/work'
@@ -16,7 +17,7 @@ const COLUMNS: Column<WorkRow>[] = [
   { key: 'asks', header: '작가 차례', render: (w) => (w.broken ? no('모름') : w.asks ? <strong>{w.asks}</strong> : 0), align: 'right' },
 ]
 
-export const WorksClosed = () => <p className="muted">이 사이트에서는 작품을 열지 않는다. 스튜디오 폴더가 이어진 개발 사이트에서만 보인다.</p>
+export const WorksClosed = () => <p className="muted">스튜디오 폴더를 찾지 못했다. 폴더가 제자리에 있으면 앱 서버를 다시 켠 뒤에 보인다.</p>
 
 export function WorksPage() {
   const { state, reload } = useWorks()
@@ -33,7 +34,8 @@ export function WorksPage() {
           ) : (
             <>
               {data.works.length > 0 && <DataTable columns={COLUMNS} rows={data.works} rowKey={(w) => w.id} caption={`작품 ${data.works.length}편`} />}
-              <p className="muted">{data.works.length ? '스튜디오 저장소를 읽기만 한다. 매니페스트와 시안 목록 가운데 하나만 있어도 나온다.' : '아직 작품이 없다. 스튜디오의 작품 폴더에 매니페스트나 시안 목록이 있으면 나온다.'}</p>
+              {data.works.some((w) => w.broken) && <p>읽지 못한 작품은 스튜디오가 쓰는 중일 수 있다. 새로 보기를 누르면 다시 읽는다.</p>}
+              <p className="muted">{formatKst(data.when)}에 읽음. {data.works.length ? '스튜디오 저장소를 읽기만 한다. 매니페스트와 시안 목록 가운데 하나만 있어도 나온다.' : '아직 작품이 없다. 스튜디오의 작품 폴더에 매니페스트나 시안 목록이 있으면 나온다.'}</p>
             </>
           )
         }

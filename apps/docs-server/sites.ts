@@ -1,5 +1,7 @@
 // 문서 사이트 표 (이슈 #176, docs/plan/plan-one-docs.md 11-1절 1): 짓기 · 내주기 · 주소 주인 표(theme/owners.ts)가 모두 이것을 읽는다.
 // 책의 사이트는 여기 넣지 않는다 (books.ts). 브라우저에서도 읽으므로 값만 둔다 (Node의 것을 부르지 않는다)
+import { GUIDE } from './place.ts'
+
 export type DocsSite = {
   id: string // 결과 폴더 · 자물쇠 · 장부의 이름
   prefix: string // 주소 앞머리 — '/'로 시작하고 끝난다
@@ -27,7 +29,11 @@ export const STRICT_POLICY = [
 // 문서 화면이 입는 것 (명세 10-5절 + 보안 검토 5절 4)
 export const DRESS = ['apps/docs-server/', 'packages/shell/', 'packages/icons/', 'packages/browser-keys/', 'packages/ligand/', 'schemas/product.ts', 'pnpm-lock.yaml']
 
-export const SITES: readonly DocsSite[] = [{ id: 'docs', prefix: '/docs/', src: 'docs', scope: ['docs/', ...DRESS] }]
+// 문서의 주소가 시작하는 자리. 우리 글이 이름을 가진 판(place.ts)에서는 문서 묶음의 목록이 선다
+export const DOCS_ROOT = '/docs/'
+const SRC = GUIDE ? `docs/${GUIDE}` : 'docs'
+// 이름을 가진 판은 결과의 자리도 따로다 — 앞 판이 /docs/의 것으로 지어 둔 결과를 새 주소로 내주지 않게
+export const SITES: readonly DocsSite[] = [{ id: GUIDE || 'docs', prefix: `/${SRC}/`, src: SRC, scope: [`${SRC}/`, ...DRESS] }]
 
 // 책이 사는 앞머리 (이슈 #217). /docs/ 아래지만 우리 문서의 것이 아니다
 export const BOOKS_PREFIX = '/docs/books/'

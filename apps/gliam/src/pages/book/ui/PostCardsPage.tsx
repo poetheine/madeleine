@@ -80,7 +80,7 @@ function Screen({ bookId }: { bookId: string }) {
         <p className="muted">
           {book?.manifest ? (
             <>
-              매니페스트를 아직 DB로 들여오지 않았다 → <HowToImport shownId={shownId} />
+              매니페스트를 아직 DB로 들여오지 않았다 → <HowToImport />
             </>
           ) : (
             '이 책에는 매니페스트가 없어 보일 글이 없다'
@@ -109,7 +109,7 @@ function Screen({ bookId }: { bookId: string }) {
               const groups = new Set(items.flatMap((i) => (i.group ? [i.group.id] : []))).size
               return (
                 <>
-                  {book && <BookNotices book={book} shownId={shownId} />}
+                  {book && <BookNotices book={book} />}
                   <div className="sc-tools">
                     <span className="muted">
                       글 {items.length}편{groups > 0 && ` · 묶음 ${groups}`}

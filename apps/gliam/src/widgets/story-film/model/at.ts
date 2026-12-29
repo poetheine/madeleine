@@ -4,7 +4,7 @@ import type { At, Build, Moment, Take } from './types'
 export function lookAt(moments: Moment[], takes: Take[], at: At): { moment: Moment; build?: Build; take?: Take } {
   const moment = moments.find((m) => m.id === at.moment) ?? moments[0]
   const open = moment.builds.flatMap((build) => {
-    const take = takes.find((t) => t.id === build.take && !t.missing)
+    const take = takes.find((t) => t.id === build.take && !t.shut)
     return take ? [{ build, take }] : []
   })
   return { moment, ...(open.find((o) => o.take.id === at.take) ?? open[0]) }

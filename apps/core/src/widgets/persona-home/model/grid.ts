@@ -1,4 +1,4 @@
-import { CARD_SHAPES, GRID_COLS, MAX_H, maxHIn, MEMO_ID, minOf as minOfShape, shapeOf, spanIn, type HomeBox, type HomeCard, type Span } from '@schemas/home-cards'
+import { CARD_SHAPES, GRID_COLS, maxHIn, MEMO_ID, minOf as minOfShape, shapeOf, spanIn, type HomeBox, type HomeCard, type Span } from '@schemas/home-cards'
 
 // 12칸 격자의 배치 계산 — 순수 함수 (docs/plan/plan-persona-home-next.md 새 7 · 새 9-2 · 새 9-6). 저장하는 것은 카드마다 [x, y, 폭, 높이] 넷뿐이고
 // 화면은 그 수를 grid-column · grid-row에 적는다. 끌기 · 단추 · 키보드 · 더하기가 모두 이 파일을 부른다. 메모(MEMO_ID)는 자리가 늘 왼쪽 맨 위이고 크기만 바뀐다.
@@ -108,7 +108,7 @@ export const LINK_ROW_PX = 44 // 링크의 줄: 이름 한 줄과 갈 곳 한 �
 const ROW_FULL_PX = { one: 46, tall: 48 } as const // 처음 크기를 정할 때: 글이 모두 두 줄이어도 들어가게 (곁글을 아래에 두는 줄은 글이 카드 폭을 다 써서 거의 한 줄이다)
 const CELL_PX = 68 // 한 줄 56 + 사이 12
 export const baseRows = (h: number, cols: number) => (h * GRID_COLS) / cols
-const roomFor = (h: number, marked: boolean) => h * CELL_PX - 12 - 2 - 44 - (marked ? 16 : 8)
+export const roomFor = (h: number, marked: boolean) => h * CELL_PX - 12 - 2 - 44 - (marked ? 16 : 8)
 export const rowsFit = (h: number, tall: boolean, marked: boolean, links = false) => Math.max(1, Math.floor(roomFor(h, marked) / (links ? LINK_ROW_PX : ROW_PX[tall ? 'tall' : 'one'])))
 export const isLinks = (c: HomeCard) => c.source.table === 'portal.links'
 // 곁글이 셋을 넘보면 한 줄에 다 못 들어간다 → 글 아래에 곁글을 한 줄 더 (작가 홈의 책 · 교정). 링크의 줄은 늘 아래에 갈 곳이 선다
@@ -118,13 +118,14 @@ export const isTall = (c: HomeCard) => isLinks(c) || (c.source.row?.meta?.length
 // 저마다 제 쪽의 첫 빈 자리에 선다 — 배치가 하나도 없으면 두 줄이 되고, 있으면 빈 곳을 찾는다
 const HALF = GRID_COLS / 2
 const SHOWN_ROWS = 5
+const START_MAX_H = 10 // 저절로 정하는 처음 크기는 여기까지. 더 크게는 사람이 늘린다 (MAX_H)
 export function startSize(c: HomeCard, max = SHOWN_ROWS): Span {
   const shape = shapeOf(c)
-  if (shape === 'count' || shape === 'shortcut' || shape === 'turns' || shape === 'services') return CARD_SHAPES[shape].start
+  if (shape === 'count' || shape === 'shortcut' || shape === 'turns' || shape === 'now' || shape === 'services') return CARD_SHAPES[shape].start
   if (shape === 'heading') return { w: HALF, h: 1 } // 제 쪽의 폭까지만
   if (shape === 'notice') return { w: HALF, h: CARD_SHAPES.notice.start.h }
   let h: number = CARD_SHAPES.rows.min.h
-  while (h < MAX_H && roomFor(h, !!c.check) < max * (isLinks(c) ? LINK_ROW_PX : ROW_FULL_PX[isTall(c) ? 'tall' : 'one'])) h++
+  while (h < START_MAX_H && roomFor(h, !!c.check) < max * (isLinks(c) ? LINK_ROW_PX : ROW_FULL_PX[isTall(c) ? 'tall' : 'one'])) h++
   return { w: HALF, h }
 }
 
@@ -146,7 +147,10 @@ export function arrange(cards: readonly HomeCard[], boxes: Grid = {}, maxRows?: 
   }
   const g: Record<string, Box> = { ...packed(want) }
   const rest = cards.filter((c) => !Object.hasOwn(g, c.id))
-  for (const c of [...rest.filter((x) => x.weight === 'lead'), ...rest.filter((x) => x.weight !== 'lead')]) {
+  // 먼저 볼 것부터. 다만 이미 적힌 배치에 새로 더해진 기본 lead는 맨 뒤에 — 자리를 적지 않은 다른 카드를 밀지 않게 (이슈 #243)
+  const placed = rest.length < cards.length
+  const rank = (c: HomeCard) => (c.weight !== 'lead' ? 1 : placed && !c.mine ? 2 : 0)
+  for (const c of rest.sort((a, b) => rank(a) - rank(b))) {
     const from = c.weight === 'aside' ? 0 : half
     g[c.id] = firstFree(g, from, from + half, spanIn(startSize(c, maxRows?.(c)), cols), cols)
   }

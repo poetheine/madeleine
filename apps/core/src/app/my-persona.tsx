@@ -58,5 +58,18 @@ export function MyPersonaGate({ children }: { children: ReactNode }) {
     )
   }
   if (at === null) return <>{children}</>
-  return <NoticeView notice={{ id: 'my-persona-missing', place: 'cover', icon: 'map', title: '없는 페르소나다', why: '지웠거나, 주소를 잘못 쳤다.', steps: [{ kind: 'link', to: '/', label: '홈으로' }], lang: 'ko' }} />
+  // 주소만으로는 지운 것인지 잘못 친 것인지 모른다. 페르소나 관리는 있는 페르소나의 앞머리로 — 이 id의 아래로 보내면 이 안내로 돌아온다
+  return (
+    <NoticeView
+      notice={{
+        id: 'my-persona-missing',
+        place: 'cover',
+        icon: 'map',
+        title: '없는 페르소나다',
+        why: '지웠거나, 주소를 잘못 쳤다. 지운 것이면 페르소나 관리의 “지운 것”에서 되돌릴 수 있다.',
+        steps: [{ kind: 'link', to: `${defaultPersona(list, prefs).base}/personas`, label: '페르소나 관리' }, { kind: 'link', to: '/', label: '홈으로' }],
+        lang: 'ko',
+      }}
+    />
+  )
 }

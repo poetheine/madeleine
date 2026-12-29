@@ -1,0 +1,5 @@
+/* 책의 안내 하나 (이슈 #247): 첫 줄이 다음에 누를 것. 바탕은 .stale-note, 값은 tokens.css 이름 */
+.book-notice { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.book-notice p { margin: 0; overflow-wrap: anywhere; }
+.book-notice .book-notice__next { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.book-notice summary { min-height: var(--control-h-sm); line-height: var(--control-h-sm); cursor: pointer; }

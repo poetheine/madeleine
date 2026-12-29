@@ -26,22 +26,22 @@ describe('bookRows — 책 목록과 같은 차례', () => {
     const rows = bookRows([a, b, c], [{ book: b, manifest: manifest(post('x', 'x'), post('y', 'y')) }], show)
     expect(rows[0]).toEqual({ id: 1, title: '책 a', status: '상태 seed', posts: '', imported: '', fresh: '' })
     expect(rows[1]).toEqual({ id: 2, title: '책 b', status: '상태 seed', posts: '글 2', imported: '들여옴 2026-11-13', fresh: '파일과 같음' })
-    expect(rows[2].fresh).toBe('파일보다 오래됨')
+    expect(rows[2].fresh).toBe('파일이 바뀜')
   })
 })
 
-describe('editRows — 닫히지 않은 것만, 최근 것부터', () => {
-  const edit = (id: number, at: string, target: string, field: string, settledAt: string | null = null) => ({ id, at, bookId: 'a', target, field, before: '앞', after: '뒤', settledAt, outcome: null })
-  it('닫힌 것은 빠지고, 고친 값은 싣지 않는다', () => {
+describe('editRows — 서버가 다른 칸이라고 한 것만, 최근 것부터', () => {
+  const edit = (id: number, at: string, target: string, field: string, differs?: true) => ({ id, at, bookId: 'a', target, field, before: '앞', after: '뒤', settledAt: null, outcome: null, differs })
+  it('같은 칸의 앞 고침 · 되돌아온 칸은 빠지고, 고친 값은 싣지 않는다', () => {
     const rows = editRows([
       {
         book: book('a'),
         manifest: manifest(post('k1', '글 하나', 12)),
         edits: [
-          edit(1, '2026-11-20T00:00:00Z', 'post:k1', 'description'),
-          edit(2, '2026-11-22T00:00:00Z', 'group:one', 'include'),
-          edit(3, '2026-11-21T00:00:00Z', 'post:gone:1', 'checks.facts'),
-          edit(4, '2026-11-23T00:00:00Z', 'post:k1', 'description', '2026-11-24T00:00:00Z'),
+          edit(1, '2026-11-20T00:00:00Z', 'post:k1', 'description', true),
+          edit(2, '2026-11-22T00:00:00Z', 'group:one', 'include', true),
+          edit(3, '2026-11-21T00:00:00Z', 'post:gone:1', 'checks.facts', true),
+          edit(4, '2026-11-23T00:00:00Z', 'post:k1', 'description'),
         ],
       },
     ])

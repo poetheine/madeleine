@@ -26,7 +26,7 @@ const COLUMNS: Column<Book>[] = [
     render: (b) =>
       b.hasManifest ? (
         <span title={`들여온 시각 ${formatKst(b.importedAt)}`}>
-          {b.manifest} {b.fresh === false && <span className="stale-badge">파일보다 오래됨</span>}
+          {b.manifest} {b.fresh === false && <span className="stale-badge">파일이 바뀜</span>}
         </span>
       ) : (
         <span className="muted">{b.manifest ? '아직 안 들여옴' : '없음'}</span>

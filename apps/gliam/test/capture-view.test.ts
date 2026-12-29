@@ -48,7 +48,7 @@ describe('공개 규칙 (정한 것 4 · 5)', () => {
 
 describe('교정 기다림의 못 찾은 대상', () => {
   const book = { id: 'made-up', title: '지어낸 책' } as Book
-  const edit = (target: string) => ({ id: 1, at: '2026-01-01T00:00:00Z', bookId: 'made-up', target, field: 'description', before: null, after: null, settledAt: null, outcome: null })
+  const edit = (target: string) => ({ id: 1, at: '2026-01-01T00:00:00Z', bookId: 'made-up', target, field: 'description', before: null, after: null, settledAt: null, outcome: null, differs: true as const })
   it('켬이면 post:<key> · group:<slug> 날 글 대신 가림 글자', () => {
     expect(editRows([{ book, edits: [edit('post:made-up-key')] }], true)[0].post).toBe(MASK)
     expect(editRows([{ book, edits: [edit('group:made-up-slug')] }], true)[0].post).toBe(MASK)

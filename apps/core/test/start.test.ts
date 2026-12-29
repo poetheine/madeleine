@@ -68,11 +68,11 @@ const shown = (r: Run) => {
 }
 // 이 판에 문서 프로그램이 있으면 처음 켤 때 문서도 짓고, 안내가 문서 주소를 가리킨다
 const DOCS = () => existsSync(join(COPY, 'apps/docs-server/build.ts')) // 사본을 만든 뒤에 본다
-const hello = (data: string, guide: boolean) => greeting({ name: 'Madeleine', address: `http://127.0.0.1:${P}`, open: `http://127.0.0.1:${P}/#k=KEY`, ...(DOCS() && { docs: `http://127.0.0.1:${P}/docs/` }), data, guide, bold: false })
+const hello = (data: string, guide: boolean) => greeting({ name: 'Madeleine', address: `http://127.0.0.1:${P}`, open: `http://127.0.0.1:${P}/#k=KEY`, ...(DOCS() && { docs: `http://127.0.0.1:${P}/docs/madeleine/` }), data, guide, bold: false })
 const docsSame = () => (DOCS() ? '  문서: 바뀐 것이 없어 그대로 둔다\n' : '')
 // 사본의 docs/ 글 수 (점 이름은 빼고) — 판마다 글이 늘어도 맞게
 const pagesIn = (dir: string): number => readdirSync(dir, { withFileTypes: true }).reduce((n, e) => (e.name.startsWith('.') ? n : e.isDirectory() ? n + pagesIn(join(dir, e.name)) : n + (e.name.endsWith('.md') ? 1 : 0)), 0)
-const docsLines = (n = pagesIn(join(COPY, 'docs'))) => (DOCS() ? `  문서를 짓는다 (처음 한 번)\n  문서를 지었다 (글 ${n}편 · N초)\n` : '')
+const docsLines = (n = pagesIn(join(COPY, 'docs/madeleine'))) => (DOCS() ? `  문서를 짓는다 (처음 한 번)\n  문서를 지었다 (글 ${n}편 · N초)\n` : '')
 const both = async () => [await portTaken(P), await portTaken(P + 1)]
 const freed = () => vi.waitFor(async () => expect(await both()).toEqual([null, null]), { timeout: 15_000, interval: 50 })
 
@@ -100,7 +100,7 @@ describe('다 켜진 뒤의 글', () => {
     }
   })
   it('문서를 지었으면 처음 볼 글을 주소로 보인다 — 그 글이 있고, 80칸을 넘지 않는다', () => {
-    const docs = 'http://127.0.0.1:65530/docs/'
+    const docs = 'http://127.0.0.1:65530/docs/madeleine/'
     const at = (g: boolean) => greeting({ name: 'Madeleine', address: 'http://127.0.0.1:65530', docs, data: '~/.madeleine', guide: g, bold: false })
     const pages = at(true).match(/\/docs\/\S+/g)!.map((u) => `docs/${u.slice('/docs/'.length)}.md`)
     expect([pages.length, pages.filter((d) => !existsSync(join(COPY, d))), at(true).includes('.md')]).toEqual([4, [], false])
@@ -109,12 +109,12 @@ describe('다 켜진 뒤의 글', () => {
     for (const g of [true, false]) expect(at(g).split('\n').filter((l) => wide(l) > 80)).toEqual([])
   })
   it('문서의 시작 언어(docsLanguage)를 정했으면 그 언어의 주소를 앞에 — 없거나 ko는 지금 그대로', () => {
-    const docs = 'http://127.0.0.1:65530/docs/'
+    const docs = 'http://127.0.0.1:65530/docs/madeleine/'
     const at = (g: boolean, docsLanguage?: 'ko' | 'en' | null) => greeting({ name: 'Madeleine', address: 'http://127.0.0.1:65530', docs, docsLanguage, data: '~/.madeleine', guide: g, bold: false })
     for (const g of [true, false]) expect([at(g, 'ko'), at(g, null)]).toEqual([at(g), at(g)])
     expect(at(false, 'en')).toContain(`문서 ${docs}\n`)
     const en = at(true, 'en')
-    expect([en.includes(`시작하기              ${docs}get-started`), en.includes(`막혔을 때             ${docs}faq`), en.includes(`한국어: ${docs}ko/get-started`), en.includes('English:')]).toEqual([true, true, true, false])
+    expect([en.includes(`시작하기     ${docs}get-started`), en.includes(`막혔을 때    ${docs}faq`), en.includes(`한국어: ${docs}ko/get-started`), en.includes('English:')]).toEqual([true, true, true, false])
     const pages = en.match(/\/docs\/\S+/g)!.map((u) => `docs/${u.slice('/docs/'.length)}.md`)
     expect([pages.length, pages.filter((d) => !existsSync(join(COPY, d)))]).toEqual([4, []])
     const wide = (s: string) => [...s].reduce((w, c) => w + (/[\u1100-\uffdc]/.test(c) ? 2 : 1), 0)
@@ -206,7 +206,7 @@ describe('켜고 · 쓰고 · 끄고 · 다시 켜기', () => {
     b.signal('SIGTERM')
     await b.done
     await freed()
-    expect(readdirSync(join(COPY, 'apps/core/dist'))).toEqual(['start'])
+    expect(readdirSync(join(COPY, 'apps/core/dist'))).toEqual(['start', 'start-api.json'])
   })
 })
 

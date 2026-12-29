@@ -3,6 +3,9 @@ import { useId, useRef, useState } from 'react'
 import { CaptureCover } from '@madeleine/foundry/capture-view'
 import { useMock, useRect } from '@madeleine/foundry/lib'
 import { usePersona } from '@madeleine/foundry/persona'
+import { sizeMemory } from '@/shared/size-memory'
+
+const HEIGHT = sizeMemory('top-drawer.height') // 칸 · 페르소나로 나누지 않는다
 
 // 위 탭 줄 (본문 오른쪽 위).
 // 탭을 누르면 탭 줄 바로 아래에서 Drawer가 내려온다. 같은 탭 = 닫기, 다른 탭 = 그 칸.
@@ -40,6 +43,7 @@ export function ControlBar() {
         buttonId={openTabId(id, open ?? '')}
         onClose={() => setOpen(null)}
         backdrop
+        height={HEIGHT}
         style={top === null ? undefined : { top, maxHeight: `min(var(--top-drawer-max-h), calc(100vh - ${top} - var(--app-bottom) - 8px))` }}
       >
         {covered ? <CaptureCover /> : slot?.body}

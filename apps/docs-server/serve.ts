@@ -13,6 +13,7 @@ import { drawnLine, fillDrawn } from './drawn.ts'
 import { DOCS_EDITION, type DocsLocale } from './edition.ts'
 import { sweepTemp } from './folder.ts'
 import { freshBooks, ROOT, type Fresh, type Verdict } from './fresh.ts'
+import { answerShelf, STYLE } from './shelf.ts'
 import { BOOKS_PREFIX, DEVTOOLS_PATH, policyOf, SITES, type DocsSite } from './sites.ts'
 
 // 쓰는 사이트(43712)가 지은 문서를 내준다 (docs/security/security-docs-on-site.md DS3 ~ DS5 · DS13). 이 폴더 안의 보통 파일만, 답은 늘 여기서 끝난다.
@@ -179,19 +180,8 @@ export function answer(site: DocsSite, dir: string | null, req: IncomingMessage,
   return true
 }
 
-// 문서를 짓지 못한 채 켰을 때의 쪽 (docs/plan/plan-notice-pages.md 5절 · 정할 것 7): 셸 없는 작은 HTML 한 장, 두 언어.
-// 스크립트 · 바깥 글꼴 · 그림이 없다 (정책이 막는다 — 모양은 쪽 안의 style 하나). 모양 값은 안내 쪽(@madeleine/shell notice.css)을 숫자로 옮겼다
+// 문서를 짓지 못한 채 켰을 때의 쪽 (docs/plan/plan-notice-pages.md 5절 · 정할 것 7): 셸 없는 작은 HTML 한 장, 두 언어. 모양은 shelf.ts의 STYLE
 const BUILD_DOCS = DOCS_EDITION.terms ? 'pnpm site:docs' : 'pnpm build:docs' // 이 저장소의 쓰는 사이트 · 받은 사람의 판
-const STYLE = `<style>
-:root { color-scheme: light dark; font-family: system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; line-height: 1.5; }
-body { margin: 0; padding: calc(18vh + 16px) 28px 24px; display: flex; justify-content: center; background: Canvas; color: CanvasText; }
-main { width: 100%; max-width: 46rem; display: flex; flex-direction: column; gap: 32px; }
-section { display: flex; flex-direction: column; gap: 12px; }
-h1 { margin: 0; font-size: 1.5rem; font-weight: 600; line-height: 1.3; }
-p { margin: 0; opacity: 0.75; line-height: 1.6; }
-code { display: block; padding: 8px 12px; border: 1px solid color-mix(in srgb, CanvasText 18%, transparent); border-radius: 6px; font-size: 1rem; }
-</style>
-`
 export const NO_DOCS_HTML = `<!doctype html>
 <html lang="ko">
 <head>
@@ -297,7 +287,9 @@ export function docsSiteServe(dist = DIST, lang: string | null = null, site?: { 
       middlewares.use((req, res, next) => {
         if (devtoolsMiss(req, res)) return
         if (shelf && answerBooks(books, shelf.data, shelf.key, req, res, shelf.writing, fresh)) return
-        if (!SITES.some((site) => answer(site, join(dist, site.id), req, res, site === SITES[0] ? entry : null))) next()
+        if (SITES.some((site) => answer(site, join(dist, site.id), req, res, site === SITES[0] ? entry : null))) return
+        // 우리 글의 앞머리 밖의 /docs: 문서 묶음의 목록과 옛 주소 (우리 글이 /docs/에 바로 서는 판에서는 여기까지 오지 않는다)
+        if (!answerShelf(req, res, { built: (site) => existsSync(join(dist, site.id, 'index.html')), lang })) next()
       })
       // 책을 열 때 새로 싣는 것은 쓰는 사이트에서만. 커밋 검사는 이 저장소에만 있는 파일이라 늦게 부른다 (다른 판에는 책의 줄이 없다)
       if (!shelf?.writing || site?.id !== 'author') return

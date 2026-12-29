@@ -3,7 +3,7 @@ import type { HomeCount } from '@schemas/page-schema'
 
 // 홈 섹션의 줄 — 순수 함수 (docs/plan/plan-persona-home.md 8절 단위 2). 표 이름은 모른다: 무엇을 보일지는 선언(source.row)이 준다
 
-export type HomeRow = { id: number; label?: string; text: string; meta: string[]; go?: HomeGo } // go = 링크의 줄이 갈 곳 (판정을 거친 것)
+export type HomeRow = { id: number; label?: string; text: string; meta: string[]; go?: HomeGo; to?: string } // go = 링크의 줄이 갈 곳 (판정을 거친 것) · to = 누르면 가는 이 앱의 주소
 export type HomeRowsState =
   | { status: 'loading' }
   | { status: 'error'; message: string; retry: () => void }

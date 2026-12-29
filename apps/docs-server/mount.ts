@@ -6,24 +6,27 @@ import type { Connect, Plugin, ViteDevServer } from 'vite'
 import { ownerOf } from './.vitepress-react/theme/owners.ts'
 import { BOOKS } from './edition.ts'
 import { fsAllowed } from './guard.ts'
+import { answerShelf } from './shelf.ts'
+import { SITES } from './sites.ts'
 
 // 한 서버 안에 두 주소 주인 (이슈 #114, docs/spec/spec-vitepress-react-host.md 6-2 · 6-3).
 // NeuroLens 개발 서버(apps/core, Vite)가 이 플러그인을 부르면, 같은 Node 안에 VitePress React 개발 서버를 미들웨어 모드로 하나 더 띄우고
 // 주소 주인 표(theme/owners.ts)가 'docs-server'라고 하는 요청만 그쪽 미들웨어로 넘긴다. 나머지는 손대지 않고 NeuroLens로 흐른다.
 // - 같은 출처가 되므로 페르소나는 탭 값(sessionStorage madeleine.persona.tab)을 그대로 읽는다 (6-3 첫 줄 — theme/persona.ts는 그대로)
-// - 두 Vite는 따로다: 뿌리(docs/) · base(/docs/) · 미리 묶기 자리(.vitepress-react/cache) · 파일 지켜보기 · 모듈 그래프 모두 문서 쪽 것
+// - 두 Vite는 따로다: 뿌리(글 폴더) · base(sites.ts의 앞머리) · 미리 묶기 자리(.vitepress-react/cache) · 파일 지켜보기 · 모듈 그래프 모두 문서 쪽 것
 // - HMR: 문서 쪽 WebSocket을 NeuroLens의 http 서버 위에 얹는다. Vite는 연결 요청을 `base` 경로로 가른다 —
-//   NeuroLens HMR은 '/', 문서 쪽은 '/docs/' (sec-websocket-protocol: vite-hmr, 토큰도 인스턴스마다 따로) → 섞이지 않는다
+//   NeuroLens HMR은 '/', 문서 쪽은 그 앞머리 (sec-websocket-protocol: vite-hmr, 토큰도 인스턴스마다 따로) → 섞이지 않는다
 // - 못 띄우면(의존 없음 · 설정 오류) 한 줄 경고만 하고 /docs/도 예전처럼 NeuroLens로 흐른다 — NeuroLens 화면에 영향 없음
 // 단독 실행(`pnpm --filter docs-server dev`)은 이 파일을 지나지 않는다.
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
-// 문서 쪽 Vite가 /docs/@fs/<절대 경로>로 내줄 수 있는 자리 — NeuroLens의 fs.allow와 같은 뜻으로 좁힌다.
+// 문서 쪽 Vite가 <앞머리>@fs/<절대 경로>로 내줄 수 있는 자리 — NeuroLens의 fs.allow와 같은 뜻으로 좁힌다.
 // VitePress React는 자기 설정 훅에서 server.fs.allow에 searchForWorkspaceRoot(cwd) = 저장소 전체를 더하고(포크 src/node/plugin.ts 179 ~ 186),
 // 넘긴 server.fs.allow는 그 위에 합쳐질 뿐이라 좁혀지지 않는다 (재어 봄: 저장소 맨 위 package.json이 200) → 넘기기 전에 여기서 거른다.
 // 자리의 목록은 guard.ts의 FS_ALLOW
-const FS_PREFIX = '/docs/@fs/'
+const BASE = SITES[0].prefix
+const FS_PREFIX = `${BASE}@fs/`
 function askedFile(pathname: string): string {
   try {
     return normalize(decodeURIComponent(pathname.slice(FS_PREFIX.length - 1)))
@@ -43,8 +46,6 @@ async function loadVitepressReact(): Promise<VitepressReact> {
   return (await import(pathToFileURL(entry).href)) as VitepressReact
 }
 
-// `/docs`(끝 '/' 없음)는 표에서 문서 쪽이지만 문서 Vite의 base 미들웨어는 '/docs/'로 시작해야 알아본다 → 끝 '/'를 붙여 보낸다
-const BASE = '/docs/'
 
 // load: 시험이 문서 프로그램을 바꿔 끼운다
 export function docsServerMount(load = loadVitepressReact): Plugin {
@@ -67,7 +68,7 @@ export function docsServerMount(load = loadVitepressReact): Plugin {
               HERE,
               {
                 middlewareMode: true,
-                // HMR WebSocket을 NeuroLens http 서버 위에 (경로 '/docs/'). http 서버가 없으면(NeuroLens도 미들웨어 모드) HMR 없이
+                // HMR WebSocket을 NeuroLens http 서버 위에 (경로 = 앞머리). http 서버가 없으면(NeuroLens도 미들웨어 모드) HMR 없이
                 ws: httpServer ? { server: httpServer } : false,
                 headers,
                 cors: false,
@@ -113,8 +114,11 @@ export function docsServerMount(load = loadVitepressReact): Plugin {
           res.end('404')
           return
         }
+        // 목록의 자리와, 책의 줄이 없는 판의 책 자리
+        if (owner === 'docs-shelf' || owner === 'docs-books') return void (answerShelf(req, res) || next())
         if (owner === 'core' || owner === null) return next()
         const [pathname, query = ''] = url.split(/\?(.*)/s, 2)
+        // 끝 '/'가 없는 앞머리도 표에서 문서 쪽이지만 문서 Vite의 base 미들웨어는 '/'까지 맞아야 알아본다 → 붙여 보낸다
         if (pathname === BASE.slice(0, -1)) {
           res.writeHead(302, { Location: BASE + (query ? `?${query}` : '') })
           res.end()

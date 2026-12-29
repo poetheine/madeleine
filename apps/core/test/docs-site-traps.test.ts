@@ -103,7 +103,7 @@ describe('글이 부르는 파일은 글 폴더 안의 커밋된 그림뿐 (DS7 
   it('폴더 안의 그림은 실리고, 커밋하지 않은 글은 쪽 · 옆 패널 · 검색 색인에 없다 — 그 글로 가는 고리가 있어도 짓는다', () => {
     const r = build(() => ({ 'a.md': '# 글\n\n![그림](./in.svg) [새 글](./plan/draft(1).md)\n', 'plan/draft(1).md': '# 비밀제목\n\n비밀본문\n', 'plan/b.md': '# 실린제목\n\n실린본문\n' }), { more: (src) => writeFileSync(join(src, 'in.svg'), SVG), uncommitted: ['plan/draft(1).md'] })
     expect([r.ok, r.text.includes('실린제목'), r.text.includes('비밀')]).toEqual([true, true, false])
-    expect(r.page('a.html')).toMatch(/<img [^>]*src="(data:image|\/docs\/assets\/)/)
+    expect(r.page('a.html')).toMatch(new RegExp(`<img [^>]*src="(data:image|${SITES[0].prefix}assets/)`))
   }, 90_000)
 })
 

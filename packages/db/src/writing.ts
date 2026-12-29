@@ -56,7 +56,10 @@ function listed(places: BookPlaces, strict: boolean): Listed {
     } catch (e) {
       // Spring에 목록이 없으면 첫날이다. 원고 폴더에 없으면 못 읽은 것이다 — 외장 디스크를 빼면 그렇게 보인다
       const first = name === 'shelf' && (e as NodeJS.ErrnoException).code === 'ENOENT'
-      if (strict && !first) throw new ImportStop('list', `${PLACE_TEXT[name]}의 책 목록을 읽지 못해 아무것도 바꾸지 않았다. ${e instanceof ImportStop ? e.message : 'books.json을 열지 못했다'}`)
+      if (strict && !first) {
+        const [what, why] = [`${PLACE_TEXT[name]}의 책 목록을 읽지 못`, e instanceof ImportStop ? e.message : 'books.json을 열지 못했다']
+        throw new ImportStop('list', `${what}해 아무것도 바꾸지 않았다. ${why}`, { after: `${what}했다. ${why}` })
+      }
       states.push({ name, root, state: first ? 'none' : 'bad' })
     }
   }
@@ -101,8 +104,8 @@ export function bookFile(id: unknown, value: unknown, booksDir: string): Found {
   }
 }
 
-// 열고 나서 연 것을 잰다: 고리를 따라가지 않고 열고, 보통 파일 · 크기를 보고, 실제 경로를 한 번 더 풀어 같은지 본 다음 연 것에서 읽는다
-export function readBookFile(id: unknown, value: unknown, max: number, booksDir: string): { ok: true; text: string } | { ok: false; why: BookFileRefusal } {
+// 열고 나서 연 것을 잰다: 고리를 따라가지 않고 열고, 보통 파일 · 크기를 보고, 실제 경로를 한 번 더 풀어 같은지 본 다음 연 것에서 읽는다. file = 실제 경로 (답에 싣지 않는다)
+export function readBookFile(id: unknown, value: unknown, max: number, booksDir: string): { ok: true; text: string; file: string } | { ok: false; why: BookFileRefusal } {
   const found = bookFile(id, value, booksDir)
   if (!found.ok) return found
   let fd: number | undefined
@@ -114,7 +117,7 @@ export function readBookFile(id: unknown, value: unknown, max: number, booksDir:
     const again = bookFile(id, value, booksDir)
     if (!again.ok || again.file !== found.file) return { ok: false, why: 'outside' }
     const bytes = readFileSync(fd)
-    return bytes.length > max ? { ok: false, why: 'large' } : { ok: true, text: bytes.toString('utf8') }
+    return bytes.length > max ? { ok: false, why: 'large' } : { ok: true, text: bytes.toString('utf8'), file: found.file }
   } catch (e) {
     return { ok: false, why: refusalOf(e) }
   } finally {
