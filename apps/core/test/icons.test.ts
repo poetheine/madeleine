@@ -87,7 +87,10 @@ describe('컴포넌트', () => {
 describe('쓰는 곳', () => {
   const SKIP = new Set(['node_modules', 'dist', 'cache'])
   const walk = (d: string): string[] => readdirSync(join(ROOT, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (SKIP.has(e.name) ? [] : walk(`${d}/${e.name}`)) : /\.(tsx?|json|mjs)$/.test(e.name) ? [`${d}/${e.name}`] : []))
-  const files = ['apps/core/src', 'apps/dev', 'apps/gliam/src', 'apps/docs-server', 'packages', 'schemas/personas'].filter((d) => existsSync(join(ROOT, d))).flatMap(walk).map((f) => [f, readFileSync(join(ROOT, f), 'utf8')] as const) // apps/gliam · apps/dev는 writer · plan을 뺀 사본(scripts/without.mjs)에 없다
+  const files = ['apps/core/src', 'apps/dev', 'apps/gliam/src', 'apps/studio/src', 'apps/docs-server', 'packages', 'schemas/personas'].filter((d) => existsSync(join(ROOT, d))).flatMap(walk).map((f) => [f, readFileSync(join(ROOT, f), 'utf8')] as const) // apps/gliam · apps/dev는 writer · plan을 뺀 사본(scripts/without.mjs)에, apps/studio는 공개판에 없다
+  it('Studio의 화면도 센다 (있는데 세지 않으면 떨어진다)', () => {
+    expect(files.some(([f]) => f.startsWith('apps/studio/src/'))).toBe(existsSync(join(ROOT, 'apps/studio/src')))
+  })
   it('앞서 쓰던 아이콘 꾸러미를 부르는 파일이 없다 (시안까지)', () => {
     expect(files.filter(([, s]) => /(from |import ?\(?)['"]@primeicons/.test(s)).map(([f]) => f)).toEqual([])
   })

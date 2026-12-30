@@ -2,3 +2,84 @@
 .key-needed {
   z-index: 2147483647;
 }
+/* 로그인 폼 · 첫 브라우저의 한 쪽 (key-form.ts) */
+.key-form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 28rem;
+  margin: var(--space-2) 0 0;
+  word-break: keep-all;
+}
+/* 비밀번호 관리자가 읽을 이름. display: none이면 읽지 않는 것이 있다 */
+.key-form__who {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.key-form__label,
+.key-form__forgot {
+  margin: 0;
+  font-size: var(--font-sm);
+  font-weight: 600;
+}
+.key-form__forgot {
+  margin-top: var(--space-4);
+}
+.key-form__row {
+  display: flex;
+  gap: var(--space-2);
+}
+.key-form__field {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+.key-form__field[aria-invalid='true'] {
+  border-color: var(--error);
+}
+.key-form__field:focus-visible,
+.key-form__check input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.key-form__said {
+  margin: 0;
+  color: var(--error);
+  font-size: var(--font-sm);
+}
+.key-form__said:empty {
+  margin-top: calc(-1 * var(--space-2));
+}
+.key-form__check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-h-sm);
+}
+.key-form__check input {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.key-form__note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-sm);
+  line-height: 1.6;
+  word-break: keep-all;
+}

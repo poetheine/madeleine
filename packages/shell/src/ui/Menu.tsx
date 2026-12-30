@@ -1,5 +1,5 @@
 import { Icon } from '@madeleine/icons'
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 
 // 메뉴 하나 (이슈 #142, docs/plan/plan-primeui-out.md 4절): 페르소나 배지 · 톱니 · 깊이 2가 함께 쓴다. 라이브러리 없음.
@@ -60,6 +60,11 @@ export function Menu({ heading, button, entries, bare, onOpen, side = 'bottom' }
       window.removeEventListener('scroll', place, true)
     }
   })
+
+  // 열린 채 줄이 늘거나 줄면 (onOpen이 읽은 것) 자리를 다시 잡는다
+  useLayoutEffect(() => {
+    if (open) place()
+  }, [entries.length])
 
   const hide = () => box.current?.hidePopover()
   const toggle = (e: MouseEvent) => {

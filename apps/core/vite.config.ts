@@ -128,7 +128,7 @@ export default defineConfig(async ({ command, mode, isPreview }) => {
       ...serve,
       watch: { ignored: [fileURLToPath(new URL('./dist', import.meta.url)) + '/**'] },
       fs: {
-        allow: ['.', '../gliam/src', '../dev/src', PLAN_DIR, '../../packages', '../../schemas', '../../node_modules', '../core-api/src/site.ts', '../core-api/src/ports.ts', '../core-api/src/services/write-check.ts', '../core-api/src/env-names.ts'].map((p) =>
+        allow: ['.', '../gliam/src', '../studio/src', '../dev/src', PLAN_DIR, '../../packages', '../../schemas', '../../node_modules', '../core-api/src/site.ts', '../core-api/src/ports.ts', '../core-api/src/services/write-check.ts', '../core-api/src/env-names.ts'].map((p) =>
           fileURLToPath(new URL(p, import.meta.url)),
         ),
       },

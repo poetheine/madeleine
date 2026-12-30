@@ -187,7 +187,7 @@ export function layer(base: HomePageSchema, pages: PageSchema[], file: HomeFile,
 
   const given = list('cards')
 
-  const ctx = bindContext(base.persona, pages, draws)
+  const ctx = bindContext(base.persona, pages, draws, base.id)
   const shapes = new Map<string, CardShape | undefined>(base.sections.map((s) => [s.id, shapeOf(s)])) // 틀린 카드는 꼴을 모른다
   const ids = new Set<string>()
   const checked = given.map((one, i) => {

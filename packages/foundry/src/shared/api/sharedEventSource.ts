@@ -6,7 +6,7 @@
 // 다시 붙기는 예전 코드와 같은 결: 브라우저가 붙이다 닫히면(CLOSED) 1 ~ 30초 간격으로 다시 열고, 어느 탭이든 다시 보이면 바로.
 // 열쇠: 여는 때마다 30초 · 한 번 표를 새로 받아 주소에 싣는다(env.ticket — docs/security/security-local-key.md KEY8). 표를 못 받으면 닫힌 것과 같이 기다렸다 다시
 // 시험: apps/core/test/shared-event-source.test.ts
-import { keyTicketUrl } from './key'
+import { keyBlocked, keyTicketUrl, watchKey } from './key'
 
 export type SharedStreamHandlers = {
   // 이름 붙은 사건 (events에 적은 것만)
@@ -52,6 +52,7 @@ export type StreamEnv = {
   doc?: DocLike
   setTimeout: (fn: () => void, ms: number) => number
   clearTimeout: (id: number | undefined) => void
+  onFree?: (fn: () => void) => () => void // 로그인해 막힘이 풀리면 바로 다시 연다
   ticket?: (url: string) => Promise<string | null> // 열 주소에 표를 붙인다. 없으면 주소 그대로
 }
 
@@ -195,12 +196,14 @@ export function createSharedStreams(env: StreamEnv) {
       else bc?.postMessage({ t: 'poke' } satisfies Msg)
     }
     env.doc?.addEventListener('visibilitychange', onVisible)
+    const unfree = env.onFree?.(kick)
 
     hub.stop = () => {
       stopped = true
       leading = false
       env.clearTimeout(retry)
       env.doc?.removeEventListener('visibilitychange', onVisible)
+      unfree?.()
       es?.close()
       es = undefined
       release?.()
@@ -244,6 +247,7 @@ const browserEnv = (): StreamEnv => ({
   doc: typeof document === 'undefined' ? undefined : document,
   setTimeout: (fn, ms) => window.setTimeout(fn, ms),
   clearTimeout: (id) => window.clearTimeout(id),
+  onFree: (fn) => watchKey(() => !keyBlocked() && fn()),
   ticket: keyTicketUrl,
 })
 

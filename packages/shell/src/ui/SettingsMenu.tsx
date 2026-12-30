@@ -15,15 +15,17 @@ export type ShellMenuEntry =
 export type ShellSettings = {
   label?: string // 메뉴 머리 · 단추 이름표 (기본 "설정")
   items: ShellMenuEntry[]
+  onOpen?: () => void // 메뉴를 열 때마다 (항목에 쓸 것을 그때 읽는다)
   activePaths?: string[] // 이 주소에 있으면 톱니를 밝게 (Madeleine: 설정 · 페르소나 관리 화면)
 }
 
-export function SettingsMenu({ label = '설정', items, activePaths }: ShellSettings) {
+export function SettingsMenu({ label = '설정', items, activePaths, onOpen }: ShellSettings) {
   const active = !!activePaths?.includes(useLocation().pathname)
   return (
     <Menu
       heading={label}
       side="right"
+      onOpen={onOpen}
       button={{ className: `nav__settings${active ? ' active' : ''}`, label, title: label, face: <Icon name="settings" grid={20} /> }}
       entries={items.map((e) =>
         e.kind === 'separator'

@@ -37,6 +37,18 @@ const STARTS: Record<string, Start> = {
   'writer.edits': { row: { text: 'post', meta: ['at'] }, title: '교정 기다림' },
   'writer.posts': { row: { text: 'title', meta: ['published'] }, title: '최근 발행' },
 }
+// 표로 놓을 때의 곁의 열 (docs/plan/plan-table-card.md 5-2절: 처음은 열 셋). 링크는 갈 곳 열이 저절로 서서 셋이 된다. 긴 글(메모 · 만드는 법)은 넣지 않는다
+const TABLE_META: Record<string, string[]> = {
+  'portal.keywords': ['labelIds', 'updatedAt'],
+  'portal.members': ['relation', 'birthYear'],
+  'portal.foods': ['kcal', 'proteinG'],
+  'parent.shopping': ['qty', 'createdAt'],
+  'parent.recipes': ['servings', 'createdAt'],
+  'parent.recipe_ingredients': ['qty', 'recipeId'],
+  'writer.books': ['status', 'posts'],
+  'writer.edits': ['book', 'at'],
+  'writer.posts': ['book', 'published'],
+}
 export type TableChoice = { table: string; name: string; about: string } // 제 읽는 길(책 · 교정 · 발행)이 있으면 앞에
 export const tableChoices = (persona: string, pages: readonly PageSchema[]): TableChoice[] =>
   [...new Set([...Object.entries(HOME_READS).flatMap(([t, r]) => (r.persona === persona ? [t] : [])), ...pages.filter((p) => p.persona === persona).map((p) => p.source.table)])]
@@ -160,6 +172,59 @@ export function orderChoices(table: string, now?: string): { key: string; name: 
   }
   return [...new Set([first, has(table, 'updatedAt') && '-updatedAt', has(table, 'createdAt') && '-createdAt', text, now].filter((x): x is string => !!x))].map((key) => ({ key, name: name(key) }))
 }
+type Row = NonNullable<HomeSource['row']>
+export type Look = 'list' | 'table' | 'count'
+export const lookOf = (s: RawCard['source']): Look => (s.show === 'count' || s.show === 'table' ? s.show : 'list')
+export type KeptRow = Pick<RawCard['source'], 'row' | 'order'> // 세기로 바꾸기 전의 줄 모양
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+// 목록 ↔ 표 ↔ 세기. 목록과 표는 같은 row를 쓴다: 고른 것이 그대로 건너가고, 손대지 않은 처음 모습만 저마다의 처음 모습으로 바뀐다.
+// 열이 한도를 넘으면 말없이 빼지 않는다 — 넘은 채로 보이고 사람이 뺄 것을 고른다 (HC52)
+export function withLook(s: RawCard['source'], look: Look, kept?: KeptRow): { source: RawCard['source']; kept?: KeptRow } {
+  const table = s.table ?? ''
+  const start = startSource(table)
+  if (look === 'count') return { source: patch(s, { row: undefined, order: undefined, show: 'count' }), kept: { row: s.row, order: s.order } }
+  const back = lookOf(s) === 'count'
+  const row = (back ? kept?.row : s.row) ?? start.row!
+  const wide: Row = { ...start.row!, ...(TABLE_META[table] ? { meta: TABLE_META[table] } : {}) }
+  // 표에서 주소 칸은 그려지지 않는다 (갈 곳 열이 대신한다). 목록도 갈 곳을 보일 때 건너뛰던 칸이다
+  const plain = table === 'portal.links' && row.meta?.includes('url') ? patch(row, { meta: row.meta.filter((k) => k !== 'url') }) : row
+  const next = look === 'table' ? (sameJson(row, start.row) ? wide : plain) : sameJson(row, wide) ? start.row : row
+  return { source: patch(s, { show: look === 'table' ? 'table' : undefined, row: structuredClone(next), ...(back && !isOwnRead(table) ? { order: kept?.order ?? start.order } : {}) }) }
+}
+
+// 표의 열 — 첫 열과 갈 곳은 늘 그 자리라 뺀다. 화면에 서는 차례 그대로
+export type ColumnAt = { key: string; name: string; from: 'label' | 'counts' | 'meta' }
+export const columnsAt = (table: string, row: Row): ColumnAt[] => [
+  ...(row.label === undefined ? [] : [{ key: row.label, name: fieldName(table, row.label), from: 'label' as const }]),
+  ...(row.counts ?? []).map((c, i) => ({ key: `count_${i}`, name: c.label, from: 'counts' as const })),
+  ...(row.meta ?? []).map((k) => ({ key: k, name: fieldName(table, k), from: 'meta' as const })),
+]
+// 한 자리 옮긴 row. 옮길 수 없으면 null. 앞글은 곁글과 자리를 바꾸는 때 곁글이 된다 (표에서는 뜻이 같다). 딸린 수는 저희끼리만 — 선언에서 늘 곁글 앞에 선다
+export function moveColumn(row: Row, at: number, by: -1 | 1): Row | null {
+  const cols = columnsAt('', row)
+  const [a, b] = [cols[at], cols[at + by]]
+  if (!a || !b) return null
+  const swap = <T,>(list: readonly T[], i: number, j: number) => list.map((x, n) => (n === i ? list[j] : n === j ? list[i] : x))
+  if (a.from === b.from && a.from !== 'label') {
+    const first = cols.findIndex((c) => c.from === a.from)
+    return a.from === 'meta' ? { ...row, meta: swap(row.meta!, at - first, at + by - first) } : { ...row, counts: swap(row.counts!, at - first, at + by - first) }
+  }
+  if (a.from !== 'label' && b.from !== 'label') return null
+  const meta = [row.label!, ...(row.meta ?? [])]
+  return patch(row, { label: undefined, meta: row.counts?.length ? meta : swap(meta, 0, 1) })
+}
+export function dropColumn(row: Row, at: number): Row {
+  const cols = columnsAt('', row)
+  const { from } = cols[at]
+  if (from === 'label') return patch(row, { label: undefined })
+  const first = cols.findIndex((c) => c.from === from)
+  const rest = <T,>(list: readonly T[]) => (list.length > 1 ? list.filter((_, i) => i !== at - first) : undefined)
+  return patch(row, from === 'meta' ? { meta: rest(row.meta!) } : { counts: rest(row.counts!) })
+}
+export const addColumn = (row: Row, key: string): Row => ({ ...row, meta: [...(row.meta ?? []), key] })
+// 더할 수 있는 열. 링크의 주소는 갈 곳 열이 대신한다 (HC55)
+export const columnChoices = (table: string, row: Row) => metaChoices(table, row.text).filter((f) => f.key !== row.label && !row.meta?.includes(f.key) && !(table === 'portal.links' && f.key === 'url'))
+
 export const metaChoices = (table: string, text: string | undefined) =>
   (toldOf(table)?.oneOf ?? []).filter((f) => f.const !== 'id' && f.const !== text && f.const !== 'lens').map((f) => ({ key: f.const, name: f.description.split(' (')[0] }))
 
@@ -170,11 +235,12 @@ export function fileOnly(raw: RawCard, pages: readonly PageSchema[]): string[] {
   const table = typeof s.table === 'string' ? s.table : ''
   const held = [labelOf(s), heldOf(s), whenOf(s, pages), keywordOnly(s)]
   const beside = new Set(metaChoices(table, s.row?.text).map((f) => f.key))
+  const inTable = s.show === 'table' // 표에서는 앞글 · 딸린 수 · 곁글이 모두 화면에서 옮기고 빼는 열이다
   return [
-    ...(s.row?.counts ?? []).map((c) => `딸린 것 세기 "${c.label}"`),
+    ...(inTable ? [] : (s.row?.counts ?? []).map((c) => `딸린 것 세기 "${c.label}"`)),
     ...filtersOf(s).filter((f) => !held.includes(f)).map((f) => filterWord(table, f)),
-    ...(s.row?.meta ?? []).filter((k) => !beside.has(k)).map((k) => `곁글 ${fieldName(table, k)}`),
-    ...(s.row?.label ? [`앞글 ${fieldName(table, s.row.label)}`] : []),
+    ...(inTable ? [] : (s.row?.meta ?? [])).filter((k) => !beside.has(k)).map((k) => `곁글 ${fieldName(table, k)}`),
+    ...(s.row?.label && !inTable ? [`앞글 ${fieldName(table, s.row.label)}`] : []),
     ...(s.row && STARTS[table] && s.row.text !== STARTS[table].row.text ? [`줄의 글 ${fieldName(table, s.row.text)}`] : []),
     ...((s.order?.length ?? 0) > 1 ? [`그다음 차례 ${s.order!.slice(1).map((o) => fieldName(table, o.replace(/^-/, ''))).join(' · ')}`] : []),
     ...(s.ref ? ['출처 글'] : []),
@@ -189,6 +255,8 @@ export function filterWord(table: string, f: HomeFilter, keyword?: HomeKeyword):
   if (f.is === 'situation') return '이 상황에 담긴 것'
   return `${fieldName(table, f.field)}${{ today: '가 오늘인 것', week: '가 이번 주인 것', empty: ' 칸이 빈 것', yes: ' 칸이 참인 것' }[f.is]}`
 }
+// 표의 열을 화면에 서는 차례로 — 폭이 좁아 숨은 열까지 모두 (HC57)
+const columnWords = (table: string, row: HomeSource['row']) => (!row ? [] : [fieldName(table, row.text), ...(table === 'portal.links' ? ['갈 곳'] : []), ...columnsAt(table, row).filter((c) => table !== 'portal.links' || c.key !== 'url').map((c) => c.name)])
 export function describeCard(c: Pick<HomeCard, 'title' | 'source' | 'keyword'>): { what: string; text: string }[] {
   const { table = '', filter = [], order = [], row, show, kind, to } = c.source
   if (kind !== 'table') return [{ what: '이름', text: c.title }, { what: '무엇을', text: kind === 'shortcut' ? `바로가기 ${to ?? ''}` : kind === 'heading' ? '구분 제목' : kind === 'document' ? `문서 ${c.source.doc ?? ''}${c.source.from === 'end' ? ' · 끝에서부터' : ''}` : turnsRepoOf(c.source) ? `답이나 확인을 기다리는 이슈 · ${turnsRepoOf(c.source) === 'company' ? '회사' : '제품'}` : isNow(c.source) ? '에이전트가 적어 둔 지금' : isLocalServices(c.source) ? '내 로컬 서비스의 켜짐 · 꺼짐' : '안내 카드' }]
@@ -197,7 +265,7 @@ export function describeCard(c: Pick<HomeCard, 'title' | 'source' | 'keyword'>):
     { what: '무엇을', text: tableName(table) },
     { what: '어떤 것만', text: filter.map((f) => filterWord(table, f, c.keyword)).join(' · ') || '모두' },
     { what: '차례', text: order.map((o) => orderChoices(table, o).find((x) => x.key === o)!.name).join(' · ') || '정해진 차례' },
-    { what: '보이는 꼴', text: show === 'count' ? '세기' : `줄 — ${[row?.label, row?.text, ...(row?.meta ?? [])].flatMap((k) => (k ? [fieldName(table, k)] : [])).concat((row?.counts ?? []).map((x) => x.label)).join(' · ')}` },
+    { what: '보이는 꼴', text: show === 'count' ? '세기' : show === 'table' ? `표 — ${columnWords(table, row).join(' · ')}` : `목록 — ${[row?.label, row?.text, ...(row?.meta ?? [])].flatMap((k) => (k ? [fieldName(table, k)] : [])).concat((row?.counts ?? []).map((x) => x.label)).join(' · ')}` },
   ]
 }
 
@@ -217,9 +285,9 @@ export function cardOf(raw: RawCard, o: { pages: readonly PageSchema[]; goTo: (t
     ...(keyword !== null && o.keywordTo ? { keyword: o.keywordTo(keyword) } : {}),
   } as HomeCard
 }
-export const goToOf = (linkGo: (id: number) => HomeGo) => (to: string | undefined): HomeGo => {
+export const goToOf = (linkGo: (id: number) => HomeGo, pageGo?: (to: string | undefined) => HomeGo | null) => (to: string | undefined): HomeGo => {
   const id = linkIdOf(to)
-  return id === null ? { kind: 'screen', to: to ?? '' } : linkGo(id)
+  return id === null ? (pageGo?.(to) ?? { kind: 'screen', to: to ?? '' }) : linkGo(id)
 }
 
 // 놓기 전에 화면에서 아는 까닭 — 서버가 끝내기 때 다시 본다

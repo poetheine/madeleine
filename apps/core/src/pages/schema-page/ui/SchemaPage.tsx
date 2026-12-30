@@ -5,7 +5,7 @@ import { useFetch } from '@madeleine/foundry/api'
 import { useMock, useTerms, withoutRefs } from '@madeleine/foundry/lib'
 import { useFocusMode } from '@madeleine/foundry/persona'
 import { leaveFirst, Loadable, Opened } from '@madeleine/foundry/ui'
-import { SchemaView } from '@/widgets/schema-views'
+import { SchemaView, useViewMode, ViewButtons } from '@/widgets/schema-views'
 import { HomeScreen } from './HomeScreen'
 
 // 페이지 스키마로 그리는 화면 (spec-parent-data.md 4절). 주소의 꼬리(route)로 페이지 스키마를 찾고, 없으면 fallback (빈 화면, app 층이 줌)
@@ -19,6 +19,7 @@ export function SchemaPage({ persona, route, fallback, nav }: { persona: string;
   const [heard, setMessage] = useState<string | null>(null)
   const message = useMock().seed === null ? heard : null // 갈무리 보기에서는 실제 자료로 만든 알림을 가린다 (docs/security/security-situations.md SI9)
   useEffect(() => setMessage(null), [route])
+  const view = useViewMode(pages.state.status === 'ready' ? pages.state.data.pages.find((p) => p.route === route) : undefined)
   // 홈: 읽는 중이든 못 읽었든 같은 자리에 같은 화면을 그린다 (메모 칸이 다시 그려지지 않게)
   if (atHome && route === '') {
     const { state } = pages
@@ -83,6 +84,7 @@ export function SchemaPage({ persona, route, fallback, nav }: { persona: string;
                 ) : (
                   title
                 )}
+                <ViewButtons {...view} />
                 <div className="page__actions">
                   <MockToggle />
                   <button type="button" onClick={() => leaveFirst(pages.reload)}>
@@ -92,7 +94,7 @@ export function SchemaPage({ persona, route, fallback, nav }: { persona: string;
               </header>
               {page.note && <p className="muted">{terms ? page.note : withoutRefs(page.note)}</p>}
               {message && <p className="save-note">{message}</p>}
-              <SchemaView key={page.id} page={page} onMessage={setMessage} />
+              <SchemaView key={page.id} page={page} mode={view.mode} onMessage={setMessage} />
               {errors.length > 0 && <SchemaErrors errors={errors} />}
             </div>
           )

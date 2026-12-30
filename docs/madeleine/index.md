@@ -28,12 +28,13 @@ Madeleine points at your things where they are, so you can find them again, inst
 | | |
 |---|---|
 | [Home cards](./home-cards.md) | Put cards on your home, and tick to-dos on them |
+| [My pages](./pages.md) | More boards of cards inside a persona, each with a name |
 | [Gliam](./gliam.md) | The writing room: books, posts, sets and choices |
 | [Mixing UI libraries](./mixing-ui-libraries.md) | Draw parts of the screens with another library |
 | [Start at login](./start-at-login.md) | Keep it running on macOS and Windows |
 
 ## Questions
 
-[FAQ](./faq.md) — when it does not start, updates, backups, and how to check that nothing leaves your computer.
+[FAQ](./faq.md) — when it does not start, the password, updates, backups, and how to check that nothing leaves your computer.
 
 The source is on [GitHub](https://github.com/poetheine/madeleine). Report a problem in its issues.

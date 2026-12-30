@@ -1,2 +1,2 @@
 export { GlobalSearch, type SearchSources } from './ui/GlobalSearch'
-export { screensOf } from './model/screens'
+export { screensOf, type PagesFound } from './model/screens'

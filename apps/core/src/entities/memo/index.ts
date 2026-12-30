@@ -1,5 +1,5 @@
-export { draftKey, moveLegacyDraft, readDraft, WIDGET_MEMO_ID, writeDraft, type MemoDraft } from './model/draft'
+export { draftKey, moveLegacyDraft, readDraft, STRIP_DRAFT_KEY, WIDGET_MEMO_ID, writeDraft, type MemoDraft } from './model/draft'
 export { addMemo, allText, dropEdit, keepEdit, keptAt, keptKey, isMoved, keptPrefix, listEdits, listMemos, MEMO_LAYOUT_KEY, putBack, removeMemo, saveMemo, type Memo, type MemoEdit, type Saved } from './model/kept'
-export { countMemos, type MoveState } from './model/move'
+export { countMemos, memosLeft, type MoveState } from './model/move'
 export { markSeen, seenOther } from './model/seen'
-export { tellKept, useHasMemos, useKeptMemos, useMemoDraft, useMemoMove, useOnlyHere } from './model/useDraft'
+export { tellKept, useHasMemos, useKeptMemos, useMemoDraft, useMemoMove, useMemoSend, useOnlyHere, useStripDraft } from './model/useDraft'

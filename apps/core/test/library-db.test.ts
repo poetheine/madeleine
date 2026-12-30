@@ -10,6 +10,7 @@ import { parseMemoPut } from '../../../packages/db/src/memo-rules'
 import { LABS, openLab, TAGS, type LabDb } from './db-lab'
 
 const TAG = '0022_library'
+const FIELDS = '0023_library_fields' // 지금의 코드가 읽는 칸. 이 파일의 일은 library-fields-db.test.ts가 본다
 const sqlOf = (tag: string) => readFileSync(new URL(`../../../packages/db/migrations/${tag}.sql`, import.meta.url), 'utf8')
 const { pages } = loadPages()
 const put = (text: string, base: number | null = null) => {
@@ -71,7 +72,7 @@ describe.each(LABS)('0021 → 0022 — $name', (lab) => {
     await trashRow(db.owner.db, 'portal.links', gone)
     without = [await listRows(db.owner.db, 'portal.library'), (await listTrash(db.owner.db)).map((t) => t.row.id === gone && t.table), await labelUsage(db.owner.db), await saveBook().catch((e) => String(e.message))]
     await db.owner.sql`delete from portal.links where id = ${gone}`
-    await db.apply([TAG])
+    await db.apply([TAG, FIELDS])
   }, 60_000)
   afterAll(() => db?.drop())
 
@@ -93,7 +94,7 @@ describe.each(LABS)('0021 → 0022 — $name', (lab) => {
     const [r] = await db.owner.sql`insert into portal.library (title) values ('목업 책') returning *, created_at is not null and updated_at is not null as dated`
     const { id, created_at: _c, updated_at: _u, ...rest } = r
     expect(Number(id)).toBeGreaterThan(0)
-    expect(rest).toEqual({ title: '목업 책', author: '', status: 'read', place: '', pages: null, page: null, finished: '', note: '', note_url: '', label_ids: [], situation_ids: [], deleted_at: null, dated: true })
+    expect(rest).toEqual({ title: '목업 책', author: '', status: 'read', place: '', pages: null, page: null, finished: '', note: '', note_url: '', label_ids: [], situation_ids: [], translator: '', publisher: '', example_urls: [], keyword_ids: [], cover_color: '', ink_color: '', isbn: '', deleted_at: null, dated: true })
     const open = await db.owner.sql`select column_name as c from information_schema.columns where table_schema = 'portal' and table_name = 'library' and is_nullable = 'YES' order by 1`
     expect(open.map((x) => x.c)).toEqual(['deleted_at', 'page', 'pages'])
   })

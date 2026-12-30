@@ -14,10 +14,6 @@ export const postCardsPath = (bookId: string) => `${postsPath(bookId)}/cards` //
 // 책의 문서 (이슈 #217, docs/spec/spec-book-reading.md): 앱의 화면이 아니라 문서 서버의 것 — 통째로 옮긴다
 export const bookDocsPath = (bookId: string, place: 'desk' | 'draft') => `/docs/books/${encodeURIComponent(bookId)}/${place}/`
 
-// ── 작품의 주소 (이슈 #117, docs/plan/plan-gliam-works.md) ── 작품 = /works/<폴더 이름> · 나란히 보기 = /works/<폴더 이름>/look/<순간의 차례>?take=<시안>
-export const workPath = (work: string) => writerPath(`/works/${encodeURIComponent(work)}`)
-export const lookPath = (work: string, moment: string, take?: string) => `${workPath(work)}/look/${encodeURIComponent(moment)}${take === undefined ? '' : `?take=${encodeURIComponent(take)}`}`
-
 // ── 세트의 주소 둘 (이슈 #162 걸음 1, docs/plan/plan-writing-environment.md 4-1절) ──
 // 책 안 = /books/<책>/set/<세트>/<보기>, 책 밖 = /set/<세트>/<보기>. 같은 화면이고, 화면 안의 고리는 들어온 쪽을 지킨다 (bookId를 그대로 넘긴다)
 export const setPath = (bookId?: string, name?: string, view?: string) =>

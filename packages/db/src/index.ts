@@ -61,6 +61,7 @@ export {
   type LabelUsage,
 } from './labels.ts'
 export { listCues } from './cues.ts'
+export { isIsbn, libraryIsbn, libraryIsbns } from './library.ts'
 export { attachLink, checkUrl, cleanAliases, clashMessage, findClash, LINK_ROLES, normalizeTerm, TERM_MAX, type LinkRole } from './keywords.ts'
 export { APP_LINK_IDS, classifyLink, DEFAULT_APP_LINKS, obsidianOpenHref, type AppLinkId, type LinkVerdict } from './app-links.ts'
 export { NUTRIENTS, recipeNutrition, sumOf, type Amounts, type RecipeNutrition } from './nutrition.ts'

@@ -1,0 +1,15 @@
+/* 설정 › 책장 칸 (docs/plan/plan-book-info.md 2절). 시안 apps/dev/plan/book-info의 .bi-set을 본 자리에 */
+.lib-set { min-width: 0; }
+.lib-set h3 { margin: 0 0 var(--space-3); font-size: var(--font-md); }
+.lib-set fieldset { min-width: 0; margin: 0; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-box); }
+.lib-set legend { padding: 0 var(--space-2); font-size: var(--font-sm); font-weight: 600; }
+.lib-set label { display: flex; align-items: center; gap: var(--space-2); width: fit-content; min-height: var(--control-h-sm); font-size: var(--font-sm); cursor: pointer; }
+.lib-set input { margin: 0; accent-color: var(--accent); }
+.lib-set input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lib-set .lib-set__apart { margin-top: var(--space-2); }
+.lib-set p { margin: var(--space-2) 0 0; font-size: var(--font-sm); word-break: keep-all; }
+.lib-set__lost { color: var(--error); }
+.lib-set__lost:empty { margin: 0; }
+/* 견본 한 줄. 폭에 다 들지 않는 책은 다음 줄로 넘어가 가려진다. ::before = 가장 높은 책(225mm)만 한 버팀목 */
+.lib-set__see { display: flex; flex-wrap: wrap; align-items: flex-end; box-sizing: content-box; height: calc(225 * var(--bs-scale) * 1px); margin-top: var(--space-3); overflow: hidden; border-bottom: 4px solid var(--line-strong); }
+.lib-set__see::before { content: ''; height: 100%; }

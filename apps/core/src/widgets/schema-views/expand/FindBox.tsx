@@ -1,7 +1,7 @@
 import { useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 
 // 목록 위 덩어리 (키워드 · 링크 화면이 함께 쓴다, #64 2026-12-21): 이름표 · 찾기 칸 · 레이블 거르기 줄 · 요약 줄 · 알림.
-// 칸은 combobox — 목록(listbox)을 가리키고 고른 줄을 aria-activedescendant로 알린다. 키는 부르는 쪽이 받는다 (onKeyDown).
+// 칸은 combobox — 목록(listbox)을 가리키고 고른 줄을 aria-activedescendant로 알린다. 가리킬 목록이 없으면(책장 보기) 보통 찾기 칸이다. 키는 부르는 쪽이 받는다 (onKeyDown).
 // 무엇을 하는 칸인지(찾거나 더하기 · 찾기만)는 부르는 쪽이 이름표 · 요약 글로 말한다. end = 요약 줄 오른쪽 (링크의 [+ 새로])
 
 type Props = {
@@ -12,8 +12,8 @@ type Props = {
   inputRef?: Ref<HTMLInputElement>
   onChange: (value: string) => void
   onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void
-  listId: string
-  expanded: boolean
+  listId?: string // 가리키는 목록. 없으면 보통 찾기 칸
+  expanded?: boolean
   activeId?: string
   under?: ReactNode // 칸 바로 아래 (새 키워드를 담을 상황)
   filter?: ReactNode
@@ -58,10 +58,7 @@ export function FindBox({ id, label, placeholder, value, inputRef, onChange, onK
           maxLength={200}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
-          role="combobox"
-          aria-expanded={expanded}
-          aria-controls={listId}
-          aria-activedescendant={activeId}
+          {...(listId === undefined ? { role: 'searchbox' } : { role: 'combobox', 'aria-expanded': expanded, 'aria-controls': listId, 'aria-activedescendant': activeId })}
         />
         {value && (
           <button type="button" className="kb-find__clear" aria-label="찾는 말 지우기" title="찾는 말 지우기" onClick={clear}>

@@ -128,7 +128,7 @@ async function open(at = HERE, terms = true) {
   const box = document.body.appendChild(document.createElement('div'))
   const root = createRoot(box)
   roots.push(root)
-  const screens = h('div', null, h(Look), h(MyPersonaGate, null, h(Routes, null, h(Route, { element: h(Frame) }, h(Route, { path: HERE, element: h(PersonaAdminPage) }), h(Route, { path: '*', element: h('i', null, '홈') })))))
+  const screens = h('div', null, h(Look), h(MyPersonaGate, null, h(Routes, null, h(Route, { element: h(Frame) }, h(Route, { path: HERE, element: h(PersonaAdminPage, { keeps: ['묶음이 준 줄'] }) }), h(Route, { path: '*', element: h('i', null, '홈') })))))
   const router = createMemoryRouter([{ path: '*', element: screens }], { initialEntries: [at] })
   const tree = h(LigandAdapterProvider, { adapter: adapterNative, children: h(RouterProvider, { router }) })
   flushSync(() => root.render(h(TermsProvider, { value: terms }, h(MockProvider, null, h(MyPersonasProvider, { children: h(AllPersonas, null, h(PersonaPrefsProvider, null, h(SituationsProvider, { children: tree }))) })))))
@@ -430,7 +430,7 @@ describe('목록과 상세', () => {
     press(button('지우기…'))
     await until(() => asked.some((a) => a.includes('portal.links')))
     await new Promise((r) => setTimeout(r, 30))
-    expect(all('.persona-detail__ask li').map((x) => x.textContent)).toEqual(['이름과 홈의 카드', '메모', '이은 세션 폴더', '이 페르소나에만 보이는 키워드 · 링크'])
+    expect(all('.persona-detail__ask li').map((x) => x.textContent)).toEqual(['이름과 홈의 카드', '묶음이 준 줄', '메모', '이은 세션 폴더', '이 페르소나에만 보이는 키워드 · 링크'])
   })
   it('서버가 켜진 것으로 보면 지우지 않고 알린다', async () => {
     put(A, '정원사')

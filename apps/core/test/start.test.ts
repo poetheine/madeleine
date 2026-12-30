@@ -300,6 +300,74 @@ describe('열쇠', () => {
     await b.stop()
     await freed()
   })
+
+  // 로그인 (이슈 #18, docs/security/security-login.md)
+  it('LG12 · LG13 · LG17: 비밀번호를 정하면 켤 때 #k=가 없고, 로그인 → 열린 소식이 로그아웃과 함께 닫힘. pnpm open은 늘 되고, pnpm key --reset이 비밀번호를 지운다', async () => {
+    const h = home()
+    const keyDir = join(h, '.madeleine/keys')
+    const run = async () => {
+      const c = spawn(process.execPath, ['apps/core-api/start/start.cjs'], { cwd: COPY, env: { ...LEASH_ENV, PATH: process.env.PATH!, HOME: h, USERPROFILE: h }, stdio: ['ignore', 'pipe', 'pipe'] })
+      all.add(c)
+      let out = ''
+      const done = new Promise((r) => c.once('close', r))
+      await new Promise<void>((ok, bad) => {
+        for (const st of [c.stdout!, c.stderr!]) st.on('data', (d: Buffer) => ((out += d), out.includes(AGAIN) && ok()))
+        void done.then(() => bad(new Error(out)))
+      })
+      return { out: () => out, stop: async () => (c.kill('SIGTERM'), await done) }
+    }
+    const PW = '지어낸 비밀번호 seven'
+    const screen = { origin: `http://127.0.0.1:${P}`, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json' }
+    const post = (path: string, body: object, headers: Record<string, string> = {}) =>
+      new Promise<{ status: number; json: { b?: string; t?: string; detail?: string; login?: boolean; first?: boolean; cut?: number }; cookies: string[] }>((done, fail) => {
+        const req = request({ host: '127.0.0.1', port: P, path, method: 'POST', headers: { host: `127.0.0.1:${P}`, ...screen, ...headers } }, (res) => {
+          let text = ''
+          res.on('data', (d) => (text += d)).on('end', () => done({ status: res.statusCode!, json: JSON.parse(text || 'null'), cookies: res.headers['set-cookie'] ?? [] }))
+        })
+        req.on('error', fail).end(JSON.stringify(body))
+      })
+    const seatFrom = (r: Awaited<ReturnType<typeof post>>) => ({ cookie: r.cookies.map((c) => c.split(';')[0]).join('; '), 'x-madeleine-key': r.json.b! })
+    const a = await run()
+    const first = await post('/api/key/enter', { k: /#k=([A-Za-z0-9_-]{43})/.exec(a.out())![1] })
+    expect([first.status, first.json.first]).toEqual([200, true])
+    expect((await post('/api/key/login/set', { password: PW }, seatFrom(first))).json).toEqual({ cut: 0 })
+    expect(readdirSync(keyDir).sort()).toEqual(['author-agent.json', 'author-login.json', 'author.json'])
+    if (posix) expect(statSync(join(keyDir, 'author-login.json')).mode & 0o777).toBe(0o600)
+    await a.stop()
+    await freed()
+
+    const b = await run()
+    expect([b.out().includes('#k='), b.out().includes('새 브라우저는 비밀번호로 로그인'), b.out().includes('pnpm open')]).toEqual([false, true, true])
+    expect((await ask(P, '/api/pages', { headers: seatFrom(first) })).status).toBe(200) // 들어와 있던 브라우저는 그대로
+    expect((await post('/api/key/enter', { k: 'W'.repeat(43) })).json).toEqual({ detail: '열쇠가 없거나 맞지 않는다', login: true })
+    const got = await post('/api/key/login', { password: PW, keep: false })
+    const seat = seatFrom(got)
+    expect([got.status, got.cookies.length, (await ask(P, '/api/pages', { headers: seat })).status]).toEqual([200, 2, 200])
+    const ticket = (await post('/api/key/ticket', { path: '/api/home/stream' }, seat)).json.t!
+    let ended = false
+    let opened = 0
+    const stream = request({ host: '127.0.0.1', port: P, path: `/api/home/stream?t=${ticket}`, headers: { host: `127.0.0.1:${P}`, cookie: seat.cookie, 'sec-fetch-site': 'same-origin' } }, (res) => {
+      opened = res.statusCode!
+      res.resume().on('close', () => (ended = true))
+    })
+    stream.on('error', () => (ended = true)).end()
+    await vi.waitFor(() => expect(opened).toBe(200), { timeout: 5000 })
+    expect(ended).toBe(false)
+    expect((await post('/api/key/logout', {}, seat)).cookies.map((c) => /Max-Age=\d+/.exec(c)?.[0])).toEqual(['Max-Age=0', 'Max-Age=0', 'Max-Age=0'])
+    await vi.waitFor(() => expect(ended).toBe(true), { timeout: 5000 })
+    expect((await ask(P, '/api/pages', { headers: seat })).text).toBe('{"detail":"열쇠가 없거나 맞지 않는다","login":true}')
+    // 한 번 주소는 늘 된다
+    const opens = await cli(h, 'open')
+    expect((await post('/api/key/enter', { k: /#k=([A-Za-z0-9_-]{43})/.exec(opens.out)![1] })).status).toBe(200)
+    const reset = await cli(h, 'key', '--reset')
+    expect([reset.code, reset.out.includes('비밀번호도 지웠다'), existsSync(join(keyDir, 'author-login.json'))]).toEqual([0, true, false])
+    const after = await post('/api/key/login', { password: PW })
+    expect([after.status, after.json.b]).toEqual([401, undefined])
+    for (const f of readdirSync(keyDir)) expect(readFileSync(join(keyDir, f), 'utf8')).not.toContain('지어낸')
+    expect(b.out()).not.toContain('지어낸')
+    await b.stop()
+    await freed()
+  })
 })
 
 describe('개발 사이트', () => {

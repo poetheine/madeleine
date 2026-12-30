@@ -14,7 +14,7 @@ import { looksLikeSituation } from '../../../schemas/situation-schema.ts'
 import { PERSONA_IDS } from '../../../schemas/persona-schema.ts'
 import { hint, quote } from '../../../schemas/unknown-keys.ts'
 import { SCHEMAS_ROOT } from './data.ts'
-import { linkIdOf, textProblem } from './home-pure.ts'
+import { linkIdOf, pageIdOf, textProblem } from './home-pure.ts'
 import { KEYWORD_FIELD, KEYWORD_TABLE, LABEL_FIELD, SITUATION_FIELD } from './row-filter.ts'
 import { DATA_TABLES, type DataTableName } from './tables/index.ts'
 
@@ -34,21 +34,24 @@ export type BindContext = {
   spec: PersonaSpec | null // 데이터로 된 페르소나 정의 (schemas/personas/<id>.json)
   code: boolean // 정의가 코드에 있는 페르소나 (<id>.messages.json만)
   situation: boolean // 상황의 홈 — persona가 상황 id다
+  home: boolean // 그 페르소나의 홈인가. 자유 페이지는 persona가 주인이어도 거짓 (docs/security/security-free-pages.md FP7)
   all: PageSchema[] // 모든 페르소나의 화면 — 상황의 카드가 of로 끌어올 때만 본다
   draws: readonly string[] | null // 상황이 끌어오는 페르소나. null = 모른다 (상황 파일을 읽지 않은 schema:check — 견주지 않는다)
 }
 
-export function bindContext(persona: string, pages: PageSchema[], draws: readonly string[] | null = []): BindContext {
-  if (looksLikeSituation(persona)) return { persona, spec: null, pages: homePages(persona, pages), code: false, situation: true, all: pages, draws }
+// board = 카드가 놓인 판의 id. 안 주면 홈이 아닌 것으로 본다 — 문맥 없는 부름에 홈에서만 되는 카드가 열리지 않게
+export function bindContext(persona: string, pages: PageSchema[], draws: readonly string[] | null = [], board?: string): BindContext {
+  const home = board === `${persona}.home`
+  if (looksLikeSituation(persona)) return { home, persona, spec: null, pages: homePages(persona, pages), code: false, situation: true, all: pages, draws }
   // 사용자가 만든 페르소나: 파일을 찾지 않는다 — 껍데기는 어느 것이나 같다. 그 페르소나가 있는지는 여기서 모른다
-  if (isMyPersonaId(persona)) return { persona, spec: MY_PERSONA_SHELL, pages: homePages(persona, pages), code: false, situation: false, all: pages, draws: [] }
+  if (isMyPersonaId(persona)) return { home, persona, spec: MY_PERSONA_SHELL, pages: homePages(persona, pages), code: false, situation: false, all: pages, draws: [] }
   let spec: PersonaSpec | null = null
   try {
     spec = JSON.parse(readFileSync(join(SCHEMAS_ROOT, 'personas', `${persona}.json`), 'utf8'))
   } catch {
     // 없거나 틀림 — 껍데기 스키마 검사가 따로 말한다
   }
-  return { persona, spec, pages: homePages(persona, pages), code: !spec && existsSync(join(SCHEMAS_ROOT, 'personas', `${persona}.messages.json`)), situation: false, all: pages, draws: [] }
+  return { home, persona, spec, pages: homePages(persona, pages), code: !spec && existsSync(join(SCHEMAS_ROOT, 'personas', `${persona}.messages.json`)), situation: false, all: pages, draws: [] }
 }
 
 // 상황의 카드가 of로 가리킨 페르소나의 문맥 — 그 페르소나의 홈과 같은 검사를 지나게. 없는 페르소나면 null
@@ -128,11 +131,12 @@ function ownProblems(s: HomeSection, ctx: BindContext): string[] {
   if (closed('source.table', table)) return errors
   if (kind !== 'table') {
     const reads = isFileCard(s.source)
-    if (reads && persona !== FILE_CARDS_PERSONA) bad('source.table', `${quote(table)}은 ${FILE_CARDS_PERSONA} 페르소나의 홈에서만 쓴다`)
+    if (reads && !(ctx.home && persona === FILE_CARDS_PERSONA)) bad('source.table', `${quote(table)}은 ${FILE_CARDS_PERSONA} 페르소나의 홈에서만 쓴다`)
     // 안내 카드는 줄을 읽지 않는다. 다만 spec은 명세에 적힌, 아직 없는 표의 이름 · 차례 · 거름을 적어 둘 수 있다 (부모 홈의 아이 일정)
     const planned = kind === 'spec' && table !== '' && !tableNamed(table) && !homeReadOf(table)
     const extra = (['table', 'order', 'filter', 'row', 'show'] as const).filter((k) => s.source[k] !== undefined && (k === 'row' || k === 'show' || !planned) && !(reads && k === 'table'))
-    if (kind === 'shortcut' && linkIdOf(s.source.to) === null) {
+    // 자유 페이지는 페르소나마다 있다. 상황에는 없다 (FP20)
+    if (kind === 'shortcut' && linkIdOf(s.source.to) === null && (situation || pageIdOf(s.source.to) === null)) {
       const screens = shortcutScreens(ctx)
       if (!screens.includes(s.source.to ?? '')) bad('source.to', `${quote(s.source.to)}은 갈 수 있는 곳이 아니다 — 저장된 링크의 번호("link:40")나 화면 이름. ${hint(s.source.to, screens)}`)
     }
@@ -152,7 +156,7 @@ function ownProblems(s: HomeSection, ctx: BindContext): string[] {
     bad(at, `${quote(k)}은 ${cols && Object.hasOwn(cols, k) ? `${table}에 있지만 카드에 쓰지 않는 칸` : `${table}에 없는 칸`} — ${hint(k, fields)}`)
   }
 
-  if (!row && !show) bad('source', '무엇을 보일지가 없다 — 줄이면 "row": { "text": …, "meta": […] }, 수 하나면 "show": "count"')
+  if (!row && show !== 'count') bad('source', '무엇을 보일지가 없다 — 줄이면 "row": { "text": …, "meta": […] }, 수 하나면 "show": "count"')
   if (row) {
     field('source.row.text', row.text)
     if (row.label !== undefined) field('source.row.label', row.label)

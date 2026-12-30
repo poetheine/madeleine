@@ -1,15 +1,19 @@
 import { lazy, type ComponentType } from 'react'
 import { Navigate } from 'react-router'
 import { EntrancePage } from '@/pages/entrance'
+import { LoginPage } from '@/pages/login'
+import { loginNow, markOut, useLeaves } from '@/entities/login'
 import { MemoPage } from '@/pages/memo'
 import { PersonaAdminPage } from '@/pages/personas'
 import { CommonPage } from '@/pages/schema-page'
 import { SettingsPage } from '@/pages/settings'
 import { SituationsPage } from '@/pages/situations'
 import { TrashPage } from '@/pages/trash'
+import { LibrarySettings } from '@/widgets/library-settings'
 import { PUBLIC_EDITION } from '@/shared/config/notice'
 import { setAsksBrunch, useAsksBrunch } from '@/shared/outside'
 import { HAS_PRIMEUI } from '@madeleine/foundry/lib'
+import type { GearMore } from '@madeleine/foundry/part'
 import { resolveActivity, setStartInFocus, useStartInFocus, type PersonaDef } from '@madeleine/foundry/persona'
 import { APPS } from './apps'
 import { AppHop, MemoHop, PersonaEmpty, UnknownPage } from './hops'
@@ -44,10 +48,13 @@ const BRUNCH_CHECK = PUBLIC_EDITION ? [{ key: 'brunch-ask', icon: 'external-link
 
 const shellOnly = (p: PersonaDef) => p.contentReady === false // 껍데기만 있는 페르소나 (트레이더 · 직장인 · 선생님 · 학생 · 엄마 · 아빠)
 
+// 톱니의 `로그아웃`: 비밀번호를 정했을 때만. 누르면 `로그인 설정`의 단추와 같은 일을 한다 (이슈 #18)
+const LOGOUT: GearMore = { key: 'logout', icon: 'user', label: '로그아웃', useShown: useLeaves, read: () => void loginNow().catch(() => undefined), mark: markOut }
+
 // 정의 파일(schemas/pages)이 그리는 화면. 앞머리 아래를 통째로 받는 라우트(persona-rest)가 그린다
 const SHELL_SCREENS: Screen[] = [
   { id: 'ceo-home', path: '<앱>/ceo/company', name: 'CEO 홈' },
-  { id: 'director-home', path: '<앱>/director/studio', name: 'Director 홈' },
+  { id: 'director-home', path: '<앱>/director/today', apps: ['studio'], name: 'Director 홈' },
   { id: 'parent-home', path: ['<앱>/parent/home', '<앱>/parent/kids'], name: '부모 홈' },
   { id: 'meals', path: '<앱>/parent/home/meals', name: '이번 주 식단' },
   { id: 'recipes', path: '<앱>/parent/home/meals/recipes', name: '레시피' },
@@ -65,7 +72,7 @@ export const ALWAYS = {
       const def = fromSpec(spec)
       return { def, sideLinks: (scope) => [spec.side, ...(spec.sideMore ?? [])].flatMap((g) => g.items).map((i) => ({ label: i.label, to: resolveActivity(i.path, scope, def.base) })) }
     }),
-    screens: SHELL_SCREENS,
+    screens: SHELL_SCREENS.filter((x) => !EDITION.personas || EDITION.personas.includes([x.path].flat()[0].split('/')[1])), // 내놓지 않은 페르소나의 화면은 자리도 없다
   },
   // `/`: 세션 확인 자리 — 지금은 바로 지금 페르소나의 홈으로 (docs/spec/spec-entrance-modeling.md 9절)
   entrance: {
@@ -96,11 +103,16 @@ export const ALWAYS = {
   },
   // docs/spec/spec-persona-admin.md
   personas: {
-    screens: [{ id: 'personas', path: '<앱>/<Lens>/personas', name: '페르소나 관리', element: <PersonaAdminPage folders={EDITION.sessionFolders} />, gear: { icon: 'users', order: 20 }, source: `${PAGES}/personas` }],
+    screens: [{ id: 'personas', path: '<앱>/<Lens>/personas', name: '페르소나 관리', element: ({ pieces }) => <PersonaAdminPage folders={EDITION.sessionFolders} keeps={pieces.personaKeeps} />, gear: { icon: 'users', order: 20 }, source: `${PAGES}/personas` }],
   },
   // docs/plan/plan-labels.md 7절, 이슈 #89 — 첫 칸은 레이블. 이름은 #76 정할 것 1의 답에 맞춰 바꾼다
   settings: {
     screens: [{ id: 'settings', path: '<앱>/<Lens>/settings', name: '설정', element: ({ pieces }) => <SettingsPage sections={pieces.settings} />, gear: { icon: 'sliders', label: '설정…', order: 10 }, via: ['레이블 거르기의 고리'], source: `${PAGES}/settings` }],
+    pieces: { settings: [{ id: 'library', label: '책장', Section: LibrarySettings, screen: 'library' }] }, // 책등에 적을 것 (#211). 책장은 작가의 화면이고, 그리는 것은 core의 schema-views다
+  },
+  // docs/plan/plan-login.md, 이슈 #18 — 비밀번호 · 로그아웃 · 다른 브라우저
+  login: {
+    screens: [{ id: 'login', path: '<앱>/<Lens>/login', name: '로그인 설정', element: ({ pieces }) => <LoginPage terms={pieces.login} />, gear: { icon: 'lock', order: 25, more: LOGOUT }, source: `${PAGES}/login` }],
   },
   // docs/spec/spec-situations.md 5-2절, 이슈 #196. 상황 하나의 화면은 켠 뒤에 생겨 선언에 없다 (situation.tsx)
   situations: {

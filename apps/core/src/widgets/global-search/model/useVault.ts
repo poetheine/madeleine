@@ -14,6 +14,14 @@ const LOADING: Vault = { state: 'loading' }
 // 묻는 길: 그 기능의 묶음이 준다 (app/parts/search.tsx). 없으면 묻지 않는다
 export type VaultAsk = (q: string, signal?: AbortSignal) => Promise<VaultAnswer>
 
+// 답의 꼴 (이슈 #258): 다르면 못 찾은 것으로 — 그대로 그리면 셸 전체가 멈춘다. 볼트를 쓰지 않을 때도 hits는 온다
+const text = (v: unknown) => typeof v === 'string'
+export function vaultOf(answer: unknown): Vault {
+  const { status, note, hits, total, vaults } = (answer ?? {}) as Partial<VaultAnswer>
+  const fine = text(status) && (note === undefined || text(note)) && typeof total === 'number' && Array.isArray(hits) && hits.every((h) => h && text(h.vault) && text(h.path)) && (vaults === undefined || (Array.isArray(vaults) && vaults.every((v) => v && text(v.name))))
+  return fine ? { state: 'ready', data: { ...(answer as VaultAnswer), note: note ?? '' } } : { state: 'error', why: '답의 꼴이 다르다' }
+}
+
 // given = 찾을 말, null이면 묻지 않는다. 답은 그 말의 것일 때만 쓴다 — 늦게 온 답이 새 글을 덮지 않게
 export function useVault(given: string | null, ask: VaultAsk | undefined): Vault | null {
   const q = ask ? given : null
@@ -24,7 +32,7 @@ export function useVault(given: string | null, ask: VaultAsk | undefined): Vault
     const done = (vault: Vault) => !request.signal.aborted && setGot({ q, vault })
     const timer = setTimeout(() => {
       ask(q, request.signal).then(
-        (data) => done({ state: 'ready', data }),
+        (data) => done(vaultOf(data)),
         // 오류 글에는 주소(친 말)가 들 수 있어 상태 번호만
         (e: unknown) => done({ state: 'error', why: e instanceof ApiError ? `서버 답 ${e.status}` : '닿지 않음' }),
       )

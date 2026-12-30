@@ -1,4 +1,4 @@
-import type { HomeCard, HomeCheck, HomeKeyword } from '@schemas/home-cards'
+import { NEW_OUTSIDE, type HomeCard, type HomeCheck, type HomeKeyword } from '@schemas/home-cards'
 import type { HomeSection } from '@schemas/page-schema'
 import { Button } from '@madeleine/foundry/ui'
 import type { Answer } from '../api/home'
@@ -39,7 +39,7 @@ function headline(item: CheckItem, lenderOf: Props['lenderOf']): string {
   if (item.kind === 'hidden') return '감춘 카드가 화면 밖에서 풀렸다. 답할 때까지 감춰 둔다.'
   if (item.kind === 'gone') return '확인해 둔 카드가 화면 밖에서 없어졌다.'
   const { check, source, pending } = item.card
-  if (isDrawnNew(item.card)) return `화면 밖에서 놓인 새 카드다. ${pending!.source.of ? `${lenderOf(pending!.source.of)}의` : '이 상황 밖의'} 자료를 읽는다. 받아들일 때까지 읽지 않는다.`
+  if (isDrawnNew(item.card)) return `화면 밖에서 놓인 새 카드다. ${pending!.source.of ? `${lenderOf(pending!.source.of)}의 자료를 읽는다` : check!.changes.includes(NEW_OUTSIDE) ? '이 상황 밖의 자료를 읽는다' : '메모처럼 혼자 보던 칸을 보인다'}. 받아들일 때까지 읽지 않는다.`
   if (check?.state === 'waiting') return source.kind === 'shortcut' ? '화면 밖에서 바뀌었다. 갈 곳이나 그림이 바뀌어서 앞의 모습을 보이고 있다.' : '화면 밖에서 바뀌었다. 읽는 자료가 넓어져서 앞의 모습을 보이고 있다.'
   if (check?.state === 'new') return '화면 밖에서 놓인 새 카드다. 아직 확인하지 않았다.'
   if (check?.state === 'changed') return '화면 밖에서 바뀌었다. 읽는 자료가 넓어지지 않아 바로 보인다.'

@@ -7,8 +7,11 @@ import { drop, local, parseDraft, put, putDraft, readRaw, type Area, type Draft 
 const LEGACY_KEY = browserKey('memo.draft') // 페르소나로 나누기 전의 글 하나
 // 껍데기 위젯 막대의 공통 메모 (docs/spec/spec-top-header.md 6-1절 3). 페르소나 id의 꼴(소문자 · 숫자 · -)이 아닌 글자를 넣어 어느 페르소나와도 겹치지 않는다
 export const WIDGET_MEMO_ID = '@widget-bar'
+// 커맨드 센터의 띠에 쓰던 글 하나 (docs/plan/plan-command-memo.md 3-2절). 누구의 것도 아니다 — 남길 때 고른 사람의 것이 된다. 홈과 같은 글을 함께 쓰면 한 화면의 두 칸이 서로의 고침을 모른다
+const STRIP_ID = '@command-center'
 
 export const draftKey = (personaId: string) => `${LEGACY_KEY}.${personaId}`
+export const STRIP_DRAFT_KEY = draftKey(STRIP_ID)
 
 type DraftArea = Area<'getItem' | 'setItem' | 'removeItem'>
 export type MemoDraft = Draft

@@ -1,8 +1,8 @@
 import { useMock } from '@madeleine/foundry/lib'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { flushDraft, useDraft } from '@/shared/draft'
-import { draftKey, moveLegacyDraft } from './draft'
-import { addMemo, byNew, forget, goneOf, hasMemos, KEPT_PREFIX, listMemos, saveMemo, type Memo, type Saved } from './kept'
+import { flushDraft, useDraft, withLock } from '@/shared/draft'
+import { draftKey, moveLegacyDraft, STRIP_DRAFT_KEY } from './draft'
+import { addMemo, allKept, byNew, forget, goneOf, hasMemos, keptAt, KEPT_PREFIX, keptKey, listMemos, removeMemo, saveMemo, type Memo, type Saved } from './kept'
 import { moveNow, moveSoon, openMove, watchMove, type MoveState } from './move'
 
 // 같은 화면 안에서 남긴 메모가 바뀌었음을 알린다 (storage 사건은 다른 탭에만 온다). 글은 싣지 않는다
@@ -27,6 +27,11 @@ export function useMemoMove(...personas: string[]): MoveState {
   const key = personas.join(' ')
   useLayoutEffect(() => (on ? undefined : openMove(key.split(' '))), [on, key])
   return useSyncExternalStore(watchMove, moveNow)
+}
+// 목록을 보이지 않는 곳에서 옮기기만 이어 간다 (커맨드 센터의 띠). 표의 글은 읽어 오지 않는다. 갈무리 보기를 켜면 멈춘다
+export function useMemoSend(wanted: boolean) {
+  const { on } = useMock()
+  useLayoutEffect(() => (on || !wanted ? undefined : openMove([])), [on, wanted])
 }
 // 남긴 것이 이 브라우저에만 있나 (옮길 곳이 없는 사이트)
 export const useOnlyHere = () => useSyncExternalStore(watchMove, () => moveNow().reach === 'here')
@@ -66,9 +71,47 @@ export function useMemoDraft(persona: string) {
     flushDraft(draftKey(persona))
     moveLegacyDraft(persona) // 나누기 전의 옛 글 하나. 두 번 불려도 같다 (StrictMode)
   })
+  return useKeeping(draftKey(persona), () => persona, (text) => listMemos(persona).some((m) => m.text === text))
+}
+
+// 띠의 쓰다 만 글. who = 지금 고른 사람 — 남길 때 묻는다
+export function useStripDraft(who: () => string) {
+  useState(() => flushDraft(STRIP_DRAFT_KEY))
+  const draft = useKeeping(STRIP_DRAFT_KEY, who, (text) => allKept().some((m) => m.text === text))
+  const text = useRef('')
+  text.current = draft.text
+  const live = useRef(true)
+  useEffect(() => {
+    live.current = true
+    return () => {
+      live.current = false
+    }
+  }, [])
+  // 방금 남긴 메모를 거두고 글을 칸으로. 칸에 새로 쓰기 시작했거나 칸이 내려갔으면 거두지 않는다 (null). trashed = 이미 표로 옮겨진 것이라 휴지통에 남는다
+  const takeBack = (memo: Memo) =>
+    withLock(keptKey(memo), () => {
+      if (!live.current || text.current !== '') return null
+      const moved = keptAt(memo)?.rev !== undefined
+      const out = removeMemo(memo)
+      if (out === 'removed' || out === 'gone') {
+        draft.onText(memo.text)
+        tellKept()
+      }
+      return out === 'removed' && moved ? 'trashed' : out
+    })
+  return { ...draft, takeBack }
+}
+
+function useKeeping(key: string, who: () => string, has: (text: string) => boolean) {
   const row = useRef<Memo | null>(null) // 다른 탭과 갈라져 새 줄로 남긴 이 칸의 글
-  const save = (text: string, otherTab: boolean) => (row.current ? saveMemo(row.current, text) : addMemo(persona, text, otherTab))
-  const { clear, ...draft } = useDraft(draftKey(persona), {
+  const save = (text: string, otherTab: boolean): Saved => {
+    const was = row.current
+    if (was?.persona === who()) return saveMemo(was, text)
+    const saved = addMemo(who(), text, otherTab)
+    if (was && saved.ok) removeMemo(was) // 갈라진 뒤에 다른 사람을 골랐다 — 앞사람의 것으로 남기지 않는다
+    return saved
+  }
+  const { clear, ...draft } = useDraft(key, {
     split(text) {
       const saved = save(text, true)
       if (!saved.ok) return saved.why
@@ -76,7 +119,7 @@ export function useMemoDraft(persona: string) {
       tellKept()
       return null
     },
-    has: (text) => listMemos(persona).some((m) => m.text === text),
+    has,
   })
 
   function empty() {

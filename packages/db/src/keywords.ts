@@ -4,7 +4,7 @@
 // - portal.links: http · https 주소만
 // - 키워드에 링크 붙이기(attachLink): 같은 주소는 links 한 줄 · 잇는 줄은 keyword_links (덩이 3)
 import { and, eq, isNull, max, ne } from 'drizzle-orm'
-import { APP_HREF_MAX, classifyLink, DEFAULT_APP_LINKS } from './app-links.ts'
+import { APP_HREF_MAX, classifyLink, DEFAULT_APP_LINKS, hasBadChar } from './app-links.ts'
 import type { Exec } from './client.ts'
 import { cleanCueText, cleanLens, CUE_NOTE_MAX } from './cue.ts'
 import { EditError } from './edit-error.ts'
@@ -89,14 +89,18 @@ async function keywordRules(tx: Exec, values: Values, before: Values | null): Pr
 }
 
 // portal.links: 펼친 안에서 눌리는 주소라 http · https와 허용한 앱 링크만 (javascript: · data: · file: 거절). 판정은 app-links.ts 하나 (#75)
-// - http · https: 지금처럼 앞뒤를 다듬은 글을 저장 (이미 있는 줄 · 같은 주소 유일 색인과 어긋나지 않게)
+// - http · https: 지금처럼 앞뒤를 다듬은 글을 저장 (이미 있는 줄 · 같은 주소 유일 색인과 어긋나지 않게).
+//   안에 줄바꿈이나 보이지 않는 글자가 있으면 글 대신 브라우저가 읽은 주소를 저장한다 — 줄은 이어지고 나머지는 %로 바뀐다
 // - 앱 링크: 들어온 글이 아니라 **다시 짠 href**를 저장
 // - 거절: 400 + 까닭 (주소의 경로 · 값은 싣지 않는다). 긴 주소는 자르지 않고 거절한다 — 잘린 주소는 다른 곳을 열 수 있다
 export function checkUrl(raw: string, enabled: ReadonlySet<string> = DEFAULT_APP_LINKS): string {
   if (raw.length > APP_HREF_MAX) throw new EditError(400, `주소는 ${APP_HREF_MAX}자까지`)
   const verdict = classifyLink(raw, enabled)
   if (verdict.kind === 'blocked') throw new EditError(400, verdict.reason)
-  return verdict.kind === 'app' ? verdict.href : raw.trim()
+  const text = raw.trim()
+  const url = verdict.kind === 'app' || hasBadChar(text) ? verdict.href : text
+  if (url.length > APP_HREF_MAX) throw new EditError(400, `주소는 ${APP_HREF_MAX}자까지`)
+  return url
 }
 
 // 데이터 길 PATCH /api/data/portal.links/:id (고치기 폼의 링크 이름 · 주소, 20-4)도 여기를 지난다. 같은 주소의 다른 링크면 유일 색인 → 409

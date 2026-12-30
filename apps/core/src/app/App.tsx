@@ -5,8 +5,8 @@ import { createBrowserRouter, Outlet, Route, Routes, useLocation } from 'react-r
 import { RouterProvider } from 'react-router/dom'
 import { CaptureAddress, CaptureFocusPill, CaptureGate, CaptureShortcut, CaptureToggle, coverHrefs, rewriteAddress } from '@madeleine/foundry/capture-view'
 import { MockProvider, TermsProvider, useMock } from '@madeleine/foundry/lib'
-import { CellsProvider, ServerCommandProvider } from '@madeleine/foundry/ui'
-import { FocusModeProvider, personaMark, PersonaPrefsProvider, useFocusState, usePersona, usePersonas, useRememberPersona, useScopeItems, type PersonaDef } from '@madeleine/foundry/persona'
+import { CaptureHidden, CellsProvider, ServerCommandProvider } from '@madeleine/foundry/ui'
+import { FocusModeProvider, personaMark, PersonaPrefsProvider, useFocusState, usePersona, usePersonas, useRememberPersona, type PersonaDef } from '@madeleine/foundry/persona'
 import { ASSEMBLY, GOES, NAV, routesOf } from './assembly' // 화면의 CSS가 위젯의 CSS보다 앞에 오게 여기서 부른다
 import { EDITION } from './edition'
 import { EmptyContentPage } from '@/pages/empty'
@@ -17,7 +17,8 @@ import { ApiBehind } from '@/widgets/api-behind'
 import { ControlBar } from '@/widgets/control-bar'
 import { GlobalSearch } from '@/widgets/global-search'
 import { HomePiecesProvider } from '@/widgets/persona-home'
-import { DocSearchProvider } from '@/widgets/schema-views'
+import { BookPieceContext, DocSearchProvider } from '@/widgets/schema-views'
+import { LoginEnd } from '@/widgets/login-end'
 import { MessageRoll } from '@/widgets/message-roll'
 import { PersonaStatusBar } from '@/widgets/status-bar'
 import { MEMO_BAR_BUTTON_ID, MEMO_DRAWER, MEMO_DRAWER_ID, MEMO_TAB, MemoToggle } from '@/widgets/widget-bar'
@@ -27,7 +28,7 @@ import { quietPath } from './key-quiet'
 import { pageMap } from './map-slot'
 import { AllPersonas, MyPersonaGate, myPersonaIdAt } from './my-persona'
 import { SideGroups } from './side-groups'
-import { hasSidePanel, screenSideOf, sideWidthOf } from './side-panel'
+import { hasSidePanel, screenBodyOf, screenSideOf, sideWidthOf } from './side-panel'
 import { BUTTON, FORMS } from './ui-libraries'
 import { PRODUCT_NAME } from '@/shared/config'
 import { START_COMMAND } from '@/shared/config/notice'
@@ -41,11 +42,13 @@ import { BrunchAsk } from '@/widgets/brunch-ask'
 // 다른 화면에 끼우는 조각 (묶음의 선언 — part.ts Pieces): 셸의 바탕 · 구석 · 상태바 · 검색은 여기서, 홈은 HomePiecesProvider로, 설정 · 휴지통은 TOOLS로 내려 준다
 const PIECES = ASSEMBLY.pieces
 const BACKGROUNDS = PIECES.backgrounds
+const SIDES = PIECES.sides
 const CORNERS = PIECES.corners
 const STRIPS = PIECES.strips
 const STATUSES = PIECES.statuses
+const AROUNDS = PIECES.arounds
 const WRAPS = PIECES.wraps
-const HOME_PIECES = { cards: PIECES.homeCards, hops: PIECES.homeHops, screens: PIECES.homeScreens, hide: EDITION.hide, button: BUTTON }
+const HOME_PIECES = { cards: PIECES.homeCards, hops: PIECES.homeHops, screens: PIECES.homeScreens, hide: EDITION.hide, button: BUTTON, usePages: PIECES.homePages }
 
 // 화면 주소 (React Router). 라우터 설정은 app 층에만 둔다. 어느 주소에 무엇을 그리나는 묶음의 선언에 있고(parts.ts · parts/ · always.tsx), 여기는 틀과 거는 일만.
 // 껍데기: 맨 위 헤더 · 맨 왼쪽 활동 막대(아이콘) → 옆 패널 → 본문(위 탭 줄 + 페이지) → 맨 오른쪽 위젯 막대 · 맨 아래 상태바.
@@ -76,15 +79,26 @@ function PersonaFrame({ children, Provider: data, inertNav }: { children?: React
   // 활동 막대의 항목 (widgets/activity-bar) · 옆 패널의 깊이 2와 몸 — 틀은 @madeleine/shell (걸음 3)
   const nav = usePersonaNav(NAV, EDITION.onlyWorking)
   const scope = persona.scopeOf(pathname)
-  const scopes = useScopeItems(persona, inertNav)
   const Body = persona.SideBody
   const own = screenSideOf(persona.base, scope.to, pathname) // 화면이 제 몸을 주면 그것이 먼저 (키워드 · 링크, #201)
+  const ScreenBody = screenBodyOf(persona.base, pathname) // 자료로 그리는 몸 (#252)
+  // 갈무리 준비됨: 본문의 덮개와 화면이 준 옆 패널의 몸이 이 값 하나를 본다 (security-studio-app.md ST5)
+  const ready = persona.situation ? isCaptureReady(pathname.replace(/\/+$/, ''), [persona.base], persona.home) : isCaptureReady(pathname, bases)
+  const sideBody = ScreenBody ? (
+    <CaptureGate ready={ready} cover={<CaptureHidden what="옆 패널" />}>
+      <ScreenBody pathname={pathname} />
+    </CaptureGate>
+  ) : own ? (
+    <SideGroups groups={own} pathname={pathname} />
+  ) : (
+    <Body pathname={pathname} scope={scope} />
+  )
   return (
     <FocusModeProvider value={mode}>
       {/* 위젯 막대와 공통 메모는 페르소나 key의 밖 — 페르소나를 바꿔도 같은 칸 (docs/spec/spec-top-header.md 6절). 본문은 --rightside-w만큼 자리를 비워 둔다.
           상태 기계는 @madeleine/shell (걸음 4), 열림 · 핀의 열쇠와 id는 앱 것 그대로 (widgets/widget-bar/model/memo.ts) */}
       <WidgetBarProvider off={inertNav} remember={MEMO_TAB} drawerId={MEMO_DRAWER_ID} buttonId={MEMO_BAR_BUTTON_ID}>
-        <ShellFrame
+        {AROUNDS.reduce<ReactNode>((inner, Around) => <Around off={inertNav}>{inner}</Around>, <ShellFrame
           // 껍데기보다 앞 형제여야 한다 (focus-background.css) · 페르소나 key의 밖 — 집중 모드인 채 페르소나를 바꿔도 이어서 재생
           before={BACKGROUNDS.map((Background, i) => <Background key={i} off={inertNav} style={attrs.style} />)}
           // 헤더는 집중 모드에서도 그 자리에 선다 — 배경 없이, 메모 단추만 숨김 · inert (plan-focus-search.md 11-1절, 이슈 #79)
@@ -111,8 +125,8 @@ function PersonaFrame({ children, Provider: data, inertNav }: { children?: React
           personaKey={persona.situation ? 'situation' : personaMark(persona.id, covered)} // 상황의 id는 문서에 적지 않는다
           inertNav={inertNav}
           nav={nav}
-          // 옆 패널: 머리 = 깊이 2 고르기 (이름은 정의가 줌: 작업 공간 · 거래소), 몸 = 화면이 준 묶음(선언의 side), 없으면 정의의 SideBody (docs/design/design-persona-switch.md). 폭 손잡이는 시안용 더미 껍데기에는 없다 (#198)
-          side={side ? { label: persona.scope.label, scope: { label: persona.scope.label, items: scopes, current: scope, addLabel: persona.scope.addLabel }, body: own ? <SideGroups groups={own} pathname={pathname} /> : <Body pathname={pathname} scope={scope} />, width: inertNav ? undefined : sideWidthOf(persona.situation ? 'situation' : persona.id) } : null}
+          // 옆 패널: 머리 = 깊이 2 고르기 (이름은 정의가 줌: 작업 공간 · 거래소), 몸 = 화면이 준 것(선언의 SideBody · side), 없으면 정의의 SideBody (docs/design/design-persona-switch.md). 폭 손잡이는 시안용 더미 껍데기에는 없다 (#198)
+          side={side ? { label: persona.scope.label, scope: { label: persona.scope.label, items: persona.scope.items, current: scope, addLabel: persona.scope.addLabel }, body: <>{sideBody}{SIDES.map((Side, i) => <Side key={i} pathname={pathname} />)}</>, width: inertNav ? undefined : sideWidthOf(persona.situation ? 'situation' : persona.id) } : null}
           // 위 줄: 메시지 줄(왼쪽, 페르소나 문구) + 탭 줄(오른쪽)을 한 영역으로. 페이지 제목과의 자리는 나중에 한 번 맞춘다
           topBar={
             <>
@@ -144,12 +158,12 @@ function PersonaFrame({ children, Provider: data, inertNav }: { children?: React
           {/* 화면이 그리다 던지면 본문만 안내로 바뀐다 — 셸 · 활동 막대 · 메모는 남는다 (crash.tsx) */}
           {children ?? (
             <ScreenBoundary at={pathname} place="body">
-              <CaptureGate ready={persona.situation ? isCaptureReady(pathname.replace(/\/+$/, ''), [persona.base], persona.home) : isCaptureReady(pathname, bases)}>
+              <CaptureGate ready={ready}>
                 <Outlet />
               </CaptureGate>
             </ScreenBoundary>
           )}
-        </ShellFrame>
+        </ShellFrame>)}
       </WidgetBarProvider>
     </FocusModeProvider>
   )
@@ -223,15 +237,18 @@ export function App() {
               <PersonaPrefsProvider off={quietPath(window.location.pathname)}>
                 <HomePiecesProvider value={HOME_PIECES}>
                   <DocSearchProvider value={PIECES.search.docs ?? null}>
-                    <TermsProvider value={EDITION.terms}>
-                      {/* 앱 서버에 닿지 못할 때의 안내가 보일 다시 켜는 명령 (foundry ServerDown) */}
-                      <ServerCommandProvider value={START_COMMAND}>
-                        <SituationsProvider off={quietPath(window.location.pathname)}>
-                          <RouterProvider router={router} />
-                          <BrunchAsk />
-                        </SituationsProvider>
-                      </ServerCommandProvider>
-                    </TermsProvider>
+                    <BookPieceContext value={PIECES.book ?? null}>
+                      <TermsProvider value={EDITION.terms}>
+                        {/* 앱 서버에 닿지 못할 때의 안내가 보일 다시 켜는 명령 (foundry ServerDown) */}
+                        <ServerCommandProvider value={START_COMMAND}>
+                          <SituationsProvider off={quietPath(window.location.pathname)}>
+                            <RouterProvider router={router} />
+                            <BrunchAsk />
+                            {!quietPath(window.location.pathname) && <LoginEnd terms={PIECES.login} />}
+                          </SituationsProvider>
+                        </ServerCommandProvider>
+                      </TermsProvider>
+                    </BookPieceContext>
                   </DocSearchProvider>
                 </HomePiecesProvider>
               </PersonaPrefsProvider>

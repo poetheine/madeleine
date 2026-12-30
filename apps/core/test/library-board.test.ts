@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { ASSEMBLY } from '../src/app/assembly'
 import { isCaptureReady } from '../src/app/capture-ready'
-import { byTitle, dayText, findBooks, metaText, noteLinkOf, stateText, toBook, type Book } from '../src/widgets/schema-views/expand/libraryRows'
+import { byTitle, dayText, exampleLinksOf, findBooks, metaText, noteLinkOf, stateText, toBook, type Book } from '../src/widgets/schema-views/expand/libraryRows'
 import { has } from './assembly/parts-out'
 
 const book = (id: number, title: string, more: Partial<Book> = {}): Book => ({ ...toBook({ id, title, status: 'read' }, []), ...more })
@@ -18,8 +18,9 @@ describe('차례', () => {
 
 describe('찾기', () => {
   const books = [book(1, '난로', { labelIds: [1] }), book(2, '등대', { author: '의자 장인' }), book(3, '낡은 의자'), book(4, '의자'), book(5, '구름', { note: '의자', place: '의자 옆' })]
-  it('제목 → 지은이 → 레이블. 메모 · 꽂힌 곳은 찾지 않는다', () => {
-    expect(ids(findBooks('의자', books, labelsOf))).toEqual([4, 3, 2, 1])
+  it('제목 → 지은이 → 번역가 → 출판사 → 레이블. 메모 · 꽂힌 곳 · 주소는 찾지 않는다', () => {
+    const more = [book(6, '섬', { publisher: '의자' }), book(7, '비', { translator: '의자' }), book(8, '눈', { exampleUrls: ['https://example.com/의자'], noteUrl: 'https://example.com/의자' })]
+    expect(ids(findBooks('의자', [...books, ...more], labelsOf))).toEqual([4, 3, 2, 7, 6, 1])
   })
   it('한 줄은 한 번만, 빈 말이면 모두, 한 글자는 앞이 같을 때만', () => {
     expect(ids(findBooks('의자', [book(1, '의자', { author: '의자', labelIds: [1] })], labelsOf))).toEqual([1])
@@ -52,6 +53,16 @@ describe('가리키는 노트', () => {
     const note = noteLinkOf(`obsidian://open?vault=Mock&file=${encodeURIComponent('독서/의자')}`)
     expect(note.kind === 'obsidian' && note.place).toBe('Mock · 독서/의자')
     for (const bad of ['javascript:alert(1)', 'obsidian://search?vault=Mock&query=x', 'vscode://file/tmp/a', 'file:///tmp/a', '글']) expect([bad, noteLinkOf(bad).kind]).toEqual([bad, 'blocked'])
+  })
+})
+
+describe('예제 파일', () => {
+  it('보이는 이름은 사이트나 파일 이름뿐이고 폴더가 없다. 저장된 줄이라도 다시 보고, 아니면 열지 않는다', () => {
+    const got = exampleLinksOf(['https://example.com/a?token=marker', 'vscode://file/Users/marker/예제/시작.ts:3', 'obsidian://open?vault=Mock&file=marker/의자', 'javascript:alert(1)', 'file:///Users/marker'])
+    expect(got.map((x) => x && [x.app, x.name])).toEqual([[null, 'example.com'], ['vscode', 'VS Code · 시작.ts'], ['obsidian', 'Obsidian · 의자'], null, null])
+  })
+  it('줄의 값이 목록이 아니면 없는 것으로 본다', () => {
+    expect([toBook({ id: 1, exampleUrls: 'x' }, []).exampleUrls, toBook({ id: 1, exampleUrls: ['a', 3, null] }, []).exampleUrls]).toEqual([[], ['a']])
   })
 })
 

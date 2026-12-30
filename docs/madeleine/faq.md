@@ -29,6 +29,31 @@ If yours is not here, open an [issue](https://github.com/poetheine/madeleine/iss
 
 Open the `#k=…` address from the terminal where the app is running, in this browser. If it is older than 10 minutes or was used already, run `pnpm open` in the `madeleine` folder for a new one. Use the `127.0.0.1` address, not `localhost`: the two keep separate keys.
 
+Once you set a password, a new browser shows a sign-in form here instead, and you do not need the terminal. See [How do I set a password?](#how-do-i-set-a-password)
+
+### How do I set a password?
+
+You do not have to. A password lets you sign in from another browser without the terminal.
+
+1. In a browser that is already open to the app, press the gear at the bottom of the bar on the left, and choose `로그인 설정` (sign-in settings). The first browser you open also asks once: `비밀번호를 정해 둘까요?` (set a password?).
+2. Press `비밀번호 정하기` (set a password), type at least 10 characters, and press `정하기` (set).
+
+From then on:
+
+- A new browser shows a sign-in form. It is in Korean or English, by the language of the browser. `이 브라우저에서 계속 로그인` (stay signed in on this browser) is on. With it, you are not asked again until that browser goes unused for 30 days. On a borrowed computer turn it off: you are then signed out when you close the browser, or after 12 hours at the latest.
+- Starting the app no longer prints a one-time address. `pnpm open` still makes one.
+- The gear menu has `로그아웃` (sign out). `로그인 설정` also signs out all your other browsers, and changes or removes the password.
+
+After five wrong tries, signing in with the password rests for 30 seconds, and longer each time, up to 15 minutes. Browsers that are already signed in keep working, and so does the address from `pnpm open`.
+
+The password opens the app. It does not lock your data files, and there is no user name because there is no account. If a sign-in form appears when you did not expect it, check that Madeleine is the program running on that port before you type.
+
+### I forgot the password
+
+Run `pnpm open` in the `madeleine` folder and open the address it prints. Within 10 minutes, choose `로그인 설정` in the gear menu of that browser. There you can press `비밀번호 바꾸기` (change) or `비밀번호 지우기` (remove) without the old password. Your data stays as it is.
+
+If someone else may know the password, run `pnpm key --reset` instead. It removes the password, signs out every browser and replaces the agent key. Then start again with `pnpm open`.
+
 ### How do I change the port?
 
 Write this in `~/.madeleine/config.json` and start again. Create the file if it is not there.
@@ -58,7 +83,7 @@ In `.madeleine`, a hidden folder in your home folder.
 
 ### Does anything leave my computer?
 
-The app does not send your data anywhere by itself, and there is no account. The internet is used to install and update, and when you press something that leads outside. A saved link opens its site, and looking up a keyword on Google, Wikipedia or GitHub sends that word there.
+The app does not send your data anywhere by itself. There is nothing to sign up for and no account; the password you can set stays on this computer, as a hash. The internet is used to install and update, and when you press something that leads outside. A saved link opens its site, and looking up a keyword on Google, Wikipedia or GitHub sends that word there.
 
 ### Can I check that myself?
 
@@ -84,7 +109,7 @@ Nobody certifies that a program holds no harmful code. That is why all of the so
 
 ### How do I back up?
 
-Stop the app and copy the whole `.madeleine` folder. To go back, put that folder in its place while the app is stopped. There are no scheduled backups.
+Stop the app and copy the whole `.madeleine` folder. The password and the signed-in browsers are in it too, so [keep the copy where others cannot see it](./your-data.md#back-up). To go back, put that folder in its place while the app is stopped. There are no scheduled backups.
 
 ### Can I keep it in iCloud or Dropbox?
 
@@ -130,11 +155,11 @@ git diff --stat HEAD...origin/main -- packages/db/migrations
 ```
 
 - Nothing appears: the shape of the database stays the same.
-- File names appear, such as `0022_library.sql`: this version changes the database. It does so by itself at the first start, and after that an older version cannot open the data.
+- File names appear, such as `0023_library_fields.sql`: this version changes the database. It does so by itself at the first start, and after that an older version cannot open the data.
 
 **4. Stop the app and copy your whole data folder.** Press `Ctrl+C` in the terminal where the app runs. Then follow [Back up](./your-data.md#back-up), with a new name for each copy. Do this even when the database does not change.
 
-The app makes a copy of its own in `db-backups/`, but that one holds **only the database**, and it is made **only when the shape of the database changes**. Your books, documents, home cards, personas and situations are files, and they are not in it. Only a copy of the folder keeps everything.
+The app makes a copy of its own in `db-backups/`, but that one holds **only the database**, and it is made **only when the shape of the database changes**. Your books, documents, home cards, pages, personas and situations are files, and they are not in it. Only a copy of the folder keeps everything.
 
 **5. Update**, as shown below. If you changed files of the program yourself, `git status --short` lists the ones you have not committed. Git may stop an update that touches the same files. It then leaves your changes as they are.
 
@@ -152,7 +177,7 @@ Your data carries over.
 
 ### Does an update change the database?
 
-Some versions change the shape of the database. **The version that brought [situations](./situations.md) and the [bookshelf](./bookshelf.md) does.** It changes by itself the first time you start the new version, and there is nothing for you to do.
+Some versions change the shape of the database. **Two have so far: the one that brought [situations](./situations.md) and the [bookshelf](./bookshelf.md), and the one that brought [my pages](./pages.md), the password and more fields for books.** It changes by itself the first time you start the new version, and there is nothing for you to do.
 
 - The database from just before the change is saved first, in `db-backups/` in your data folder. The terminal shows a line with `먼저 백업했다` (backed up first) and the place of the file. If the backup cannot be made, nothing is changed and the app does not start.
 - **Once changed, the data does not open in an older version.** An older version stops without touching it. To go back to an older version, take the data back too, as shown below.
@@ -172,7 +197,7 @@ pnpm start
 - `pnpm restore` lists the backups with their times. Choose the one from the time of the update by its number. Pressing only Enter leaves everything as it is.
 - To use the new version again later, stop the app, run `git switch main`, and [update](#how-do-i-get-a-new-version).
 
-**What you saved after the update is not in the data you go back to.** It is not deleted. It stays in a folder named `db.before-restore-<time>`. Only `db/` goes back. Book files, documents and home cards stay as they are.
+**What you saved after the update is not in the data you go back to.** It is not deleted. It stays in a folder named `db.before-restore-<time>`. Only `db/` goes back. Book files, documents, home cards, pages and the password stay as they are.
 
 If you run only `pnpm restore` and start the new version, the database you went back to changes to the new shape again. Do that when you want to keep the new version and take only the data back to before the update.
 
@@ -223,7 +248,7 @@ Brunch is a Korean site where people publish their writing. Opening a post there
 
 ### Are there English screens?
 
-Not yet. The screens are in Korean only.
+Not yet. The screens are in Korean only, except the sign-in form, which follows the language of your browser.
 
 ### A home card is waiting for me to confirm it
 

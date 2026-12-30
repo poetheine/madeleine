@@ -69,7 +69,7 @@ export type DataTableName = keyof typeof DATA_TABLES
 // '*' = 공통 표 — 모든 앱의 휴지통에. 앱 하나 = 그 앱의 휴지통에만 (되살리기도 그 앱에서만 — data.ts restoreRow의 app)
 // 앱 id는 화면의 앱 목록(apps/core/src/app/apps.ts APPS)과 같다 — 시험(trash-apps.test.ts)이 견준다.
 // DATA_TABLES에 표를 더하면 여기에도 한 줄 — 빠지면 타입 검사와 시험이 떨어진다. 묶음이 보태는 줄(받은 것)의 앱은 그 묶음이 정한다
-export const TABLE_APP_IDS = ['cns', 'gliam'] as const
+export const TABLE_APP_IDS = ['cns', 'gliam', 'studio'] as const // studio만의 표는 없다 — Director의 휴지통에는 공통 줄만 (security-studio-app.md ST3)
 export type TableApp = (typeof TABLE_APP_IDS)[number] | '*'
 export const TABLE_APPS: { readonly [K in DataTableName]: TableApp } = {
   'portal.members': 'cns', // 부모 페르소나의 식구 (schemas/pages/parent)

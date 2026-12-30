@@ -26,7 +26,6 @@ button.selected { border-color: var(--accent); color: var(--accent); font-weight
 .empty-content p { margin: 0 0 var(--space-2); }
 .side-title__badge--books { background: var(--accent); color: #fff; }
 .side-title__badge--brunch { background: var(--text); color: var(--bg); }
-.side-title__badge--works { background: var(--line); color: var(--text); }
 /* 페이지 스키마 뷰 (form · list · week-grid, spec-parent-data 10절) */
 .row-editor { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-box); background: var(--panel); }
 .row-editor__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }

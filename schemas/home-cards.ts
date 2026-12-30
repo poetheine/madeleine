@@ -12,6 +12,7 @@ export const CARD_SHAPES = {
   shortcut: { name: '바로가기', min: { w: 1, h: 1 }, start: { w: 2, h: 1 } }, // source.kind: "shortcut". 폭이 모양을 정한다 — 1이면 아이콘만, 2부터 이름과 갈 곳 (새 9-10)
   count: { name: '세기', min: { w: 2, h: 2 }, start: { w: 3, h: 2 } }, // source.show: "count"
   rows: { name: '줄', min: { w: 3, h: 2 }, start: { w: 6, h: 3 } },
+  table: { name: '표', min: { w: 3, h: 3 }, start: { w: 8, h: 5 } }, // source.show: "table" (이슈 #259)
   turns: { name: '내 차례', min: { w: 3, h: 2 }, start: { w: 6, h: 7 } }, // source.kind: "file" + table: ISSUE_TURNS. 막대와 목록 (docs/plan/plan-issue-turn-card.md 5-3)
   now: { name: '지금', min: { w: 3, h: 2 }, start: { w: 6, h: 8 } }, // source.kind: "file" + table: NOW. 칸 셋이 가득 차도(5 · 5 · 3) 셋째 칸까지 보이는 높이 (이슈 #243, docs/spec/spec-now-card.md)
   services: { name: '내 로컬 서비스', min: { w: 3, h: 2 }, start: { w: 6, h: 5 } }, // source.kind: "file" + table: LOCAL_SERVICES (이슈 #151)
@@ -63,7 +64,7 @@ export const MEMO_ID = 'memo' // layout에서만 쓰는 이름 — 카드의 id�
 // 꼴은 선언에서 저절로 나온다. 카드에 사람이 적지 않는다
 export function shapeOf({ source: s }: Pick<HomeSection, 'source'>): CardShape {
   if (s.kind === 'shortcut' || s.kind === 'heading' || s.kind === 'document') return s.kind
-  if (s.kind === 'table') return s.show === 'count' ? 'count' : 'rows'
+  if (s.kind === 'table') return s.show === 'count' || s.show === 'table' ? s.show : 'rows'
   return turnsRepoOf(s) ? 'turns' : isNow(s) ? 'now' : isLocalServices(s) ? 'services' : 'notice'
 }
 // 앱이 읽을 줄 아는 파일 (source.kind: "file"의 table에 적는 이름) → 어느 저장소의 사본인가. 답 · 확인을 기다리는 이슈뿐이고 CEO 홈에서만 (이슈 #148 · #150)
@@ -80,6 +81,9 @@ export const isNow = (s: { kind?: unknown; table?: unknown }) => s.kind === 'fil
 export const FILE_CARDS_PERSONA = 'ceo'
 export const isFileCard = (s: { kind?: unknown; table?: unknown }) => turnsRepoOf(s) !== undefined || isNow(s) || isLocalServices(s)
 
+// 상황의 홈에서 기다리는 새 카드의 까닭 가운데 하나. 화면의 글이 이것으로 갈린다 (판정은 packages/db/src/home-confirm.ts)
+export const NEW_OUTSIDE = '이 상황 밖의 자료를 읽는 새 카드'
+
 export const HOME_FILE_KEYS = ['$schema', 'persona', 'cards', 'hidden', 'grid', 'layout', 'note'] as const
 // 파일 전체의 한도: problems = 화면에 싣는 까닭의 수 (schema:check는 모두 출력한다)
 export const HOME_LIMITS = { cards: 40, hidden: 60, layout: 60, problems: 20 } as const
@@ -93,7 +97,7 @@ const ID_LENGTH = 6
 export function newCardId(source: Pick<HomeSection['source'], 'kind' | 'table' | 'show'>, used: Iterable<string>, random: (b: Uint8Array<ArrayBuffer>) => void = (b) => void crypto.getRandomValues(b)): string {
   const taken = new Set(used)
   const shape = shapeOf({ source: { ref: '', ...source } })
-  const word = (shape === 'rows' && source.table?.split('.').at(-1)?.toLowerCase().replace(/[^a-z0-9]+/g, '-')) || shape
+  const word = ((shape === 'rows' || shape === 'table') && source.table?.split('.').at(-1)?.toLowerCase().replace(/[^a-z0-9]+/g, '-')) || shape
   const fair = 256 - (256 % ID_LETTERS.length) // 이보다 큰 바이트는 버린다 — 나머지로 고르면 앞 글자가 더 자주 나온다
   const bytes = new Uint8Array(16)
   for (;;) {

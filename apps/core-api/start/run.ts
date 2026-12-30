@@ -67,8 +67,8 @@ function startApi(): Promise<string | undefined> {
   })
   return new Promise((done) => {
     child!.on('message', (m: unknown) => {
-      const ready = m as { t?: unknown; open?: unknown } | null
-      if (ready?.t === 'ready') done(typeof ready.open === 'string' && /^[A-Za-z0-9_-]{43}$/.test(ready.open) ? ready.open : undefined)
+      const ready = m as { t?: unknown; open?: unknown; login?: unknown } | null
+      if (ready?.t === 'ready') done(typeof ready.open === 'string' && /^[A-Za-z0-9_-]{43}$/.test(ready.open) ? ready.open : ready.login === true ? '' : undefined) // '' = 비밀번호를 정해 두어 한 번 주소가 없다
     })
     child!.on('error', () => undefined) // 뒤이어 close가 온다
     child!.on('close', (code, signal) => {
@@ -112,7 +112,7 @@ async function main() {
   if (stopping) return stopping
   const bold = process.stdout.isTTY === true && !process.env.NO_COLOR
   const docs = await docsAddress(ADDRESS)
-  console.log(greeting({ name: PRODUCT_NAME, address: ADDRESS, ...(openKey && { open: `${ADDRESS}/#k=${openKey}` }), docs, docsLanguage: docsLanguage.lang, data: tilde(dir), writing: given && from ? `${tilde(given)} (${FROM_TEXT[from]})` : undefined, guide: fresh || process.argv.includes('--guide'), bold }))
+  console.log(greeting({ name: PRODUCT_NAME, address: ADDRESS, ...(openKey && { open: `${ADDRESS}/#k=${openKey}` }), login: openKey === '', docs, docsLanguage: docsLanguage.lang, data: tilde(dir), writing: given && from ? `${tilde(given)} (${FROM_TEXT[from]})` : undefined, guide: fresh || process.argv.includes('--guide'), bold }))
 }
 
 main().catch((e: Error) => {

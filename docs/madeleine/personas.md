@@ -10,6 +10,7 @@ A persona is **a role you play**, such as CEO, writer or parent. Change it, and 
 |---|---|
 | Home | The cards you put on that home. Each persona has a home of its own |
 | Menu | The bar and the panel on the left. The writer has books and the bookshelf, the parent has meals. A persona you made has `오늘` (today), keywords and links |
+| My pages | The [pages](./pages.md) you made in that persona |
 | Memos | The memos you kept as that persona |
 | Search | Keywords and links meant only for another persona do not come up |
 | Session records | The sessions of the [folders linked to that persona](./sessions.md#folders-and-personas). The CEO sees all of them |
@@ -23,7 +24,7 @@ A persona is not an account or a lock. It decides what you see first, not who ma
 
 ## Persona or situation?
 
-If it has an end, make a [situation](./situations.md). If it has no end, make a persona. "Spring market" is over after the market, so it is a situation: you put links and keywords in it, and put it away afterwards. "Gardener" goes on, so it is a persona: it has memos of its own and stays in the menu. You can start a situation from a persona you made.
+If it has an end, make a [situation](./situations.md). If it has no end, make a persona. "Spring market" is over after the market, so it is a situation: you put links and keywords in it, and put it away afterwards. "Gardener" goes on, so it is a persona: it has memos of its own and stays in the menu. You can start a situation from a persona you made. If all you want is another board of cards, make a [page](./pages.md) instead.
 
 ## Make one
 
@@ -55,8 +56,8 @@ Turning one off removes nothing. Turn it on again, and everything is where it wa
 
 | | |
 |---|---|
-| Gone from the screen | the persona and its home |
-| Kept | its name and cards, its memos, the session folders linked to it, and the keywords and links that only it could see |
+| Gone from the screen | the persona, its home and its pages |
+| Kept | its name and cards, its pages and their cards, its memos, the session folders linked to it, and the keywords and links that only it could see |
 
 Press `되돌리기` (bring back) under `지운 것` (deleted) on the same screen, and all of it is connected again. The persona comes back turned off.
 

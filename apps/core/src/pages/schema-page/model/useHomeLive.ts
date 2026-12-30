@@ -12,9 +12,9 @@ const UP = ['pointerup', 'pointercancel', 'dragend', 'contextmenu', 'blur'] as c
 export type Wait = 'edit' | 'busy' | null
 const GATHER = 300 // ms. 잇달아 온 알림을 한 번으로
 
-const KEPT = '보던 홈을 그대로 둔다'
 // 답에는 표시(unread)만 온다. 상황 파일이면 까닭을 덧붙이지 않는다 — 이름이 실리지 않게 (SI5)
-const keptWhy = (view: HomeView) => {
+const keptWhy = (view: HomeView, what: string) => {
+  const KEPT = `보던 ${what} 그대로 둔다`
   const cards = view.problems?.find((m) => m.startsWith(UNREAD_CARDS))
   return cards === undefined ? `상황 파일을 읽지 못해 ${KEPT}` : `내 카드 파일을 읽지 못해 ${KEPT}${cards.slice(UNREAD_CARDS.length)}`
 }
@@ -29,15 +29,15 @@ function rowsIn(data: string): string[] {
   }
 }
 
-// page = 화면을 열 때 읽은 홈 (없으면 아직 안 읽었다) · on = 내 홈을 그리고 있나 (예시가 아니다)
-export function useHomeLive(page: HomeView | undefined, on: boolean) {
+// page = 화면을 열 때 읽은 홈 (없으면 아직 안 읽었다) · on = 내 홈을 그리고 있나 (예시가 아니다) · free = 홈이 아닌 판(자유 페이지)을 다시 읽는 법 — 없으면 page.persona의 홈을 읽는다
+export function useHomeLive(page: HomeView | undefined, on: boolean, free?: () => Promise<HomeView | null>) {
   // 다시 읽은 홈. 화면을 "읽는 중"으로 비우지 않고 그 자리에서 바꾼다 (메모 칸 · 자료 줄이 이어지게). of = 어느 page 위에 얹었나
   const [fresh, setFresh] = useState<{ of: HomeView; view: HomeView } | null>(null)
   const [kept, setKept] = useState<{ of: HomeView; why: string } | null>(null) // 못 읽은 답이라 갈아 끼우지 않았다
   const [news, setNews] = useState<{ say: boolean } | null>(null)
   const view = fresh && fresh.of === page ? fresh.view : page
-  const now = useRef({ page, view })
-  now.current = { page, view }
+  const now = useRef({ page, view, free })
+  now.current = { page, view, free }
   const asked = useRef(0)
   const wait = useRef<Wait>(null)
   const pressed = useRef(false) // 누르고 있다. 누르는 순간 줄이 밀리면 다른 것이 눌린다 (HL15)
@@ -50,21 +50,21 @@ export function useHomeLive(page: HomeView | undefined, on: boolean) {
     const of = now.current.page
     if (!of) return null
     const turn = ++asked.current
-    const got = await getPages(of.persona).then((r) => r.homes?.find((h) => h.id === of.id) ?? null, () => null)
+    const got = await (now.current.free?.() ?? getPages(of.persona).then((r) => r.homes?.find((h) => h.id === of.id) ?? null)).catch(() => null)
     return got && turn === asked.current && now.current.page === of ? { of, got } : null
   }, [])
   const take = useCallback(({ of, got: answer }: { of: HomeView; got: HomeView }, live: boolean): HomeView | null => {
     const seen = now.current.view!
     const got = keepRead(answer, seen)
     if (got.unread && !seen.unread) {
-      const why = keptWhy(got)
+      const why = keptWhy(got, now.current.free ? '페이지를' : '홈을')
       setKept((k) => (k?.of === of && k.why === why ? k : { of, why }))
       return null
     }
     setKept(null)
     setOutside(false)
     if (JSON.stringify(got) === JSON.stringify(seen)) return got // 내 저장의 메아리도 여기서 끝난다
-    now.current = { page: of, view: got }
+    now.current = { ...now.current, page: of, view: got }
     setFresh({ of, view: got })
     if (live) setNews({ say: !onlyGoes(got, seen) }) // 줄이 바뀌어 갈 곳만 달라진 것은 말하지 않는다
     return got

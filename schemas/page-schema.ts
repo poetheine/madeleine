@@ -48,6 +48,15 @@ export type NutritionMode = (typeof NUTRITION_MODES)[number]
 export const EXPAND_PARTS = ['related', 'links','nav', 'docs', 'memo', 'search'] as const
 export type ExpandPart = (typeof EXPAND_PARTS)[number]
 
+// list의 보기 (docs/plan/plan-view-switch.md 3절, 이슈 #254): 같은 목록을 다른 모습으로. 페이지는 이름만 적고, 그리는 일은 코드가 한다.
+// 이름 · 화면에 보일 글 · 쓸 수 있는 표는 여기 한 곳. 공개한 꼴이라 이름을 바꾸지 않는다. tables가 없으면 어느 표에나
+//   list = 줄로 보는 기본형 · spines = 꽂힌 책의 등 (shelf는 원고의 자리라는 뜻이 이미 있어 쓰지 않는다)
+export const LIST_MODES = {
+  list: { label: '목록' },
+  spines: { label: '책장', tables: ['portal.library'] },
+} as const satisfies Record<string, { label: string; tables?: readonly string[] }>
+export type ListMode = keyof typeof LIST_MODES
+
 export type PageSchema = {
   $schema?: string
   id: string // 'parent.meals.week'
@@ -65,6 +74,7 @@ export type PageSchema = {
   summary?: string[] // list: 한 줄에 보일 필드
   nutrition?: NutritionMode // 영양 줄을 붙일지 (계산은 서버 한 곳: GET /api/nutrition)
   expand?: ExpandPart[] // list: 펼침 덩이 (위 EXPAND_PARTS)
+  modes?: ListMode[] // list: 고를 수 있는 보기 둘 이상 (위 LIST_MODES). 적은 차례가 단추의 차례이고 첫째가 처음 보기. 안 적으면 목록뿐이고 단추도 없다
   cells: PageCell[]
   note?: string
 }
@@ -96,10 +106,10 @@ export type HomeSource = {
   table?: string // table: DATA_TABLES의 이름 (schema:check가 확인) · file: 앱이 읽을 줄 아는 파일의 이름 (home-cards.ts ISSUE_TURNS · NOW · LOCAL_SERVICES — 없으면 안내 카드) · spec: 명세에 적힌 표 이름 (아직 없음)
   order?: string[] // 줄 차례 (source.order와 같은 약속, '-'면 큰 것부터)
   filter?: HomeFilter[] // 모두 맞는 줄만
-  to?: string // shortcut: 저장된 링크의 번호(link:40) 또는 이 페르소나의 화면 이름 그대로. 주소를 적는 칸은 없다
+  to?: string // shortcut: 저장된 링크의 번호(link:40) 또는 이 페르소나의 화면 이름 그대로, 자유 페이지(b/<id>). 주소를 적는 칸은 없다
   doc?: string // document: 문서의 이름 (document-name.ts). 경로를 적는 칸은 없다
   from?: 'end' // document: 끝에서부터 보인다. 없으면 처음부터
-  show?: 'count' // table: 줄 대신 거름을 지난 줄의 수 하나 (세기 카드). row와 둘 중 하나
+  show?: 'count' | 'table' // table: 안 적으면 목록 · 'count' = 줄 대신 거름을 지난 줄의 수 하나 (세기 카드 — row를 쓰지 않는다) · 'table' = 같은 줄을 표로 (첫 열 = row.text, 나머지 열 = 앞글 · 딸린 수 · 곁글. docs/plan/plan-table-card.md)
   row?: HomeRowShow // table: 줄에 보일 필드 (schema:check가 확인). 옵션 이름 · 옵션 차례는 activity 화면의 페이지 스키마 칸에서
 }
 export type HomeRowShow = {
@@ -156,10 +166,10 @@ export const isHomePage = (p: AnyPageSchema): p is HomePageSchema => p.view === 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 // 쓸 수 있는 칸 — 여기에 없는 칸은 잘못 적은 것으로 본다 (docs/plan/plan-persona-home-next.md 새 2). 위 형에 칸을 더하면 여기에도
-const PAGE_KEYS = ['$schema', 'id', 'persona', 'route', 'title', 'view', 'source', 'group', 'summary', 'nutrition', 'expand', 'cells', 'note'] as const satisfies readonly (keyof PageSchema)[]
+const PAGE_KEYS = ['$schema', 'id', 'persona', 'route', 'title', 'view', 'source', 'group', 'summary', 'nutrition', 'expand', 'modes', 'cells', 'note'] as const satisfies readonly (keyof PageSchema)[]
 const CELL_KEYS = ['key', 'label', 'type', 'options', 'placeholder', 'rows', 'span', 'required', 'maxFractionDigits'] as const satisfies readonly (keyof PageCell)[]
 const HOME_KEYS = ['$schema', 'id', 'persona', 'route', 'title', 'view', 'sections', 'layout', 'note'] as const satisfies readonly (keyof HomePageSchema)[]
-const NOT_HOME_KEYS = ['source', 'cells', 'summary', 'expand', 'group', 'nutrition']
+const NOT_HOME_KEYS = ['source', 'cells', 'summary', 'expand', 'modes', 'group', 'nutrition']
 export const SECTION_KEYS = ['id', 'title', 'weight', 'source', 'icon', 'color', 'empty', 'activity', 'area', 'note'] as const satisfies readonly (keyof HomeSection)[]
 export const SECTION_SOURCE_KEYS = ['kind', 'ref', 'of', 'table', 'order', 'filter', 'row', 'show', 'to', 'doc', 'from'] as const satisfies readonly (keyof HomeSource)[]
 export const SECTION_ROW_KEYS = ['label', 'text', 'meta', 'counts'] as const satisfies readonly (keyof HomeRowShow)[]
@@ -167,7 +177,8 @@ export const SECTION_COUNT_KEYS = ['label', 'table', 'by', 'except', 'alive'] as
 
 // 카드 하나의 목록 한도 (내 카드 파일이 홈을 멈추지 못하게 — 파일 전체의 한도는 home-cards.ts HOME_LIMITS). 거름은 읽는 길(row-filter.ts)도 이 수.
 // labelName = 레이블 이름의 길이 (packages/db/src/labels.ts LABEL_NAME_MAX와 같게 — 시험이 본다)
-export const CARD_LIMITS = { order: 4, filter: 2, meta: 4, counts: 4, labelName: 50 } as const
+// columns = 표 카드의 열: 첫 열을 빼고 앞글 · 딸린 수 · 곁글을 합쳐 (링크의 "갈 곳" 열은 저절로 서고 세지 않는다)
+export const CARD_LIMITS = { order: 4, filter: 2, meta: 4, counts: 4, columns: 4, labelName: 50 } as const
 
 // 카드의 글 칸 길이 (docs/security/security-home-cards.md F1). 길이와 보이지 않는 글자는 packages/db/src/home-pure.ts textProblem이 본다
 export const CARD_TEXT_MAX = { title: 100, empty: 200, ref: 200, note: 500, countLabel: 100, icon: 8 } as const
@@ -218,9 +229,28 @@ export function checkPageSchema(raw: unknown, where = '페이지 스키마'): st
       if (raw.expand.includes('nav') && !raw.expand.includes('links')) bad('expand "nav"는 "links"와 같이 (대표 홈페이지 아래에 선다)')
     }
   }
+  if (raw.modes !== undefined) checkModes(raw.modes, raw.view, isObj(raw.source) ? raw.source.table : undefined).forEach(bad)
   if (raw.view === 'week-grid') {
     if (!isObj(raw.group) || typeof raw.group.rows !== 'string' || typeof raw.group.columns !== 'string') bad('week-grid에는 group.rows · group.columns가 필요')
     if (!isObj(raw.source) || typeof raw.source.week !== 'string') bad('week-grid에는 source.week(날짜 필드)가 필요')
+  }
+  return errors
+}
+
+function checkModes(modes: unknown, view: unknown, table: unknown): string[] {
+  const names = Object.keys(LIST_MODES)
+  const errors = view === 'list' ? [] : ['modes는 list 뷰에서만']
+  if (!Array.isArray(modes)) return [...errors, `modes는 보기 이름의 목록 (있는 것: ${names.join(' · ')})`]
+  if (modes.length < 2) errors.push('modes는 둘 이상 — 보기가 하나뿐이면 적지 않는다')
+  if (!modes.includes('list')) errors.push('modes에는 "list"가 꼭 있어야 한다')
+  if (new Set(modes).size !== modes.length) errors.push('modes에 같은 보기가 두 번')
+  for (const m of new Set(modes)) {
+    if (typeof m !== 'string' || !Object.hasOwn(LIST_MODES, m)) {
+      errors.push(`modes ${quote(m)}은 없는 보기 — ${hint(m, names)}`)
+      continue
+    }
+    const { tables }: { label: string; tables?: readonly string[] } = LIST_MODES[m as ListMode]
+    if (tables && !tables.includes(String(table))) errors.push(`modes "${m}"는 ${tables.join(' · ')} 표에서만`)
   }
   return errors
 }
@@ -311,8 +341,12 @@ export function checkHomeSection(s: unknown): string[] {
   } else for (const k of ['doc', 'from'] as const) if (src[k] !== undefined) bad(`source.${k}`, 'kind가 "document"일 때만 쓴다')
   if (src.kind === 'heading' && s.activity !== undefined) bad('activity', '구분 제목에는 쓰지 않는다 — 누르는 자리가 아니다')
   if (src.show !== undefined) {
-    if (src.show !== 'count') bad('source.show', `${quote(src.show)}은 없는 값 — 세기 카드는 "count". 줄을 보이려면 show 없이 row를 적는다`)
-    for (const k of ['row', 'order'] as const) if (src[k] !== undefined) bad(`source.${k}`, '세기 카드(show)에는 쓰지 않는다 — 둘 중 하나만')
+    if (src.show === 'table') {
+      if (src.row === undefined) bad('source.row', '표 카드에는 열이 필요하다 — "row": { "text": 첫 열, "meta": [나머지 열] }')
+    } else {
+      if (src.show !== 'count') bad('source.show', `${quote(src.show)}은 없는 값 — 표는 "table", 세기 카드는 "count". 줄을 보이려면 show 없이 row를 적는다`)
+      for (const k of ['row', 'order'] as const) if (src[k] !== undefined) bad(`source.${k}`, '세기 카드(show)에는 쓰지 않는다 — 둘 중 하나만')
+    }
   }
   if (src.row === undefined) return errors
   const row = src.row
@@ -322,6 +356,10 @@ export function checkHomeSection(s: unknown): string[] {
   if (row.label !== undefined && typeof row.label !== 'string') bad('source.row.label', '칸 이름이어야 한다')
   if (row.meta !== undefined && !strings(row.meta)) bad('source.row.meta', '칸 이름의 목록이어야 한다')
   over('source.row.meta', row.meta, CARD_LIMITS.meta)
+  if (src.show === 'table') {
+    const columns = (row.label === undefined ? 0 : 1) + [row.meta, row.counts].reduce((n: number, v) => n + (Array.isArray(v) ? v.length : 0), 0)
+    if (columns > CARD_LIMITS.columns) bad('source.row', `표의 열이 많다 — 첫 열을 넣어 ${CARD_LIMITS.columns + 1}개까지 (지금 ${columns + 1}개: 앞글 · 딸린 수 · 곁글을 합쳐서 센다)`)
+  }
   if (row.counts === undefined) return errors
   if (!Array.isArray(row.counts)) return [...errors, 'source.row.counts: [ ] 목록이어야 한다']
   if (over('source.row.counts', row.counts, CARD_LIMITS.counts)) return errors

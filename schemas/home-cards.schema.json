@@ -239,7 +239,7 @@
         },
         "to": {
           "type": "string",
-          "description": "바로가기의 갈 곳: 저장된 링크의 번호(\"link:40\")나 그 페르소나의 화면 이름(\"keywords\"). 주소는 적지 않는다 — 링크 화면에서 먼저 저장한다. 배치의 폭이 1이면 아이콘만, 2부터 이름과 갈 곳이 보인다"
+          "description": "바로가기의 갈 곳: 저장된 링크의 번호(\"link:40\")나 그 페르소나의 화면 이름(\"keywords\"), 그 페르소나의 자유 페이지(\"b/b-7f3k2a9c\" — 상황의 홈에는 쓰지 않는다. 카드 이름은 \"페이지\"로 두면 화면이 지금 이름을 보인다. 페이지 이름을 옮겨 적지 않는다). 주소는 적지 않는다 — 링크 화면에서 먼저 저장한다. 배치의 폭이 1이면 아이콘만, 2부터 이름과 갈 곳이 보인다"
         },
         "doc": {
           "type": "string",
@@ -251,8 +251,11 @@
           "description": "문서 카드: 글의 끝에서부터 보인다. 바닥에 이어 적는 문서에. 안 적으면 처음부터"
         },
         "show": {
-          "const": "count",
-          "description": "세기 카드: 줄 대신 거름을 지난 줄의 수 하나. row 대신 적는다 (order도 쓰지 않는다)"
+          "description": "어떻게 보일지. 안 적으면 줄(목록)",
+          "oneOf": [
+            {"const": "count", "description": "세기 카드: 줄 대신 거름을 지난 줄의 수 하나. row 대신 적는다 (order도 쓰지 않는다)"},
+            {"const": "table", "description": "표 카드: row와 함께 적는다. 첫 열은 row.text, 나머지 열은 label · counts · meta의 차례이고 셋을 합쳐 넷까지. 좁으면 오른쪽 열부터 숨으니 중요한 칸을 앞에 둔다. portal.links는 이름 다음에 갈 곳 열이 저절로 서므로 url을 적지 않는다"}
+          ]
         }
       },
       "if": {
@@ -265,8 +268,8 @@
       "then": {
         "required": ["table"],
         "oneOf": [
-          { "required": ["row"], "properties": { "show": false } },
-          { "required": ["show"], "properties": { "row": false, "order": false } }
+          { "required": ["row"], "properties": { "show": { "const": "table" } } },
+          { "required": ["show"], "properties": { "show": { "const": "count" }, "row": false, "order": false } }
         ]
       },
       "else": {

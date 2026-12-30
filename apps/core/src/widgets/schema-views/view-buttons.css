@@ -1,0 +1,4 @@
+/* 보기 단추 (ViewButtons.tsx). 단추가 있는 페이지의 머리만 바뀐다: 이름과 단추가 나란히, 좁으면 동작 줄이 아래로 */
+.view-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.page__head:has(> .view-buttons) { flex-wrap: wrap; justify-content: flex-start; gap: var(--space-3) var(--space-5); }
+.page__head > .view-buttons ~ .page__actions { margin-left: auto; }

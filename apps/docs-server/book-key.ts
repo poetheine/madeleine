@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { lstatSync, type Stats } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { browserKey } from '@madeleine/browser-keys'
-import { bookCookieOf, bookFile, cookieValues, FILE_MAX, hashOf, KEY_SHAPE, readBook, sameHash, SEAT_MS, type SiteId } from '../core-api/src/gate/key-store.ts'
+import { bookCookieOf, bookFile, BRIEF_MS, cookieValues, FILE_MAX, hashOf, KEY_SHAPE, readBook, sameHash, SEAT_MS, type SiteId } from '../core-api/src/gate/key-store.ts'
 import { PRODUCT_NAME } from '../../schemas/product.ts'
 import { BOOKS_PREFIX } from './sites.ts'
 
@@ -25,12 +25,13 @@ function opens(dir: string, site: SiteId, values: readonly string[], clock: () =
   const file = bookFile(dir, site)
   const [folder, book] = [lstatSync(dir), lstatSync(file)]
   if (!folder.isDirectory() || !mine(folder) || !book.isFile() || !mine(book) || book.size > FILE_MAX) throw new Error('shape')
-  const { seats } = readBook(file)
-  if (!seats.length) throw new Error('empty') // 깨진 파일도 빈 책으로 읽힌다
+  const { seats, brief } = readBook(file)
+  if (!seats.length && !brief.length) throw new Error('empty') // 깨진 파일도 빈 책으로 읽힌다
   const now = clock() // 파일을 읽은 뒤에 — 그사이 API가 적은 때를 앞날로 보지 않게
-  const live = (at: number) => at <= now && now - at <= SEAT_MS // 지난 자리를 지우는 것은 API다. 꺼져 있으면 아무도 지우지 않는다
+  const live = (at: number, ms = SEAT_MS) => at <= now && now - at <= ms // 지난 자리를 지우는 것은 API다. 꺼져 있으면 아무도 지우지 않는다
   const hashes = values.map(hashOf)
-  return seats.some((s) => live(s.used) && s.books?.some((p) => live(p.made) && hashes.some((h) => sameHash(h, p.h))))
+  // 짧은 자리는 로그인한 지 12시간까지 (docs/security/security-login.md LG11)
+  return [...seats.filter((s) => live(s.used)), ...brief.filter((s) => live(s.made, BRIEF_MS))].some((s) => s.books?.some((p) => live(p.made) && hashes.some((h) => sameHash(h, p.h))))
 }
 
 // 여는 쪽에서 도는 것 (BK18-8): 조각 B를 실어 한 번 묻고, 받으면 같은 주소를 한 번만 다시 연다. 글자로 옮겨지므로 밖의 이름을 쓰지 않는다 — 값은 모두 인자로.

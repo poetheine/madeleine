@@ -1,5 +1,6 @@
 import { browserKey } from '@madeleine/browser-keys'
 import type { SideMemory } from '@madeleine/shell'
+import type { ComponentType } from 'react'
 import { matchPath } from 'react-router'
 import { SLOT, type SideLinkTo } from '@madeleine/foundry/part'
 import { resolveActivity } from '@madeleine/foundry/persona'
@@ -30,6 +31,11 @@ export function screenSideOf(base: string, home: string, pathname: string, editi
     .filter((g) => g.items.length > 0)
   return groups.length ? groups : null
 }
+
+// ── 자료로 그리는 몸 (#252) ── 선언의 SideBody를 읽는다. 지금 주소에서만 고른다 (ST6): 주소가 바뀐 바로 그 그림부터 앞 화면의 몸이 없다. 그 화면이 아니면 null
+type Bodied = { path: string; Body: ComponentType<{ pathname: string }> }
+const OWN_BODY: Bodied[] = ASSEMBLY.screens.flatMap((s) => (s.SideBody ? pathsOf(s).map((path) => ({ path, Body: s.SideBody! })) : []))
+export const screenBodyOf = (base: string, pathname: string, own: readonly Bodied[] = OWN_BODY) => own.find((o) => matches(o.path, base, pathname))?.Body ?? null
 
 // 옆 패널 폭을 기억하는 곳 (#198): 이 브라우저의 localStorage, 옆 패널의 주인마다 값 하나 — 페르소나마다(이 앱), 문서 사이트는 'docs'
 // (페이지마다가 아니라 옆 패널에 무엇이 들었나마다). 같은 목록을 보는 동안 폭은 그대로다.

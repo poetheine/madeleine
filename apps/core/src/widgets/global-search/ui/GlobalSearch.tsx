@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { useLocation } from 'react-router'
 import { Icon } from '@madeleine/icons'
@@ -8,7 +8,7 @@ import { useMenuPersonas, useOwnPersona, useOwnTo, useOwnUnread, usePersonaNavig
 import { openOutside } from '@/shared/outside'
 import { InputModule, type LineShape } from '@/widgets/input-module'
 import { docQuery, firstAt, MODE_LABEL, modeOf, resultOf, vaultQuery, type Result, type ResultRow } from '../model/rows'
-import { screensOf } from '../model/screens'
+import { noPages, pageScreens, screensOf, withPages, type PagesFound } from '../model/screens'
 import { isFindShortcut } from '../model/shortcut'
 import { useDocs, type DocsAsk } from '../model/useDocs'
 import { useFind } from '../model/useFind'
@@ -29,7 +29,7 @@ const busyElsewhere = () =>
   !!document.activeElement?.closest('.xterm') || [...document.querySelectorAll(OPEN_DIALOG)].some((el) => el.checkVisibility?.() ?? true)
 
 // 볼트 · 우리 문서를 묻는 길: 그 기능의 묶음이 준다 (app/parts/search.tsx). 없는 것은 묻지도 그리지도 않는다
-export type SearchSources = { vault?: VaultAsk; docs?: DocsAsk }
+export type SearchSources = { vault?: VaultAsk; docs?: DocsAsk; pages?: () => PagesFound } // pages = 자유 페이지의 목록 (app/parts/free-pages.tsx). 늘 같은 것이어야 한다 — 부품 안에서 그대로 부르는 훅이다
 
 // off: 시안용 더미 껍데기 — 모양만, 읽지도 열지도 않는다
 export function GlobalSearch({ off, sources = {} }: { off?: boolean; sources?: SearchSources }) {
@@ -39,7 +39,14 @@ export function GlobalSearch({ off, sources = {} }: { off?: boolean; sources?: S
   const ownTo = useOwnTo()
   const unread = useOwnUnread() // 상황 안에서 돌아갈 페르소나를 아직 모른다 — 빌린 페르소나를 "지금"으로 치지 않는다
   const { pathname, search } = useLocation()
-  const { scoped, state, error, load } = useFind()
+  const { scoped, state, error, load: loadTables } = useFind()
+  const usePages = sources.pages ?? noPages
+  const mine = usePages()
+  const { reload: loadPages } = mine
+  const load = useCallback(() => {
+    loadTables()
+    loadPages()
+  }, [loadTables, loadPages])
   const [text, setText] = useState('')
   const [composing, setComposing] = useState(false)
   const [open, setOpen] = useState(false)
@@ -64,9 +71,11 @@ export function GlobalSearch({ off, sources = {} }: { off?: boolean; sources?: S
   const docs = useDocs(open && !capture ? docQuery(text, composing) : null, sources.docs)
   const vault = useVault(open && !capture ? vaultQuery(text, composing) : null, sources.vault)
   const [copied, setCopied] = useState<{ path: string; ok: boolean } | null>(null) // 볼트 경로를 복사했다 — 글이 바뀌거나 닫히면 지운다
-  const screens = mode === 'go' ? screensOf(menu.map((m) => m.persona), unread ? null : persona, pathname, ownTo) : []
+  const owner = unread ? null : persona
+  const pages = capture ? [] : pageScreens(mine, owner, pathname)
+  const screens = mode === 'go' ? withPages(screensOf(menu.map((m) => m.persona), unread ? null : persona, pathname, ownTo), pages) : []
   const board = ownTo('keywords')
-  const result: Result = capture ? { rows: [], say: `${HIDDEN_TEXT} — 찾기 결과`, blank: true } : resultOf(text, composing, { scoped, screens, docs, vault, board, docsOff: !sources.docs })
+  const result: Result = capture ? { rows: [], say: `${HIDDEN_TEXT} — 찾기 결과`, blank: true } : resultOf(text, composing, { scoped, screens, docs, vault, board, docsOff: !sources.docs, pages, pagesBad: mine.status === 'error' })
   const { rows, say, blank } = result
   const found = rows.findIndex((r) => r.key === picked)
   const at = found >= 0 ? found : firstAt(result)

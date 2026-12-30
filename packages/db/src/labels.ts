@@ -24,6 +24,7 @@ export type LabelColor = (typeof LABEL_COLORS)[number]
 export const LABEL_NAME_MAX = 50
 export const LABEL_DESC_MAX = 200
 export const LABEL_IDS_MAX = 20 // 줄 하나에 붙는 레이블 수
+const DB_INT_MAX = 2_147_483_647 // id 칸(integer)의 끝. 넘는 수는 DB 오류가 되기 전에 거절한다
 
 // 같게 보는 규칙: keywords.ts normalizeTerm과 같음 (NFKC → 앞뒤 빈칸 지움 → 가운데 빈칸 여럿을 하나로 → 영문 소문자). 시험이 둘이 같은지 본다
 export const normalizeName = (s: string) => s.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
@@ -100,7 +101,7 @@ export function parseLabelIds(raw: unknown): number[] {
   const list = raw === null || raw === undefined || raw === '' ? [] : raw
   if (!Array.isArray(list)) throw new EditError(400, 'labelIds는 목록이어야 한다')
   const ids = list.map((v) => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v))
-  for (const id of ids) if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) throw new EditError(400, 'labelIds는 레이블 id(양의 정수) 목록')
+  for (const id of ids) if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0 || id > DB_INT_MAX) throw new EditError(400, 'labelIds는 레이블 id(양의 정수) 목록')
   const out = [...new Set(ids as number[])].sort((a, b) => a - b)
   if (out.length > LABEL_IDS_MAX) throw new EditError(400, `레이블은 줄 하나에 ${LABEL_IDS_MAX}개까지`)
   return out
@@ -218,9 +219,10 @@ export const LABELS_TRASH_PAGE: PageSchema = {
   ],
 }
 
-// 데이터 길에서 쓸 수 있는 칸 가운데 페이지 스키마에 없는 것 (설정 화면이 그리는 표)
+// 데이터 길에서 쓸 수 있는 칸 가운데 페이지 스키마에 없는 것 (설정 화면이 그리는 표 · 책장의 상세에 끼운 조각이 적는 칸)
 export const CODE_FIELDS: Record<string, readonly string[]> = {
   'portal.labels': ['name', 'color', 'description'],
+  'portal.library': ['isbn'],
 }
 
 // 마이그레이션 전 (표 · 칸이 아직 없음): Postgres 42P01 없는 표 · 42703 없는 칸 (drizzle이 cause로 감쌀 수 있다)

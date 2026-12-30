@@ -16,7 +16,10 @@ export type BarItem = { at: 'top' | 'end' } & (
   | { icon: IconName; title: string; href: string; useShown: () => boolean }
   | { Link: ComponentType<{ to: string }>; itemClass?: string }
 )
-export type GearItem = { icon: IconName; order: number; label?: string /* 없으면 화면 이름 */ }
+export type GearItem = { icon: IconName; order: number; label?: string /* 없으면 화면 이름 */; more?: GearMore }
+// 그 화면에서 하는 일 하나를 바로 아래 줄에 (로그아웃). 화면으로 가면서 mark()를 이동에 실어 보낸다 — 주소에 적지 않으므로 주소만 열어서는 아무 일도 없다.
+// useShown이 참일 때만 선다. read = 메뉴를 열 때마다 한 번 (켤 때는 묻지 않는다)
+export type GearMore = { key: string; icon: IconName; label: string; useShown: () => boolean; read: () => void; mark: () => object }
 
 // 홈의 바로가기가 고를 수 있는 화면의 이름 (to = Lens 데이터라 '/…'는 앞머리 뒤)
 export type ScreenChoice = { to: string; label: string }
@@ -49,6 +52,9 @@ export type PartScreen<Tools = never, App extends string = string> = {
   // 이 화면에 있는 동안 옆 패널의 몸을 페르소나의 것 대신 이 묶음들로 (#201). 머리(깊이 2 고르기) · 폭은 페르소나의 것 그대로.
   // 항목의 path는 페르소나 정의의 활동과 같은 꼴 — 공통 화면 이름(keywords)은 지금 Lens의 앞머리 뒤, '/…'는 앞머리 뒤, 그 밖은 지금 깊이 2 뒤
   side?: SideGroupDecl[]
+  // 위와 같은 자리를 자료로 그리는 몸 (#252, docs/security/security-studio-app.md ST5 ~ ST7). 앱 하나에 서는 묶음의 화면만, side와 함께 적지 않는다.
+  // 껍데기가 그릴 때마다 지금 주소로 고른다 — 화면이 켜진 뒤에 등록하는 길은 없다. 갈무리 보기에서는 본문의 덮개와 같은 값으로 껍데기가 가리고, 몸도 스스로 가린다
+  SideBody?: ComponentType<{ pathname: string }>
   // 갈무리 준비됨. **적지 않으면 켬일 때 본문 대신 덮개가 선다.** 화면이 비공개 값을 다 가렸고 scripts/capture-view-check.mjs로 잰 뒤에만
   captureReady?: true
   via?: string[] // 화면 안 고리처럼 코드에서 얻지 못하는 들어가는 길

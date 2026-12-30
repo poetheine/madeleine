@@ -9,7 +9,7 @@ import type { Door, OpenPart, Part, Road, Routes } from '@madeleine/gate'
 export const BASE = '/api'
 const REPO = new URL('../../../../', import.meta.url)
 const SOCKET_PART = 'terminal' // WebSocket은 문지기를 지나지 않으므로 이 묶음만 연다
-const INSIDE_ROUTES = ['GET /services/_card', 'POST /voice/cue', 'POST /key/enter', 'POST /key/ticket'] // 문이 길 안에만 있는 길은 이 넷뿐 (열쇠의 둘은 key-routes.ts)
+const INSIDE_ROUTES = ['GET /services/_card', 'POST /voice/cue', 'POST /key/enter', 'POST /key/login', 'POST /key/ticket'] // 문이 길 안에만 있는 길은 이 다섯뿐 (열쇠의 셋은 key-routes.ts)
 
 const PART_NAME = /^[a-z][a-z0-9-]*$/
 const PREFIX = /^(\/[a-z][a-z0-9-]*)+$/

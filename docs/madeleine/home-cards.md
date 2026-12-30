@@ -2,7 +2,7 @@
 
 [한국어](./ko/home-cards.md) · [Get started](./get-started.md) · [FAQ](./faq.md)
 
-You can drag the cards of the home on screen, or edit a JSON file by hand. Both change the same file.
+You can drag the cards of the home on screen, or edit a JSON file by hand. Both change the same file. When the home gets long, put some of the cards on a [page](./pages.md) of their own.
 
 ## On screen
 
@@ -26,11 +26,19 @@ The memo box always stays at the top left. Only its size can change.
 
 | Card | What it shows |
 |---|---|
-| Data | A list of that persona, such as links, keywords, books or meals. As rows, or only the count |
+| Data | A list of that persona, such as links, keywords, books or meals. As a list, as a table, or only the count |
 | One keyword and its links | Only the links that belong to the keyword you choose |
-| Shortcut | Opens one saved link or one screen of the app |
+| Shortcut | Opens one saved link, one screen of the app, or one of [your pages](./pages.md) |
 | Heading | One line of text above a group of cards |
 | Document | One of your documents. For now it can be added only in the file |
+
+## Show a list as a table
+
+When you add a data card, choose `목록` (list), `표` (table) or `세기` (count) under how it looks. For a card you already have, press `고치기` on the home, select the card and change it there. A table shows the same rows in columns.
+
+- **Up to five columns, with the first one.** Add, remove and move them with the buttons. A card of links also has a column for where each link goes. You do not add it, and it does not count.
+- When the card is narrow, the last columns are hidden first. Their names appear at the bottom of the card after `넓히면` (if you widen it).
+- The card does not scroll. It shows as many rows as fit. Make it taller to see more.
 
 ## Tick to-dos on a document card
 
@@ -50,7 +58,7 @@ The card on the home shows them with checkboxes. Press a box or the text next to
 
 ## In the file
 
-There is one file for each persona in `home/` in your [data folder](./your-data.md): `ceo.json`, `writer.json` and `parent.json`. Create it if it is not there. The home of a [persona you made](./personas.md) is `<persona id>.json`, and the home of a [situation](./situations.md) is `<situation id>.json`.
+There is one file for each persona in `home/` in your [data folder](./your-data.md): `ceo.json`, `writer.json` and `parent.json`. Create it if it is not there. The home of a [persona you made](./personas.md) is `<persona id>.json`, and the home of a [situation](./situations.md) is `<situation id>.json`. The cards of a page are in [another folder](./pages.md#the-files), with the same fields.
 
 This puts a card at the lower left that counts the links you saved this week.
 
@@ -78,6 +86,30 @@ Save it, and the card appears on the open home within a couple of seconds. You d
 The same goes for what the cards show. When you or an agent saves a link or a keyword somewhere else, the open home follows. If the file cannot be read, for example because a bracket is missing, the home you were looking at stays and says so.
 
 While you are editing the home on screen, it does not change by itself. The line `화면 밖에서 홈이 바뀌었다` (the home changed outside the screen) appears at the top. Press `다시 읽기 — 고치던 것은 그대로 둔다` (read again, keep my edits) to bring the change in.
+
+### A table card
+
+Add `"show": "table"` to a card that shows a list. This one goes in `cards`.
+
+```json
+{
+  "id": "table-4kd8wq",
+  "title": "Saved lately",
+  "source": {
+    "kind": "table",
+    "table": "portal.links",
+    "order": ["-createdAt"],
+    "row": { "text": "label", "meta": ["createdAt", "labelIds"] },
+    "show": "table"
+  }
+}
+```
+
+`text` is the first column. The others are `label`, `counts` and `meta`, up to four together. Versions before this one leave such a card out and say why. The rest of the home is drawn.
+
+### A shortcut to a page
+
+Write `"to": "b/<page id>"` in the `source` of a [shortcut](#cards-you-can-add), with the id of a page of the same persona. Write `"title": "페이지"` as it is. The card then shows the name the page has now, so you do not need to copy it. A shortcut to a page cannot be on the home of a situation.
 
 ### Place and size
 

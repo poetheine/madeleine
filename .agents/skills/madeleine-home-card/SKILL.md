@@ -1,6 +1,6 @@
 ---
 name: madeleine-home-card
-description: Add, change, hide or move a card on a Madeleine home by editing the person's card file
+description: Add, change, hide or move a card on a Madeleine home, or on a page the person made, by editing the card file
 ---
 
 # Home card
@@ -12,6 +12,13 @@ One request is one card. Change only what was asked.
 - `schemas/README.md`. It has every field, the limits, and examples to copy.
 - The person's file, `~/.madeleine/home/<persona>.json`, if it exists. The folder is in `MADELEINE_DATA_DIR` instead when that is set. Which persona? Ask if it is not clear: `ceo`, `writer`, `parent`, or the id of one the person made (`p-` plus eight characters, in `personas/`).
 - `schemas/pages/<persona>/home.json` for the ids of the default cards. Only read it. Updates replace it. A persona the person made has no such file: its default cards are `keywords` and `links`.
+
+**A card on a page they made** (`내 페이지`) follows the same steps, with these differences:
+
+- The person names the page. Find its id by the `label` in the files of `~/.madeleine/free-pages`, and do not repeat the other names you see there.
+- The cards are in `free-pages/<id>/<owner>.json`, where `owner` is the persona in `free-pages/<id>.json`. In the card file, `persona` is that same owner. Copy the file to `home-copies/<id>-<date and time>.json`.
+- A page has no default cards and no memo box. Its cards can read what the home of its owner can read.
+- To make a page, write `free-pages/<id>.json` with a new `id`, `owner`, `label` and `order` (larger than the others, so that it is last). The example is in `docs/madeleine/pages.md`. A new page shows in the side panel after the person reloads.
 
 ## 2. Keep a copy
 
@@ -26,7 +33,8 @@ An open home shows the change by itself within a couple of seconds, and the pers
 - Look at `grid.cols` before you write numbers in `layout`. If it is 24, the numbers are twice those in the examples.
 - Give a new card a new `id`, such as `links-k3f9tq`. Never change the `id` of a card that exists.
 - To replace a default card, write the whole card with the same `id`. Fields are not merged.
-- A shortcut points at a saved link by its number (`link:40`) or at a screen by its name. There is no field for an address. If you do not know the number, ask the person to add the shortcut on screen.
+- A list becomes a table with `"show": "table"` next to `row`: `text` is the first column, and `label`, `counts` and `meta` are the others, up to four together. The column that says where a link goes appears by itself, so do not write it. Put a column of memos (`note`) or of personas (`lens`) in a card only when the person asked for it.
+- A shortcut points at a saved link by its number (`link:40`), at a screen by its name, or at a page of the same persona (`b/<page id>`). There is no field for an address. For a page, write `페이지` as the `title` and do not copy the name of the page. The screen shows the name it has now. The home of a situation cannot have a shortcut to a page. If you do not know the number, ask the person to add the shortcut on screen.
 
 Ask first when the request means hiding or removing a card, replacing a card the person made, or changing several cards.
 

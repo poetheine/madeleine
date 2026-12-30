@@ -1,5 +1,5 @@
 import { NoticeCommand } from '@madeleine/shell'
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { putOff, useApiBehind } from '@/shared/api-behind'
 import { PUBLIC_EDITION, START_COMMAND } from '@/shared/config/notice'
 import './api-behind.css'
@@ -21,7 +21,20 @@ export function ApiBehind() {
 
 function Line({ place }: { place: RefObject<HTMLElement | null> }) {
   const [open, setOpen] = useState(false)
+  const [holds, setHolds] = useState(false)
   const box = useRef<HTMLElement>(null)
+  // 끊기는 것은 지금 켜져 있는(옛) API의 세션이다 → 그 API에게 묻는다. 답이 없거나 모르면 끊긴다고 말한다 (#219)
+  useEffect(() => {
+    if (PUBLIC_EDITION) return
+    let on = true
+    fetch('/api/term/roots')
+      .then((r) => r.json())
+      .then((v: { holds?: unknown }) => on && setHolds(v.holds === true))
+      .catch(() => undefined)
+    return () => {
+      on = false
+    }
+  }, [])
   // 사라질 때 초점이 안에 있었으면 늘 서 있는 자리로 — body로 떨어지면 키보드가 화면의 맨 앞에서 다시 시작한다. 치우기는 이 줄이 문서에서 빠지기 전에 돈다
   useLayoutEffect(
     () => () => {
@@ -44,7 +57,7 @@ function Line({ place }: { place: RefObject<HTMLElement | null> }) {
       </div>
       <div id="api-behind-how" className="api-behind__how" hidden={!open}>
         {/* 공개판에는 웹 터미널이 없다 */}
-        {!PUBLIC_EDITION && <p>다시 켜면 웹 터미널의 세션이 끊긴다.</p>}
+        {!PUBLIC_EDITION && <p>{holds ? '세션 이력에서 연 세션은 다시 켜도 계속 돈다. 에이전트 공간의 터미널은 끊긴다.' : '다시 켜면 웹 터미널의 세션이 끊긴다.'}</p>}
         <NoticeCommand text={START_COMMAND} label={`${WHAT_OBJ} 켠 터미널에서 Ctrl+C로 끈 뒤 다시 켠다`} />
       </div>
     </section>

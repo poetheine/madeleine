@@ -5,7 +5,9 @@
 import { PUBLIC } from '@madeleine/db/user-folder'
 import { keyGate } from './key.ts'
 import { agentFile, checkDir, keysDirOf, keyStore, readSecret, voiceFile, type KeyStore } from './key-store.ts'
+import { loginGate } from './login.ts'
 import { SITE } from './origin.ts'
+import { readPassword } from './password.ts'
 
 // 받은 사람의 판 · 개발 사이트만 에이전트 열쇠를 만든다 — 이 저장소의 쓰는 사이트는 만들지 않는다 (정할 것 8).
 // 재생기 열쇠는 이 저장소만 (정할 것 9 — 재생기 훅과 겹친 창이 있는 곳)
@@ -15,7 +17,7 @@ function storeOf(): KeyStore {
   try {
     const store = keyStore(keysDirOf(SITE.id), SITE.id)
     if (checkDir(store.dir)) {
-      store.book() // 책이 고리 · 보통 파일 아님 · 너무 큼이면 던진다
+      readPassword(store.dir, SITE.id, store.book().epoch) // 책이나 비밀번호 파일이 고리 · 보통 파일 아님 · 너무 큼이면 던진다
       if (WANTS.agent) readSecret(agentFile(store.dir, SITE.id))
       if (WANTS.voice) readSecret(voiceFile(store.dir, SITE.id))
     }
@@ -28,3 +30,4 @@ function storeOf(): KeyStore {
 
 export const KEY_STORE = storeOf()
 export const KEY_GATE = keyGate({ store: KEY_STORE, webPort: SITE.web })
+export const LOGIN = loginGate({ gate: KEY_GATE, store: KEY_STORE })

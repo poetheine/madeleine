@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { lockBackupFile, prepareBackupDir } from './backup-perms.ts'
+import { timeText } from './done.ts'
 
 // pg_dump 자리 (두 OS에서 다 돌게):
 //   PG_BIN 환경 변수가 있으면 그 폴더만 본다 → 없으면 PATH → 없으면 OS마다 아는 자리
@@ -58,3 +59,4 @@ if (r.status !== 0) process.exit(r.status ?? 1)
 lockBackupFile(file) // 덤프 0600 (S19) — 맥 · 리눅스에서 실패하면 오류로 멈춘다
 console.log(`백업: ${file}`)
 console.log('상황의 이름 · 홈 · 문서는 자료 폴더에 있다. 따로 복사한다')
+console.log(`백업을 마쳤다: ${timeText(new Date())}`)

@@ -79,13 +79,19 @@ const decodeSegments = (pathname: string) =>
     .join('/')
 
 // 상황 아래의 주소(/cns/<상황 id>…)는 id째 가린다 (docs/security/security-situations.md SI9). 사용자가 만든 페르소나도 (docs/security/security-persona-create.md PC9). 다른 규칙보다 먼저 — 문서 주소가 앞머리를 남긴다
-export function situationCover(pathname: string): string | null {
+function situationCover(pathname: string): string | null {
   const [, app, lens = ''] = decodeSegments(pathname).toLowerCase().split('/')
   return app === SITUATION_APP && (looksLikeSituation(lens) || isMyPersonaId(lens)) ? `/${SITUATION_APP}` : null
 }
 
+// 자유 페이지의 주소(/<앱>/<Lens>/b/<id>)는 그 페르소나의 홈으로 (docs/security/security-free-pages.md FP10). 이름이 한 글자라 자리를 셋째 칸으로 못박는다
+const freePageCover = (pathname: string) => decodeSegments(pathname).match(/^(\/[^/]+\/[^/]+)\/b\/./i)?.[1] ?? null
+
+// 고리의 href까지 덮는 주소: 옆 패널처럼 어느 화면에나 서는 고리의 것
+export const hrefCover = (pathname: string) => situationCover(pathname) ?? freePageCover(pathname)
+
 export function captureAddress(pathname: string): string | null {
-  const covered = situationCover(pathname)
+  const covered = hrefCover(pathname)
   if (covered) return covered
   const path = decodeSegments(pathname)
   for (const [re, to] of RULES) {

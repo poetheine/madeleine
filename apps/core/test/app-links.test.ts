@@ -29,6 +29,15 @@ function server(raw: string, enabled?: ReadonlySet<string>): { saved: string } |
 const byNo = new Map(LINK_CASES.map((c) => [c.no, c]))
 const ch = (n: number) => String.fromCharCode(n) // 보이지 않는 글자는 숫자로
 
+describe('서버가 저장하는 웹 주소', () => {
+  it('보통 주소는 적은 그대로, 안에 줄바꿈이나 보이지 않는 글자가 있으면 브라우저가 읽은 주소로', () => {
+    expect(server(' HTTPS://Example.com/가 나 ')).toEqual({ saved: 'HTTPS://Example.com/가 나' })
+    expect(server('https://example.com/a\nb\tc')).toEqual({ saved: 'https://example.com/abc' })
+    expect(server(`https://example.com/a${ch(0x202e)}b`)).toEqual({ saved: 'https://example.com/a%E2%80%AEb' })
+    expect(server(`https://example.com/${ch(0x202e).repeat(300)}`)).toEqual({ status: 400, reason: '주소는 2000자까지' })
+  })
+})
+
 describe('사례 표 52줄 — 세 곳이 같은 판정', () => {
   it('표는 52줄 (통과 13 · 거절 39)', () => {
     expect(LINK_CASES.length).toBe(52)

@@ -211,6 +211,14 @@
       "minItems": 1,
       "description": "list: 펼침 덩이 — 찾기 겸 더하기 칸 + 목록 + 옆 칸. 차례는 머리 → related → links → nav → docs → memo → search로 고정 (schemas/page-schema.ts EXPAND_PARTS)"
     },
+    "modes": {
+      "type": "array",
+      "items": { "enum": ["list", "spines"] },
+      "uniqueItems": true,
+      "minItems": 2,
+      "contains": { "const": "list" },
+      "description": "list: 고를 수 있는 보기 둘 이상 — list(목록)는 꼭, spines(책장)는 portal.library에서만. 적은 차례가 단추의 차례이고 첫째가 처음 보기. 안 적으면 목록뿐 (schemas/page-schema.ts LIST_MODES)"
+    },
     "layout": { "type": "object", "description": "home 뷰: 카드 id(메모는 memo) → [x, y, 폭, 높이]. 12칸. 없으면 weight로 두 줄에 선다" },
     "sections": {
       "type": "array",

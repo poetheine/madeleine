@@ -30,7 +30,7 @@ Madeleine 켜기
   화면을 짓는다 (처음 한 번)
   화면을 지었다 (12초)
   문서를 짓는다 (처음 한 번)
-  문서를 지었다 (글 28편 · 3초)
+  문서를 지었다 (글 32편 · 3초)
   …
 
   Madeleine
@@ -43,7 +43,11 @@ Madeleine 켜기
   …
 ```
 
-Open the address next to `열기` (it ends in `#k=…`) in your browser. It works once, within 10 minutes; after that this browser opens **http://127.0.0.1:19130** directly. Leave the terminal window open while you use it. These pages are at **http://127.0.0.1:19130/docs/madeleine/**, and the `문서 · 도움말` (docs and help) button at the bottom of the app's left bar opens them. If it does not start, see the [FAQ](./faq.md#it-does-not-start).
+Open the address next to `열기` (it ends in `#k=…`) in your browser. It works once, within 10 minutes; after that this browser opens **http://127.0.0.1:19130** directly.
+
+The first time, it asks `비밀번호를 정해 둘까요?` (set a password?). With a password you can sign in from another browser without the terminal. Press `나중에` (later) to go on without one; you can [set it at any time](./faq.md#how-do-i-set-a-password).
+
+Leave the terminal window open while you use it. These pages are at **http://127.0.0.1:19130/docs/madeleine/**, and the `문서 · 도움말` (docs and help) button at the bottom of the app's left bar opens them. If it does not start, see the [FAQ](./faq.md#it-does-not-start).
 
 ## 3. Save your first link
 
@@ -57,7 +61,7 @@ To see what a filled home looks like first, press `예시로 채운 홈 보기` 
 
 ## 4. Find it again
 
-Press the search box at the top, or `⌘K` (`Ctrl+K` on Windows), and type the name of a link or a keyword.
+Press the search box at the top, or `⌘K` (`Ctrl+K` on Windows), and type the name of a link, a keyword or one of [your pages](./pages.md).
 
 As links pile up, group them with **keywords** (키워드). A keyword can hold many links, and a link can belong to many keywords.
 
@@ -84,5 +88,6 @@ To have it start when you log in to your computer, see [Start at login](./start-
 - Your files and backups: [Where your data lives](./your-data.md)
 - Only what one piece of work needs: [Situations](./situations.md)
 - Making the home your own: [Home cards](./home-cards.md)
+- More boards of cards beside the home: [My pages](./pages.md)
 - Writing a book: [Gliam](./gliam.md)
 - When something is in the way: [FAQ](./faq.md)

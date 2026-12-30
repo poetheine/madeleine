@@ -58,16 +58,22 @@ import { confirmedPath, dirProblem, REAL_IO, WRITE_REASONS, writeConfirmed, writ
 // 끝내기는 모두 되거나 모두 안 되므로 나눠 보낼 수 없다. 한도가 지키는 것(끝없는 본문)은 그대로이고, 엄한 판정을 지난 요청만 여기까지 온다
 export const HOME_BODY_MAX = HOME_FILE_MAX
 
-type Deps = {
-  placeOf: () => HomePlace | null // 요청마다 다시 (HC3)
-  origins: Set<string>
+type DeskDeps = {
   readLinks: ReadLinks
-  personas?: () => readonly string[] // 지금 있는 만든 페르소나 (지운 것 · 틀린 파일은 없다)
-  situations?: () => ReadonlyMap<string, unknown> // 지금 있는 상황 (지운 것 · 틀린 파일은 없다)
   draws?: SituationDraws // 상황의 홈 카드가 읽어도 되는 페르소나
   io?: Io
   log?: (line: string) => void
 }
+type Deps = DeskDeps & {
+  placeOf: () => HomePlace | null // 요청마다 다시 (HC3)
+  origins: Set<string>
+  personas?: () => readonly string[] // 지금 있는 만든 페르소나 (지운 것 · 틀린 파일은 없다)
+  situations?: () => ReadonlyMap<string, unknown> // 지금 있는 상황 (지운 것 · 틀린 파일은 없다)
+}
+// 카드를 저장할 판 하나. 파일은 place.dir의 <base.persona>.json이다 — 자리는 부르는 쪽이 읽은 목록에서 고른다 (HC10, docs/security/security-free-pages.md FP12)
+// still = 쓰기 바로 앞에 한 번 더 부른다: 그사이 판이 없어졌으면 던진다
+export type Board = { place: HomePlace; base: HomePageSchema; pages: PageSchema[]; still?: () => void }
+export class NoBoard extends Error {} // 404. 글은 화면에 그대로 간다
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -99,10 +105,11 @@ function parseBody(text: string, action: HomeAction): Obj {
 // 화면이 준 날것으로 다시 만들지 않으므로 틀린 카드 · 링크가 휴지통인 카드도 그대로 돌아오고, 사본도 함께 앞으로 돌아가 새로 확인되는 것이 없다. API를 다시 켜면 사라진다
 type Undo = { file: Uint8Array | null; copy: ConfirmedFile; copyChanged: boolean; filePrint: string; copyPrint: string }
 
-export function mountHome(app: Road, { placeOf, origins, readLinks, personas = () => [], situations = () => new Map(), draws = NO_DRAWS, io = REAL_IO, log = console.log }: Deps) {
+// 판의 읽기 · 저장 · 확인 · 되돌리기. 홈(mountHome)과 자유 페이지(../free-pages.ts)가 함께 쓴다. 되돌리기 하나는 판마다 갈린다 (slot)
+export function cardDesk({ readLinks, draws = NO_DRAWS, io = REAL_IO, log = console.log }: DeskDeps) {
   const undos = new Map<string, Undo>()
 
-  const run = async (c: Context, action: HomeAction, place: HomePlace, base: HomePageSchema, pages: PageSchema[]): Promise<Response> => {
+  const run = async (c: Context, action: HomeAction, { place, base, pages, still }: Board): Promise<Response> => {
     const { persona } = base
     const drawnEarly = draws.read(persona) // 페르소나의 홈이면 null
     if (!/^application\/json\s*(;|$)/i.test(c.req.header('content-type') ?? '')) return c.json({ detail: 'application/json만 받는다' }, 415)
@@ -158,6 +165,7 @@ export function mountHome(app: Road, { placeOf, origins, readLinks, personas = (
     }
 
     // ── 여기부터 동기 ──
+    still?.()
     if (action === 'undo') return undo(c, place, persona, String(body.seen))
     const file = readHomeFile(place.dir, persona)
     if (file.state === 'bad' && !file.over) throw new HomeEditError(409, `내 카드 파일을 읽지 못해 저장하지 않는다 — ${file.why}`)
@@ -290,23 +298,17 @@ export function mountHome(app: Road, { placeOf, origins, readLinks, personas = (
     return c.json({ seen: printOfFile(readHomeFile(place.dir, persona)), confirmed, undo: false })
   }
 
-  app.post('/home/:persona/:action', async (c) => {
+  // find = 판을 고른다. 거절하면 그 답 (403 · 404)
+  return async (c: Context, find: () => Board | Response): Promise<Response> => {
     c.header('Cache-Control', 'no-store')
     const action = HOME_ACTIONS.find((a) => a === c.req.param('action'))
     try {
-      const place = placeOf()
-      const denied = homeDenyReason(place, c.req.header('sec-fetch-site'), c.req.header('origin'), origins)
-      if (denied || !place) return c.json({ detail: denied }, 403)
-      const { pages, homes } = loadPages()
-      // 요청의 글은 견주기만 하고, 파일 이름은 세 목록에서 (HC10 · SI15 · security-persona-create.md PC16). 앱에 든 홈 → 만든 페르소나 → 상황
-      const name = c.req.param('persona')
-      const persona = homes.find((h) => h.persona === name)
-      const made = persona || !action ? undefined : personas().find((id) => id === name)
-      const situation = persona || made !== undefined || !action ? undefined : [...situations().keys()].find((id) => id === name)
-      const base = persona ?? (made !== undefined ? myPersonaHome(made) : situation === undefined ? undefined : situationHome(situation))
-      if (!action || !base) return c.json({ detail: '없는 길' }, 404)
-      return await run(c, action, place, base, pages)
+      const board = find()
+      if (board instanceof Response) return board
+      if (!action) throw new NoBoard('없는 길')
+      return await run(c, action, board)
     } catch (e) {
+      if (e instanceof NoBoard) return c.json({ detail: e.message }, 404)
       if (e instanceof HomeEditError) {
         log(`홈 저장: ${action} 안 됨 ${e.status}`)
         return c.json({ detail: e.reasons[0], reasons: e.reasons }, e.status)
@@ -314,5 +316,25 @@ export function mountHome(app: Road, { placeOf, origins, readLinks, personas = (
       log(`홈 저장: ${action ?? '?'} 오류`)
       return c.json({ detail: '저장하지 못했다' }, 500)
     }
-  })
+  }
+}
+
+export function mountHome(app: Road, { placeOf, origins, personas = () => [], situations = () => new Map(), ...deps }: Deps) {
+  const answer = cardDesk(deps)
+  app.post('/home/:persona/:action', (c) =>
+    answer(c, () => {
+      const place = placeOf()
+      const denied = homeDenyReason(place, c.req.header('sec-fetch-site'), c.req.header('origin'), origins)
+      if (denied || !place) return c.json({ detail: denied }, 403)
+      const { pages, homes } = loadPages()
+      // 요청의 글은 견주기만 하고, 파일 이름은 세 목록에서 (HC10 · SI15 · security-persona-create.md PC16). 앱에 든 홈 → 만든 페르소나 → 상황
+      const name = c.req.param('persona')
+      const persona = homes.find((h) => h.persona === name)
+      const made = persona ? undefined : personas().find((id) => id === name)
+      const situation = persona || made !== undefined ? undefined : [...situations().keys()].find((id) => id === name)
+      const base = persona ?? (made !== undefined ? myPersonaHome(made) : situation === undefined ? undefined : situationHome(situation))
+      if (!base) throw new NoBoard('없는 길')
+      return { place, base, pages }
+    }),
+  )
 }

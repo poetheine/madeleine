@@ -1,0 +1,22 @@
+/* 톱니 메뉴의 `로그인 설정` (docs/plan/plan-login.md A3). 상자의 모양은 설정의 칸과 같다 */
+.login { word-break: keep-all; }
+.login__desk { display: grid; gap: var(--space-4); max-width: var(--notice-w); }
+.login__box { display: grid; gap: var(--space-3); min-width: 0; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-box); }
+.login__box h3 { margin: 0; font-size: var(--font-md); }
+.login :is(p, ul) { margin: 0; font-size: var(--font-sm); line-height: 1.6; }
+.login .login__note { color: var(--muted); }
+.login__list { padding-left: var(--space-5); }
+.login__acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.login__form, .login__ask, .login__more { display: grid; gap: var(--space-3); min-width: 0; }
+.login__ask { padding: var(--space-3) var(--space-4); border: 1px solid var(--msg-warn-line); border-radius: var(--radius-control); background: var(--msg-warn-bg); color: var(--msg-warn-fg); }
+.login__field { display: grid; gap: var(--space-1); max-width: 28rem; }
+.login__field label { font-size: var(--font-sm); font-weight: 600; }
+.login__field input { min-width: 0; min-height: var(--control-h); padding: 0 var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--panel); color: var(--text); font: inherit; }
+.login__field input[aria-invalid='true'] { border-color: var(--error); }
+.login input:focus-visible, .login__said:focus-visible, .login__bad:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.login__who { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; } /* 비밀번호 관리자가 읽을 이름 */
+.login__check { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-h-sm); font-size: var(--font-sm); }
+.login__check input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--accent); }
+.login__bad { color: var(--error); }
+.login :is(.login__said, .login__bad):empty { margin-top: calc(-1 * var(--space-3)); } /* 감추지 않는다: 읽어 주는 자리가 먼저 서 있어야 한다 */
+.login__warn { padding: var(--space-2) var(--space-3); border: 1px solid var(--msg-warn-line); border-radius: var(--radius-control); background: var(--msg-warn-bg); color: var(--msg-warn-fg); }

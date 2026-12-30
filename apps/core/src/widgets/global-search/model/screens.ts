@@ -3,7 +3,7 @@ import { COMMON_SCREENS, commonTo, personaName, resolveActivity, type PersonaDef
 
 // `>` 화면으로 (plan-top-header.md 4-1절): 배지 메뉴에 보이는 페르소나의 홈과 활동. 순수 함수
 
-export type Screen = { key: string; persona: string; current: boolean; label: string; to: string; home: boolean; here: boolean; outside: boolean; names: string[] }
+export type Screen = { key: string; persona: string; current: boolean; label: string; to: string; home: boolean; here: boolean; outside: boolean; names: string[]; page?: true } // page = 자유 페이지
 
 // 지금 페르소나 먼저, 그다음 메뉴의 차례. 활동의 주소는 활동 막대와 같게 — 지금 페르소나는 고른 깊이 2, 나머지는 홈의 깊이 2 아래.
 // 홈과 주소가 같은 활동은 한 줄로 합친다 · 준비 안 된 활동(눌러도 안 감)은 뺀다
@@ -24,6 +24,23 @@ export function screensOf(menu: PersonaDef[], current: PersonaDef | null, pathna
     })
   })]
 }
+
+// 자유 페이지의 목록을 주는 길: 그 기능의 묶음이 준다 (app/parts/free-pages.tsx). 갈무리 보기의 가린 이름도 거기서 온다
+export type PagesFound = { status: string; list: readonly { id: string; owner: string; label: string }[]; reload: () => void }
+const NO_PAGES: PagesFound = { status: 'off', list: [], reload: () => undefined }
+export const noPages = (): PagesFound => NO_PAGES
+
+// 지금 페르소나의 페이지만 — 다른 페르소나의 것은 있다는 것도 보이지 않는다 (docs/security/security-free-pages.md FP19)
+export function pageScreens({ list }: PagesFound, owner: PersonaDef | null, pathname: string): Screen[] {
+  const at = pathname.replace(/\/+$/, '')
+  return !owner ? [] : list.filter((p) => p.owner === owner.id).map((p): Screen => {
+    const to = `${owner.base}/b/${p.id}`
+    return { key: `p${p.id}`, persona: owner.label, current: true, label: p.label, to, home: false, here: to === at, outside: false, names: [p.label], page: true }
+  })
+}
+
+// 페이지는 지금 페르소나의 화면 바로 다음에
+export const withPages = (screens: Screen[], pages: Screen[]): Screen[] => [...screens.filter((s) => s.current), ...pages, ...screens.filter((s) => !s.current)]
 
 // 이름 · 페르소나 이름으로 찾는다: 같음 → 앞이 같음 → 들어 있음, 같은 차례 안에서는 들어온 차례
 export function findScreens(query: string, screens: Screen[]): Screen[] {

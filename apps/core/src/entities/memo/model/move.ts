@@ -292,6 +292,16 @@ export function moveSoon() {
   go('send')
 }
 
+// 로그아웃하기 전에 (docs/plan/plan-login.md A9절 4): 아직 표로 옮기지 못한 것을 옮겨 보고, 남은 수를 준다. 지우지 않는다
+export async function memosLeft(): Promise<number> {
+  const left = () => (MOVES ? allKept().filter((m) => !isMoved(m)).length : 0)
+  if (!left()) return 0
+  const close = openMove([])
+  for (let i = 0; i < 25 && left() && (session?.running || state.reach === 'asking'); i++) await new Promise((ok) => setTimeout(ok, 200))
+  close()
+  return left()
+}
+
 // 입력부가 뜨면 열고, 돌려주는 함수로 닫는다. 마지막이 닫히면 모두 멈춘다
 export function openMove(personas: string[]): () => void {
   if (!MOVES) return () => undefined

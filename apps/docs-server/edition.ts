@@ -103,7 +103,7 @@ export const DOCS_EDITION: DocsEdition = {
       },
     },
   ],
-  order: ['get-started', 'start-with-an-agent', 'concepts', 'your-data', 'personas', 'situations', 'bookshelf', 'other-editors', 'sessions', 'home-cards', 'gliam', 'mixing-ui-libraries', 'start-at-login', 'faq'],
+  order: ['get-started', 'start-with-an-agent', 'concepts', 'your-data', 'personas', 'situations', 'bookshelf', 'other-editors', 'sessions', 'home-cards', 'pages', 'gliam', 'mixing-ui-libraries', 'start-at-login', 'faq'],
   groups: [],
   terms: false,
   cover: false,

@@ -65,6 +65,19 @@ a.home-card__open:hover .home-card__text { text-decoration: underline; text-unde
 .home-card__link { flex: 1; min-width: 0; padding: 4px 0; display: flex; flex-direction: column; color: inherit; text-decoration: none; }
 .home .home-card__link:focus-visible { outline-offset: -2px; }
 a.home-card__link:hover .home-card__name { text-decoration: underline; text-underline-offset: 3px; }
+/* 표 카드: 열 이름 28px · 줄 32px, 늘 한 줄 (model/grid.ts TABLE_PX). 폭은 model/rows.ts columnWidths가 준다 */
+.home-card__table { flex: 1; min-height: 0; margin: 0 var(--space-2) var(--space-3); overflow: hidden; }
+.home-card__table table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.home-card__table :is(th, td) { box-sizing: border-box; padding: 0 var(--space-2); border-bottom: 1px solid var(--line); text-align: left; font-size: var(--font-sm); font-weight: 400; line-height: 31px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; } /* 줄 = 글 31 + 선 1 (model/grid.ts TABLE_PX) */
+.home-card__table td { font-size: var(--font-2xs); }
+.home-card__table thead th { height: var(--control-h-sm); line-height: 20px; color: var(--muted); font-size: var(--font-2xs); }
+.home-card__table [data-kind='num'] { text-align: right; }
+.home-card__table tbody a { display: block; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
+.home .home-card__table tbody a:focus-visible, .home-card__table tbody a:focus-visible { outline-offset: -2px; }
+.home-card__table tbody a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.home-card__goes { display: flex; align-items: baseline; gap: var(--space-1); min-width: 0; }
+.home-card__cut { flex: none; margin: 0 var(--space-4) var(--space-2); font-size: var(--font-2xs); line-height: 16px; color: var(--muted); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.home-card__table:has(+ .home-card__cut), .home-card[data-marked] .home-card__table { margin-bottom: 0; }
 .home-card__under { display: flex; align-items: baseline; gap: var(--space-3); min-width: 0; }
 .home-card .home-card__under .home-card__place { flex: 0 1 auto; min-width: min(16ch, 70%); }
 .home-card .home-card__under .home-card__meta { flex: 0 999 auto; min-width: 0; max-width: none; line-height: 16px; margin-left: auto; }
@@ -192,6 +205,12 @@ a.home-card__head:hover .home-card__arrow { color: var(--accent); }
 .home-make input:is([type='text']:not(.home-make__letter), [type='search']) { box-sizing: border-box; width: 100%; padding: var(--space-1) var(--space-2); }
 .home-make__group { display: flex; flex-direction: column; gap: var(--space-3); }
 .home-make__line { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
+.home-make__columns { display: flex; flex-direction: column; gap: var(--space-2); }
+.home-make__columns:focus { outline: none; }
+.home-make__columns ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-1); }
+.home-make__columns li { display: flex; align-items: center; gap: var(--space-1); }
+.home-make__columns li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.home-make__columns p { margin: 0; }
 .home-make__links { display: flex; flex-direction: column; gap: var(--space-2); max-height: 168px; overflow: auto; overflow-wrap: anywhere; }
 .home-make__links label[data-off] { color: var(--muted); }
 .home-make__pics { display: flex; flex-wrap: wrap; gap: var(--space-1); }

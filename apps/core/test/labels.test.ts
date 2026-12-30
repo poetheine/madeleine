@@ -173,8 +173,9 @@ describe('labelIdsRule — 키워드 · 링크의 labelIds', () => {
     expect(parseLabelIds([])).toEqual([])
     expect(parseLabelIds('')).toEqual([])
   })
-  it('정수가 아니거나 0 · 음수 · 목록이 아님 → 400', () => {
-    for (const bad of [['a'], [1.5], [0], [-1], 'x', [null]]) expect(statusOf(() => parseLabelIds(bad))).toBe(400)
+  it('정수가 아니거나 0 · 음수 · DB의 수보다 큼 · 목록이 아님 → 400', () => {
+    expect(parseLabelIds([2_147_483_647])).toEqual([2_147_483_647])
+    for (const bad of [['a'], [1.5], [0], [-1], [2_147_483_648], ['99999999999'], 'x', [null]]) expect(statusOf(() => parseLabelIds(bad))).toBe(400)
   })
   it('20개 됨 · 21개 → 400', () => {
     expect(parseLabelIds(Array.from({ length: 20 }, (_, i) => i + 1)).length).toBe(20)

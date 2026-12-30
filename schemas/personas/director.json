@@ -4,14 +4,15 @@
   "badge": "D",
   "group": "일",
   "accent": "#854d0e",
-  "app": "cns",
+  "app": "studio",
   "pages": true,
   "scope": {
     "label": "어디",
-    "items": [{ "id": "studio", "label": "스튜디오" }]
+    "items": [{ "id": "today", "label": "스튜디오" }]
   },
   "activities": [
     { "path": "", "label": "오늘", "icon": "home" },
+    { "path": "/works", "label": "작품", "icon": "images" },
     { "path": "keywords", "label": "키워드", "icon": "hashtag" }
   ],
   "side": {

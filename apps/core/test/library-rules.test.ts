@@ -23,10 +23,20 @@ describe('등록', () => {
   it('다섯 자리에 모두 있고, 상황에 담는 표가 아니다', () => {
     expect([Object.hasOwn(DATA_TABLES, T), TABLE_APPS[T], editLogOf(T) === portalEdits, typeof TABLE_RULES[T], QUIET_ERROR_TABLES.has(T), HOLDING_TABLES.has(T)]).toEqual([true, 'gliam', true, 'function', true, false])
   })
-  it('쓸 수 있는 칸은 화면의 열 칸이다', () => {
+  it('쓸 수 있는 칸은 화면의 열세 칸과, 화면의 칸이 아닌 ISBN이다. 색 · 키워드는 아직 없다', () => {
     const { pages, errors } = loadPages()
     expect(errors).toEqual([])
-    expect([...writableFields(pages, T)].sort()).toEqual(['author', 'finished', 'labelIds', 'note', 'noteUrl', 'page', 'pages', 'place', 'status', 'title'])
+    expect([...writableFields(pages, T)].sort()).toEqual(['author', 'exampleUrls', 'finished', 'isbn', 'labelIds', 'note', 'noteUrl', 'page', 'pages', 'place', 'publisher', 'status', 'title', 'translator'])
+  })
+})
+
+describe('ISBN', () => {
+  it('빈칸과 붙임표를 떼고, 978 · 979의 13자리이며 끝자리의 셈이 맞는 것만. 까닭에 값이 없다', () => {
+    for (const [raw, kept] of [['', ''], [null, ''], ['978-0-00-000000-2', '9780000000002'], [' 9790000000001 ', '9790000000001'], ['9780000000003', 'no'], ['978000000000', 'no'], ['9770000000003', 'no'], ['0000000000', 'no'], ['9780000000002a', 'no']] as const) {
+      const got = put({ isbn: raw })
+      expect([raw, got === 'no' ? 'no' : got.isbn]).toEqual([raw, kept])
+    }
+    expect(() => checkLibraryValues({ isbn: '9780000000003' }, null)).toThrow(/^(?!.*978000)/)
   })
 })
 

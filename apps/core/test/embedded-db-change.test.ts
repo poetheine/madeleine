@@ -329,8 +329,8 @@ describe('되돌리기 (docs/security/security-public-start.md ST9 ~ ST11)', () 
 describe('DB를 여는 길은 하나 (E10)', () => {
   it('db:migrate · db:backup은 내장 DB일 때 멈춘다', () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, 'packages/db/package.json'), 'utf8')) as { scripts: Record<string, string>; dependencies: Record<string, string>; devDependencies: Record<string, string> }
-    expect(pkg.scripts.migrate).toMatch(/scripts\/only-postgres\.ts && .*drizzle-kit/)
-    for (const script of ['only-postgres.ts', 'backup.ts']) {
+    expect(pkg.scripts.migrate).toMatch(/ scripts\/migrate\.ts$/)
+    for (const script of ['only-postgres.ts', 'migrate.ts', 'backup.ts']) {
       const r = run(script, { MADELEINE_DB: 'embedded' })
       expect([script, r.status, r.stderr.trim()]).toEqual([script, 1, '내장 DB에서는 쓰지 않는 명령이다: 마이그레이션과 그 앞의 백업은 앱을 켤 때 저절로 한다'])
     }

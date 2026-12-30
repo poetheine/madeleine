@@ -104,12 +104,15 @@ function firstFree(g: Grid, from: number, to: number, { w, h }: Span, cols: numb
 // h는 모두 기준 줄의 수다 (촘촘한 격자에서는 0.5도 온다 — baseRows)
 // 줄의 글은 두 줄까지 바꿔 보인다 → 줄마다 높이가 다르다. 여기서는 가장 낮을 때의 수(그려 볼 만큼)를 세고, 다 안 들어가는 줄은 CSS가 통째로 가린다
 const ROW_PX = { one: 30, tall: 48 } as const
+export const TABLE_PX = { head: 28, row: 32 } as const // 표 카드: 열 이름과 줄 (persona-home.css .home-card__table)
 export const LINK_ROW_PX = 44 // 링크의 줄: 이름 한 줄과 갈 곳 한 줄, 늘 이 높이 (persona-home.css [data-links])
 const ROW_FULL_PX = { one: 46, tall: 48 } as const // 처음 크기를 정할 때: 글이 모두 두 줄이어도 들어가게 (곁글을 아래에 두는 줄은 글이 카드 폭을 다 써서 거의 한 줄이다)
 const CELL_PX = 68 // 한 줄 56 + 사이 12
 export const baseRows = (h: number, cols: number) => (h * GRID_COLS) / cols
 export const roomFor = (h: number, marked: boolean) => h * CELL_PX - 12 - 2 - 44 - (marked ? 16 : 8)
 export const rowsFit = (h: number, tall: boolean, marked: boolean, links = false) => Math.max(1, Math.floor(roomFor(h, marked) / (links ? LINK_ROW_PX : ROW_PX[tall ? 'tall' : 'one'])))
+// 표 카드에서 그려 볼 줄의 수. 숨은 열의 이름이 자리를 쓰면 카드가 더 줄인다
+export const tableRowsFit = (h: number, marked: boolean) => Math.max(1, Math.floor((roomFor(h, marked) - TABLE_PX.head) / TABLE_PX.row))
 export const isLinks = (c: HomeCard) => c.source.table === 'portal.links'
 // 곁글이 셋을 넘보면 한 줄에 다 못 들어간다 → 글 아래에 곁글을 한 줄 더 (작가 홈의 책 · 교정). 링크의 줄은 늘 아래에 갈 곳이 선다
 export const isTall = (c: HomeCard) => isLinks(c) || (c.source.row?.meta?.length ?? 0) + (c.source.row?.counts?.length ?? 0) > 2
@@ -122,6 +125,7 @@ const START_MAX_H = 10 // 저절로 정하는 처음 크기는 여기까지. 더
 export function startSize(c: HomeCard, max = SHOWN_ROWS): Span {
   const shape = shapeOf(c)
   if (shape === 'count' || shape === 'shortcut' || shape === 'turns' || shape === 'now' || shape === 'services') return CARD_SHAPES[shape].start
+  if (shape === 'table') return { w: HALF, h: CARD_SHAPES.table.start.h }
   if (shape === 'heading') return { w: HALF, h: 1 } // 제 쪽의 폭까지만
   if (shape === 'notice') return { w: HALF, h: CARD_SHAPES.notice.start.h }
   let h: number = CARD_SHAPES.rows.min.h

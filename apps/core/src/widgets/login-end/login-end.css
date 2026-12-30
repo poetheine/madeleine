@@ -1,0 +1,10 @@
+/* 로그인이 끝나기 10분 전의 알림. 어느 화면에서나 오른쪽 아래에 뜨고 아무것도 막지 않는다 */
+.login-end { position: fixed; right: var(--space-4); bottom: calc(var(--app-bottom) + var(--space-4)); z-index: 1300; display: grid; gap: var(--space-2); box-sizing: border-box; width: min(28rem, calc(100vw - 2 * var(--space-4))); padding: var(--space-4); border: 1px solid var(--line-strong); border-radius: var(--radius-box); background: var(--panel); color: var(--text); font-size: var(--font-sm); line-height: 1.6; word-break: keep-all; }
+.login-end p { margin: 0; }
+.login-end form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.login-end label { font-weight: 600; }
+.login-end input[type='password'] { flex: 1 1 8rem; min-width: 0; min-height: var(--control-h-sm); padding: 0 var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--panel); color: var(--text); font: inherit; }
+.login-end input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.login-end__who { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.login-end__said { color: var(--error); }
+.login-end__said:empty { margin-top: calc(-1 * var(--space-2)); }

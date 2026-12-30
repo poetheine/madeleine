@@ -14,6 +14,10 @@ export const isMyPersonaId = (id: unknown): id is string => typeof id === 'strin
 // 2. 페르소나 id의 꼴인가. 저장된 값을 받아들일지는 이것으로 본다 — 파일을 못 읽는 때에도 답이 같다
 export const isPersonaId = (id: unknown): id is string => isAppPersona(id) || isMyPersonaId(id)
 
+// 자유 페이지의 id (이슈 #240): b- + 무작위 8자. **페르소나가 아니다** — 판의 이름일 뿐이라 메모의 주인 · 보이는 페르소나(lens) · 카드의 주인 자리에 넣지 않는다 (docs/security/security-free-pages.md FP6 · FP9)
+export const FREE_PAGE_ID = /^b-[a-z0-9]{8}$/
+export const isFreePageId = (id: unknown): id is string => typeof id === 'string' && FREE_PAGE_ID.test(id)
+
 export const MY_PERSONA_KEYS = ['$schema', 'id', 'label', 'badge', 'color', 'deleted'] as const
 // 색의 이름. CSS가 아는 색 이름은 넣지 않는다 — 이름이 그대로 style에 들어가도 아무 색이 되지 않게. 색 값은 화면의 코드가 정한다
 export const MY_PERSONA_COLORS = ['slate', 'amber', 'emerald', 'iris', 'grape', 'lagoon', 'leaf', 'umber', 'rose'] as const

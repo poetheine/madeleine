@@ -1,4 +1,4 @@
-import { appLinkOf, countTyped, docHref, docUrl, findKeywords, findLinks, googleFor, hostOf, MIN_TYPED, pastedAddress, pathOf, savedAt, sendText, settled, vaultNoteHref, type AppLink, type FoundLink, type LinkMatch, type LinkVia, type Match, type MatchVia, type Scoped } from '@/entities/keyword'
+import { appLinkOf, countTyped, normalize, rankOf, docHref, docUrl, findKeywords, findLinks, googleFor, hostOf, MIN_TYPED, pastedAddress, pathOf, savedAt, sendText, settled, vaultNoteHref, type AppLink, type FoundLink, type LinkMatch, type LinkVia, type Match, type MatchVia, type Scoped } from '@/entities/keyword'
 import { findScreens, type Screen } from './screens'
 import type { Docs } from './useDocs'
 import type { Vault } from './useVault'
@@ -49,6 +49,8 @@ export function vaultQuery(text: string, composing: boolean): string | null {
 const KEYWORDS_MAX = 6
 const LINKS_MAX = 4
 const VAULT_MAX = 5
+const PAGES_MAX = 4
+const PAGES_LISTED = 8 // `>`만 쳤을 때. 나머지는 이름으로 찾거나 `모든 페이지`에서
 const RECENT = 4
 const VIA: Record<MatchVia, string> = { term: '이름', expansion: '풀어 쓴 말', alias: '변형', link: '링크 이름' }
 const LINK_VIA: Record<LinkVia, string> = { label: '링크 이름', url: '주소', keyword: '붙은 키워드' }
@@ -92,12 +94,29 @@ function sendRows(q: string, s: Scoped, docsOff: boolean): ResultRow[] {
   ]
 }
 
+// 보통 모드의 "내 페이지" 묶음: 이름으로만 찾는다. 한 글자면 똑같은 것만 (키워드 · 링크와 같은 규칙)
+const PAGE_GROUP = '내 페이지'
+function pageRows(q: string, pages: readonly Screen[]): ResultRow[] {
+  const n = normalize(q)
+  if (!n) return []
+  return pages
+    .flatMap((p) => {
+      const rank = rankOf(n, p.label)
+      return rank === null || (countTyped(q) < MIN_TYPED && rank > 0) ? [] : [{ p, rank }]
+    })
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, PAGES_MAX)
+    .map(({ p, rank }): ResultRow => ({ key: p.key, group: PAGE_GROUP, title: p.label, why: [`이름에서 · ${RANK[rank]}`, p.here && '지금 화면'].filter(Boolean).join(' · '), end: '내 페이지', goal: { kind: 'route', to: p.to } }))
+}
+
 function screenRows(q: string, screens: Screen[]): Result {
-  const rows = (q ? findScreens(q, screens) : screens).map((x): ResultRow => ({
+  const mine = screens.filter((x) => x.page)
+  const seen = q ? findScreens(q, screens) : mine.length > PAGES_LISTED ? screens.filter((x) => !x.page || mine.indexOf(x) < PAGES_LISTED) : screens
+  const rows = seen.map((x): ResultRow => ({
     key: x.key,
-    group: q ? '화면' : x.current ? `지금 페르소나 — ${x.persona}` : x.persona || '어디서나 같은 화면',
+    group: q ? '화면' : x.page ? PAGE_GROUP : x.current ? `지금 페르소나 — ${x.persona}` : x.persona || '어디서나 같은 화면',
     title: x.persona ? `${x.persona} › ${x.label}` : x.label,
-    why: [x.here && '지금 화면', x.home && '홈'].filter(Boolean).join(' · '),
+    why: [x.page && PAGE_GROUP, x.here && '지금 화면', x.home && '홈'].filter(Boolean).join(' · '),
     end: x.outside ? `${hostOf(x.to)} 바깥 ↗ 새 탭` : x.to,
     goal: { kind: x.outside ? 'outside' : 'route', to: x.to },
   }))
@@ -155,9 +174,9 @@ function vaultSay(vault: Vault | null | undefined, shown: number): string {
 
 // s = 이 페르소나에 보이는 자료. null = 아직 못 읽음. screens는 `>`에서만, docs는 `%`에서만, vault는 보통 모드에서만 쓴다
 // docsOff = 우리 문서를 묻는 길이 이 판에 없다 (검색 묶음이 빠짐) — 모드 · 보낼 곳에서 뺀다
-export type Sources = { scoped: Scoped | null; screens: Screen[]; docs: Docs | null; vault?: Vault | null; board: string; docsOff?: boolean }
+export type Sources = { scoped: Scoped | null; screens: Screen[]; docs: Docs | null; vault?: Vault | null; board: string; docsOff?: boolean; pages?: readonly Screen[]; pagesBad?: boolean } // pages = 이 페르소나의 자유 페이지 · pagesBad = 그 목록을 못 읽음
 
-export function resultOf(text: string, composing: boolean, { scoped: s, screens, docs, vault, board, docsOff = false }: Sources): Result {
+export function resultOf(text: string, composing: boolean, { scoped: s, screens, docs, vault, board, docsOff = false, pages = [], pagesBad = false }: Sources): Result {
   const { mode, q: typed } = modeOf(text)
   const q = settled(typed, composing).trim()
   const modes = docsOff ? MODES.filter((m) => m.key !== 'mode-docs') : MODES
@@ -168,7 +187,9 @@ export function resultOf(text: string, composing: boolean, { scoped: s, screens,
     const recent = (s?.keywords ?? []).slice(0, RECENT).map((k): ResultRow => ({ key: `k${k.id}`, group: '최근 고친 키워드', title: k.term, why: k.expansion, end: '키워드', goal: keywordGoal(board, k.id) }))
     return { rows: [...modes, ...recent], say: s ? `모드 ${modes.length} · 최근 ${recent.length}` : '', blank: true }
   }
-  if (!s) return { rows: [], say: '', blank: false }
+  // 키워드 · 링크를 못 읽어도 페이지는, 페이지를 못 읽어도 키워드 · 링크는 찾는다 (FP19)
+  const boards = pastedAddress(text) ? [] : pageRows(q, pages)
+  if (!s) return { rows: boards, say: '', blank: false }
 
   // 붙여 넣은 주소에는 보낼 곳을 두지 않는다: 주소에는 사적인 값이 실릴 수 있고, 게시판은 주소로 찾지 않는다
   const address = pastedAddress(text)
@@ -183,12 +204,13 @@ export function resultOf(text: string, composing: boolean, { scoped: s, screens,
   const links = findLinks(q, s.links).slice(0, LINKS_MAX)
   // 붙은 키워드의 변형으로 맞았으면 맞은 변형 글자를 적는다 (#72 정한 것 3). 이름으로 맞은 줄은 그대로
   const linkWhy = (m: LinkMatch) => `${LINK_VIA[m.via]}에서 · ${RANK[m.rank]}${m.keyVia === 'alias' ? ` · 변형 「${m.matched}」로` : ''}`
-  const hits = [...keywords.map((m) => keywordRow(board, m)), ...links.map((m) => linkRow(m.found, '링크', linkWhy(m)))]
+  const hits = [...keywords.map((m) => keywordRow(board, m)), ...links.map((m) => linkRow(m.found, '링크', linkWhy(m))), ...boards]
+  const ps = pagesBad ? ' · 내 페이지의 목록을 읽지 못함' : boards.length ? ` · 내 페이지 ${boards.length}` : ''
   const n = countTyped(q)
-  if (n < MIN_TYPED) return { rows: [...hits, ...sendRows(q, s, docsOff)], say: hits.length ? `${n}자 — 똑같은 키워드 ${hits.length} · 나머지는 ${MIN_TYPED}자부터` : `${MIN_TYPED}자부터 찾는다 (지금 ${n}자)`, blank: false }
+  if (n < MIN_TYPED) return { rows: [...hits, ...sendRows(q, s, docsOff)], say: hits.length ? `${n}자 — ${boards.length ? '똑같은 것' : '똑같은 키워드'} ${hits.length} · 나머지는 ${MIN_TYPED}자부터` : `${MIN_TYPED}자부터 찾는다 (지금 ${n}자)`, blank: false }
   // 볼트는 키워드 · 링크 다음, 보낼 곳 앞 (정한 것 5)
   const notes = vaultRows(vault)
   const vs = vaultSay(vault, notes.length)
-  const base = hits.length ? `키워드 ${keywords.length} · 링크 ${links.length}` : '맞는 키워드 · 링크가 없다'
+  const base = (keywords.length || links.length ? `키워드 ${keywords.length} · 링크 ${links.length}` : '맞는 키워드 · 링크가 없다') + ps
   return { rows: [...hits, ...notes, ...sendRows(q, s, docsOff)], say: vs ? `${base} · ${vs}` : base, blank: false }
 }

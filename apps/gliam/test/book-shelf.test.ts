@@ -359,7 +359,7 @@ describe('치운 책 · 적다 만 것 · 못 읽은 자리', () => {
         expect([(await w.write(id)).status, readFileSync(file, 'utf8') === text]).toEqual([409, true])
         await lived.owner.db.execute(sql`truncate writer.books cascade`)
       }
-  })
+  }, 30_000) // 경우마다 책을 새로 만들어 홀로도 4초쯤 걸린다
   it('파일을 적은 뒤 들이기가 멈추면 적었다고 말하고, 다시 누르면 이어진다', async () => {
     const w = world()
     const { id } = (await w.ask('POST', '/example')).json

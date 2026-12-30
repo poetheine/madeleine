@@ -14,6 +14,7 @@ Everything is in your [data folder](./your-data.md), `~/.madeleine`.
 | Characters, places, scenes, `sets/` | Markdown | The set page | Good | **Best.** The `[[links]]` between notes work |
 | The list of posts in a book, `writing/books/` | JSON | Only the notes on posts | **Best** | Not suited |
 | Home cards, `home/` | JSON | `고치기` (edit) on the home | **Best** | Not suited |
+| Cards of [my pages](./pages.md), `free-pages/` | JSON | `고치기` (edit) on the page | **Best** | Not suited |
 | Memos, keywords, links, bookshelf, `db/` | Database | Only here | **Do not open** | **Do not open** |
 
 `db/` does not hold files for people to read. Changing it with an editor or another program can damage your data.
@@ -25,7 +26,7 @@ Everything is in your [data folder](./your-data.md), `~/.madeleine`.
 | Documents | Reload the home or the document page |
 | Sets | Press `새로 보기` (refresh) on the set page |
 | Books | Press `파일에서 다시 들이기` (read the files again) on the page of the book |
-| Home cards | An open home shows it by itself, unless you are editing that home. There may be [cards that wait for you](./home-cards.md#cards-that-wait-for-you) |
+| Home cards, cards of my pages | An open home or page shows it by itself, unless you are editing it. There may be [cards that wait for you](./home-cards.md#cards-that-wait-for-you) |
 
 You do not need to restart the app.
 

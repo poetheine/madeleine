@@ -4,17 +4,18 @@
 
 **A local-first workspace that points at things where they are, so you can find them again, instead of importing them.** A React web app and a Hono API run on `127.0.0.1`. The data is in PGlite and in your own files.
 
+- **Your data stays on your computer.** There is nothing to sign up for and no account, and the app never sends your data out on its own. Set a password if you want to sign in from another browser.
 - **One place to find things again.** Save URLs and keywords, and they gather on the cards of your home.
-- **A home for each role you play.** Change persona, and the cards, the menu and the memos change. You can [make your own](docs/madeleine/personas.md).
+- **A home for each role you play.** Change persona, and the cards, the menu and the memos change. You can [make your own](docs/madeleine/personas.md), and add [pages](docs/madeleine/pages.md) of cards to any of them.
 - **Only what one piece of work needs.** Make a situation, put links and keywords in it, and put it away when you are done.
 - **Gliam, a place to write a book.** See the list of posts next to your characters, places and scenes, straight from your own files.
 - **Screens are JSON files.** Drag a card or edit the file by hand: the same file changes.
 
 **This is an early version.** The screens are in Korean only for now. It is checked mainly on macOS. On Windows we have checked that it installs, starts, and keeps your data after a restart. Linux is untested.
 
-**It is young, and things still change**, including the shape of the database and the files it keeps for homes, personas and situations. We suggest that you do not let it update by itself. Before you take a new version, [see what it changes](docs/madeleine/faq.md#see-what-changes-before-you-update) and copy your `~/.madeleine` folder.
+**It is young, and things still change**, including the shape of the database and the files it keeps for homes, pages, personas and situations. We suggest that you do not let it update by itself. Before you take a new version, [see what it changes](docs/madeleine/faq.md#see-what-changes-before-you-update) and copy your `~/.madeleine` folder.
 
-**Docs:** [Get started](docs/madeleine/get-started.md) · [Start with an agent](docs/madeleine/start-with-an-agent.md) · [Ideas](docs/madeleine/concepts.md) · [Where your data lives](docs/madeleine/your-data.md) · [Other editors](docs/madeleine/other-editors.md) · [Personas](docs/madeleine/personas.md) · [Situations](docs/madeleine/situations.md) · [Home cards](docs/madeleine/home-cards.md) · [Gliam](docs/madeleine/gliam.md) · [Bookshelf](docs/madeleine/bookshelf.md) · [Mixing UI libraries](docs/madeleine/mixing-ui-libraries.md) · [FAQ](docs/madeleine/faq.md)
+**Docs:** [Get started](docs/madeleine/get-started.md) · [Start with an agent](docs/madeleine/start-with-an-agent.md) · [Ideas](docs/madeleine/concepts.md) · [Where your data lives](docs/madeleine/your-data.md) · [Other editors](docs/madeleine/other-editors.md) · [Personas](docs/madeleine/personas.md) · [Situations](docs/madeleine/situations.md) · [Home cards](docs/madeleine/home-cards.md) · [My pages](docs/madeleine/pages.md) · [Gliam](docs/madeleine/gliam.md) · [Bookshelf](docs/madeleine/bookshelf.md) · [Mixing UI libraries](docs/madeleine/mixing-ui-libraries.md) · [FAQ](docs/madeleine/faq.md)
 
 ## Tech stack
 
@@ -50,15 +51,15 @@ pnpm install
 pnpm start
 ```
 
-Open the `#k=…` address the terminal shows next to `열기` (open), once, within 10 minutes; after that **http://127.0.0.1:19130** opens directly in that browser. Press `Ctrl+C` in the terminal to stop. The first start takes a few seconds longer, because it also builds the frontend and the docs, and runs the database migrations. The docs open at **http://127.0.0.1:19130/docs/**, in English or Korean by your browser.
+Open the `#k=…` address the terminal shows next to `열기` (open), once, within 10 minutes; after that **http://127.0.0.1:19130** opens directly in that browser. The first time, it asks if you want to set a password; you can choose `나중에` (later). Press `Ctrl+C` in the terminal to stop. The first start takes a few seconds longer, because it also builds the frontend and the docs, and runs the database migrations. The docs open at **http://127.0.0.1:19130/docs/**, in English or Korean by your browser.
 
 | Command | What it does |
 |---|---|
 | `pnpm start` | builds what changed (the screens, then the docs) and starts |
 | `pnpm build:screens` | builds the screens only, without starting. Stop the app first |
 | `pnpm build:docs` | builds the docs only. It can run while the app is on; reload to see them |
-| `pnpm open` | prints a new one-time address, for another browser |
-| `pnpm key --reset` | signs out every browser and replaces the agent key |
+| `pnpm open` | prints a new one-time address, for another browser or when you forgot the password |
+| `pnpm key --reset` | signs out every browser, replaces the agent key and removes the password |
 | `pnpm api <method> <path>` | calls the API with the agent key, without showing it (for scripts and agents) |
 | `pnpm restore` | goes back to the database from before an update |
 
@@ -81,8 +82,10 @@ Everything is in a hidden folder in your home folder, **`~/.madeleine`**. **Dele
 | `sets/` | notes on characters, places and scenes. They are Markdown, so Obsidian opens them too |
 | `my-documents/` | documents you write in the app, such as `my-context.md`. The version before each save goes to `my-documents-backups/` (the last ten) |
 | `home/` | the home cards you changed |
+| `free-pages/` | the [pages](docs/madeleine/pages.md) you made, and their cards |
 | `personas/` | the names, badges and colors of the personas you made |
 | `situations/` | the names and badges of the situations you made |
+| `keys/` | which browsers are signed in, the agent key, and the password as a hash |
 | `config.json` | settings, optional |
 
 When you press `남기기` (keep), a memo is saved in the browser first and then moved into `db/`. If the app was off, it moves the next time you open the memo box with the app running. Text you have not kept yet stays in that browser only.
@@ -170,10 +173,11 @@ To work on the code, run `pnpm api:dev` and `pnpm core:dev` in two terminals. De
 
 ## Security
 
-- Every server listens on `127.0.0.1` only. There are no accounts, because there is no remote access; a one-time key (below) tells the app which browser is yours.
+- Every server listens on `127.0.0.1` only. There are no accounts, because there is no remote access. A one-time address or a password (below) tells the app which browser is yours.
 - The API checks `Host` and `Origin`, so another site open in your browser cannot call it.
 - The app does not send your data anywhere by itself. When you click a link, your browser opens that site. [You can check this yourself](docs/madeleine/faq.md#can-i-check-that-myself).
-- **Each start makes a one-time key.** On the first start, the address next to `열기` (open) ends in `#k=…`; later starts print it under `새 브라우저` (new browser). Open it once, within 10 minutes, in the browser you use. That browser then opens the app at the plain address until it goes unused for 30 days. For another browser, run `pnpm open` for a new address. Without the key the app answers nothing, so other user accounts on this computer and programs in containers cannot read your data. **It does not stop programs running under your own user account** (they can read the data folder directly) **or browser extensions that can read every site.** If someone may have seen a key, run `pnpm key --reset`: every browser and the agent key stop working at once. The data is not encrypted.
+- **Until you set a password, each start makes a one-time key.** On the first start, the address next to `열기` (open) ends in `#k=…`; later starts print it under `새 브라우저` (new browser). Open it once, within 10 minutes, in the browser you use. That browser then opens the app at the plain address until it goes unused for 30 days. For another browser, run `pnpm open` for a new address. Without the key or the password the app gives out no data, so other user accounts on this computer and programs in containers cannot read your data. **It does not stop programs running under your own user account** (they can read the data folder directly) **or browser extensions that can read every site.** If someone may have seen a key, run `pnpm key --reset`: every browser and the agent key stop working at once. The data is not encrypted.
+- **A password is optional.** With one, a new browser signs in without the terminal, and starting the app no longer prints a one-time address. If you turn on `이 브라우저에서 계속 로그인` (stay signed in on this browser), you are not asked again until that browser goes unused for 30 days. If you turn it off, you are signed out when you close the browser, or after 12 hours at the latest. If you forget the password, open the address from `pnpm open` and set a new one. `pnpm key --reset` also removes the password. **The password opens the app; it does not lock your data files.** Programs running under your own user account can read the data folder directly. Do not reuse a password from somewhere else.
 - On Windows the key files are not yet limited to your user account. Do not run the app on a Windows computer that other accounts use.
 - Documents are handed only to the screen through the app's own API. A program that can open the file, a coding agent included, is not stopped.
 - Text you delete from a document stays in `my-documents-backups/` for ten saves.
@@ -185,7 +189,7 @@ To work on the code, run `pnpm api:dev` and `pnpm core:dev` in two terminals. De
 - Scheduled backups, and deleting a book on screen
 - Writing the manuscript inside the app, and seeing it laid out as a book
 - Suggesting a type and labels for text you put in
-- Creating new database pages on screen
+- Making new kinds of lists (database tables) on screen
 - Screens in English
 
 ## Help and contributions

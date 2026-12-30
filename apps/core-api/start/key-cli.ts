@@ -1,11 +1,13 @@
 // 열쇠를 다루는 명령 셋 (docs/security/security-local-key.md 정할 것 5 · 6, KEY10 · KEY13 · KEY14). 앱이 켜져 있든 꺼져 있든 같은 열쇠 파일을 고친다 — 켜 둔 API는 파일이 바뀐 것을 보고 다음 요청부터 따른다.
 //   open                       새 한 번 주소를 한 줄 찍는다 (10분 · 한 번)
-//   key --reset                모든 브라우저 · 에이전트 · 재생기 열쇠를 무른다. 에이전트 · 재생기는 새 값으로 바뀐다
+//   key --reset                모든 브라우저 · 에이전트 · 재생기 열쇠를 무르고 로그인 비밀번호를 지운다. 에이전트 · 재생기는 새 값으로 바뀐다
 //   api <방법> <길> [본문|-]   에이전트 열쇠로 이 컴퓨터의 API(127.0.0.1:<설정의 번호>)를 부른다. 열쇠 값은 어디에도 찍지 않는다
 // 받은 사람의 판: pnpm open · pnpm key --reset · pnpm api … (start.cjs가 넘긴다). 이 저장소: 첫 낱말로 사이트를 고른다 (--author · --team, package.json의 site:* · api:*)
 import '../src/gate/first-port.ts' // 맨 먼저 — 번호를 설정에서 읽는다
+import { existsSync } from 'node:fs'
 import { request } from 'node:http'
 import { DbStop } from '@madeleine/db/db-stop'
+import { readEnv } from '@madeleine/db/env'
 import { PUBLIC } from '@madeleine/db/user-folder'
 import { callPathOk } from '../src/gate/key.ts'
 import { addOnce, agentFile, keysDirOf, keyStore, readSecret, resetAll, type SiteId } from '../src/gate/key-store.ts'
@@ -18,7 +20,26 @@ export const USAGE = PUBLIC
   : '쓰는 법: node apps/core-api/start/key-cli.ts --author|--team open | key --reset | api <방법> <길> [본문 JSON | -]'
 
 // 웹 터미널은 받은 사람의 판에 아직 없다 (docs/spec/spec-message-input.md 6-5절 P2)
-export const terminals = (site: SiteId) => `\n  켜 둔 앱에 열려 있던 터미널도 10여 초 안에 모두 끝난다. 대화는 남아 있어 ${sayOpenOf(site) ? '세션 이력에서 다시 이어 열 수 있다' : '터미널에서 claude --resume으로 잇는다'}`
+export const terminals = (site: SiteId) => `\n  열려 있던 터미널도 10여 초 안에 모두 끝난다. 앱을 꺼 두었어도 같다. 대화는 남아 있어 ${sayOpenOf(site) ? '세션 이력에서 다시 이어 열 수 있다' : '터미널에서 claude --resume으로 잇는다'}`
+
+// 사이트를 꺼도 도는 세션 (#219, docs/security/security-terminal-holder.md TH15): 0을 확인한 뒤에만 끝났다고 말한다. 답 = 끝내는 번호.
+// 받은 사람의 판에는 이 파일들이 없다 → 있을 때만 부른다
+const holders = new URL('../src/terminal-holders.ts', import.meta.url)
+const holderPlace = new URL('../src/terminal-holder-place.ts', import.meta.url)
+type EndRemade = (top: string, site: string, mark: string, waiting: (n: number) => void, ms?: number) => Promise<{ all: number; left: number }>
+async function holderTop(site: SiteId): Promise<string | null> {
+  if (PUBLIC || !existsSync(holderPlace)) return null
+  const { holderTopOf } = (await import(holderPlace.href)) as { holderTopOf: (site: string, raw: string | undefined) => string | null }
+  return holderTopOf(site, readEnv(process.env, 'TERMINAL_DIR'))
+}
+export async function endSessions(top: string | null, site: SiteId, mark: string, say: (text: string) => void = console.log, ms?: number): Promise<number> {
+  if (top === null || !existsSync(holders)) return 0
+  const { endRemade } = (await import(holders.href)) as { endRemade: EndRemade }
+  const { all, left } = await endRemade(top, site, mark, (n) => say(`  사이트를 꺼도 도는 세션 ${n}개가 끝나기를 기다린다. 15초쯤 걸린다`), ms)
+  if (left) say(`  세션 ${left}개가 끝난 것을 확인하지 못했다. 열쇠는 이미 물러 그 세션에 다시 붙을 수는 없다 → 이 명령을 한 번 더 친다. 그래도 남으면 활성 상태 보기에서 madeleine-terminal을 끝낸다`)
+  else say(`${all ? `  세션 ${all}개가 모두 끝난 것을 확인했다` : '  사이트를 꺼도 도는 세션은 없다'}${terminals(site)}`)
+  return left ? 1 : 0
+}
 
 const BODY_MAX = 1024 * 1024
 async function stdinText(): Promise<string> {
@@ -86,9 +107,11 @@ export async function main(argv: string[]): Promise<number> {
     return 0
   }
   if (cmd === 'key' && rest.length === 1 && rest[0] === '--reset') {
+    // 자리를 잘못 적었으면 열쇠를 무르기 전에 멈춘다
+    const top = await holderTop(site)
     const r = resetAll(store())
-    console.log(`열쇠를 모두 물렀다: 브라우저 ${r.seats}곳${r.agent ? ' · 에이전트 열쇠는 새 값으로' : ''}${r.voice ? ' · 재생기 열쇠는 새 값으로' : ''}. 켜 둔 앱은 바로 옛 열쇠를 받지 않는다${PUBLIC ? '' : terminals(site)}`)
-    return 0
+    console.log(`열쇠를 모두 물렀다: 브라우저 ${r.seats}곳${r.agent ? ' · 에이전트 열쇠는 새 값으로' : ''}${r.voice ? ' · 재생기 열쇠는 새 값으로' : ''}${r.login ? ' · 비밀번호도 지웠다' : ''}. 켜 둔 앱은 바로 옛 열쇠를 받지 않는다${PUBLIC || top !== null ? '' : terminals(site)}`)
+    return endSessions(top, site, store().book().epoch)
   }
   if (cmd === 'api' && (rest.length === 2 || rest.length === 3)) {
     if (!PUBLIC && site === 'author') throw new DbStop('쓰는 사이트에는 에이전트 열쇠가 없다')

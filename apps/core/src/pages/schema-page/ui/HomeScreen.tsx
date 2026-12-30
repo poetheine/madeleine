@@ -1,4 +1,4 @@
-import { goOf, type KeywordRow } from '@madeleine/db/home'
+import { goOf, pageIdOf, type KeywordRow } from '@madeleine/db/home'
 import type { HomeView } from '@schemas/home-cards'
 import { CODE_SCREENS, homeLensOf, SITUATION_GOES } from '@schemas/home-reads'
 import type { HomeSection, PageSchema } from '@schemas/page-schema'
@@ -15,7 +15,7 @@ import type { ScreenChoice } from '@madeleine/foundry/part'
 import { Card, fromYmd, PersonaHome, useHomePieces, useToday, type LinkRowView } from '@/widgets/persona-home'
 import { hasSample, sampleRows, sampleView } from '../model/sample'
 import { useFirstRun } from '../model/useFirstRun'
-import { useHomeLive } from '../model/useHomeLive'
+import { useHomeLive, type Wait } from '../model/useHomeLive'
 import { EntranceGoHome, EntranceHead } from './EntranceParts'
 import { HomeTableSection } from './HomeTableSection'
 import { SampleBar } from './SampleBar'
@@ -25,7 +25,10 @@ import { SampleBar } from './SampleBar'
 // 집중 모드(docs/spec/spec-entrance-modeling.md 9절)에서는 이 메모 카드만 창의 가운데에 있다 — 펼치고 접어도 같은 칸. 집중 모드로 시작할 때만 칸에 초점을 준다 — 펼친 홈은 읽으러 오는 자리이기도 하다.
 // page가 없어도(아직 안 읽음) 메모는 그린다. 페르소나마다 새로 그린다 (key) — 맡지 않는 영역 훅(useOffAreas)이 페르소나에 따라 있거나 없어서
 
-type Props = { page?: HomeView; pages?: PageSchema[]; borrowed?: PageSchema[]; drawable?: PageSchema[]; rest?: ReactNode } // pages = 이 페르소나의 표에 묶인 화면들 · borrowed = 카드에만 빌려 쓰는 공통 화면 (schemas/home-reads.ts) · drawable = 상황의 홈이 페르소나에서 끌어올 수 있는 화면 · rest = page가 없을 때 섹션 자리
+// at = 카드를 저장하는 길 · read = 다시 읽기 (null = 없는 페이지) · start = 고치기를 켠 채로 · gone = 고치는 사이에 치워졌다 · onHold = 고치거나 답을 기다리는 중이라 지금 걷으면 안 된다
+export type FreeBoard = { title: string; at: string; read: () => Promise<HomeView | null>; actions?: ReactNode; start?: boolean; gone?: boolean; onHold: (hold: boolean) => void }
+
+type Props = { page?: HomeView; pages?: PageSchema[]; borrowed?: PageSchema[]; drawable?: PageSchema[]; rest?: ReactNode; free?: FreeBoard } // free = 홈이 아니라 자유 페이지의 판이다 (pages/free-page): 메모가 없고, 읽고 쓰는 길이 따로다 · pages = 이 페르소나의 표에 묶인 화면들 · borrowed = 카드에만 빌려 쓰는 공통 화면 (schemas/home-reads.ts) · drawable = 상황의 홈이 페르소나에서 끌어올 수 있는 화면 · rest = page가 없을 때 섹션 자리
 
 const noOffAreas = () => [] as { area: string; label: string }[]
 
@@ -213,7 +216,7 @@ function PutAway({ id }: { id: string }) {
 }
 
 const NONE: PageSchema[] = []
-function Home({ page, pages: own = NONE, borrowed = NONE, drawable = NONE, rest }: Props) {
+function Home({ page, pages: own = NONE, borrowed = NONE, drawable = NONE, rest, free }: Props) {
   const persona = usePersona()
   const list = usePersonas()
   const pages = useMemo(() => [...own, ...borrowed], [own, borrowed])
@@ -223,11 +226,11 @@ function Home({ page, pages: own = NONE, borrowed = NONE, drawable = NONE, rest 
   const { pathname } = useLocation()
   const offAreas = (persona.useOffAreas ?? noOffAreas)()
   // 홈의 route는 '' — 지금 주소가 깊이 2의 첫 화면이고, 섹션의 activity는 그 아래 꼬리
-  const root = pathname.replace(/\/+$/, '')
+  const root = free ? persona.home : pathname.replace(/\/+$/, '')
   // '/'로 시작하면 그 Lens 앞머리 뒤 (홈 선언 · 홈 카드 파일은 앞머리를 모른다 — docs/plan/plan-route-rule.md 10절), 공통 화면이면 앞머리 뒤 (활동 막대와 같은 규칙).
   // 서비스 화면은 활동의 자리(/cns/ceo/company/services — 빈 화면)가 아니라 앞머리 바로 뒤에 있다 (app/parts/services.tsx, 이슈 #151) — 그런 화면은 묶음이 hops로 준다
   const { hops, screens: more } = useHomePieces()
-  const homeHref = (activity: string) => (Object.hasOwn(hops, activity) ? `${persona.base}${hops[activity]}` : resolveActivity(activity, root, persona.base))
+  const homeHref = (activity: string) => (pageIdOf(activity) !== null ? `${persona.base}/${activity}` : Object.hasOwn(hops, activity) ? `${persona.base}${hops[activity]}` : resolveActivity(activity, root, persona.base))
   // 상황의 카드가 끌어온 자료(source.of)는 그 페르소나의 앞머리 아래로 간다
   const lender = (id: string | undefined) => list.find((p) => p.id === id)
   const hrefOf = (activity: string, of?: string) => {
@@ -248,9 +251,12 @@ function Home({ page, pages: own = NONE, borrowed = NONE, drawable = NONE, rest 
   const { on } = useMock()
   const move = useFocusMove()
   const inSituation = !!persona.situation
-  const first = useFirstRun(!on && !inSituation)
+  const noMemo = inSituation || !!free
+  const first = useFirstRun(!on && !noMemo)
   const sample = who !== null && first && !focus ? who : null
-  const { shown, reload, news, onWait, outside } = useHomeLive(page, !sample)
+  const { shown, reload, news, onWait, outside } = useHomeLive(page, !sample, free?.read)
+  const onHold = free?.onHold
+  const hold = useCallback((w: Wait) => (onWait(w), onHold?.(w !== null)), [onWait, onHold])
   useEffect(() => {
     if (who === null || sample !== null) return
     setWho(null)
@@ -274,13 +280,14 @@ function Home({ page, pages: own = NONE, borrowed = NONE, drawable = NONE, rest 
   return (
     <PersonaHome
       persona={persona.id}
-      page={sample ? sampleView(sample) : shown && inSituation ? { ...shown, title: persona.label } : shown}
-      actions={inSituation && <><PutAway id={persona.id} /><LeaveSituation /></>}
+      page={sample ? sampleView(sample) : shown && free ? { ...shown, title: free.title } : shown && inSituation ? { ...shown, title: persona.label } : shown}
+      free={free}
+      actions={free ? free.actions : inSituation && <><PutAway id={persona.id} /><LeaveSituation /></>}
       sample={sample && <SampleBar who={sample} onWho={setWho} onEnd={endSample} />}
       rest={rest}
       focus={focus}
-      subtitle={inSituation ? '상황' : `${(sample && list.find((p) => p.id === sample)?.label) || persona.label} · ${dayLabel(today)}`}
-      memo={inSituation ? undefined : <HomeMemo key={persona.id} persona={persona} page={shown} move={move} first={first} onSample={startSample} />}
+      subtitle={free ? `${persona.label} · 내 페이지` : inSituation ? '상황' : `${(sample && list.find((p) => p.id === sample)?.label) || persona.label} · ${dayLabel(today)}`}
+      memo={noMemo ? undefined : <HomeMemo key={persona.id} persona={persona} page={shown} move={move} first={first} onSample={startSample} />}
       offAreas={sample ? [] : offAreas}
       hrefOf={hrefOf}
       pages={allPages}
@@ -293,7 +300,7 @@ function Home({ page, pages: own = NONE, borrowed = NONE, drawable = NONE, rest 
       onDirty={onDirty}
       discards={discards}
       news={news}
-      onWait={onWait}
+      onWait={hold}
       outside={outside}
       asked={asked}
       renderRows={(s, fit, show) => {

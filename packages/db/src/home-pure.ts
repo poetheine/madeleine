@@ -1,6 +1,7 @@
 // 홈 카드의 판정 가운데 화면도 같이 쓰는 것 — DB도 파일도 읽지 않는다 (화면은 @madeleine/db/home으로. 서버가 다시 본다)
 import type { HomeGo, HomeKeyword } from '../../../schemas/home-cards.ts'
 import type { HomeSource } from '../../../schemas/page-schema.ts'
+import { isFreePageId } from '../../../schemas/my-persona-schema.ts'
 import { classifyLink } from './app-links.ts'
 import { cleanCueText, lensShows, parseRef } from './cue.ts'
 
@@ -8,6 +9,13 @@ import { cleanCueText, lensShows, parseRef } from './cue.ts'
 export function linkIdOf(to: string | undefined): number | null {
   const ref = parseRef(to)
   return ref?.table === 'link' ? ref.id : null
+}
+
+// 자유 페이지로 가는 바로가기 (b/b-7f3k2a9c → b-7f3k2a9c). 꼴로만 본다 — 앞부분만 맞거나 뒤가 더 있으면 null.
+// 그 페이지가 있는지 · 주인이 같은지는 화면이 목록에서 본다. 이름은 카드에도 홈의 답에도 싣지 않는다 (docs/security/security-free-pages.md FP20)
+export function pageIdOf(to: string | undefined): string | null {
+  const id = to?.startsWith('b/') ? to.slice(2) : ''
+  return isFreePageId(id) ? id : null
 }
 
 // 거름 keyword가 가리키는 키워드의 번호 (keyword:12). 없거나 꼴이 다르면 null

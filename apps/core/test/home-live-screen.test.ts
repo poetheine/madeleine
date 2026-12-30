@@ -271,9 +271,18 @@ describe('이 상황 밖의 자료를 읽는 새 카드 (HL7)', () => {
     ['거름 없는 키워드', table('x-words', {}, 'portal.keywords')],
     ['담긴 것이지만 키워드 하나', table('x-word', { filter: [IN, { field: 'id', is: 'keyword', value: 'keyword:12' }] })],
     ['담긴 것이지만 딸린 것을 셈', table('x-with', { filter: [IN], row: { text: 'term', counts: [COUNT] } }, 'portal.keywords')],
+    ['거름 없는 표', table('x-table', { show: 'table' })],
+    // 이 상황의 것만 읽어도, 혼자 적은 글과 보이는 페르소나는 받아들인 뒤에 (docs/security/security-home-cards.md 12-5절 정할 것 8)
+    ['담긴 링크 목록의 메모', table('x-note', { filter: [IN], row: { text: 'label', meta: ['note'] } })],
+    ['담긴 링크 목록의 보이는 페르소나', table('x-lens', { filter: [IN], row: { text: 'label', meta: ['lens'] } })],
+    ['담긴 링크 표의 메모', table('x-note-t', { filter: [IN], show: 'table', row: { text: 'label', meta: ['createdAt', 'note'] } })],
+    ['담긴 키워드 표의 보이는 페르소나', table('x-lens-t', { filter: [IN], show: 'table', row: { text: 'term', label: 'lens' } }, 'portal.keywords')],
+    ['담긴 키워드의 첫 글이 메모', table('x-note-1', { filter: [IN], row: { text: 'note' } }, 'portal.keywords')],
     ['페르소나의 자료', shopping],
   ]
   const SHOWS: [string, object][] = [
+    ['담긴 링크 표', table('o-table', { filter: [IN], show: 'table', row: { text: 'label', meta: ['labelIds', 'createdAt'] } })],
+    ['담긴 키워드 표', table('o-table-w', { filter: [IN], show: 'table', row: { text: 'term', meta: ['labelIds', 'updatedAt'] } }, 'portal.keywords')],
     ['이 상황의 문서', doc('o-doc', OPEN)],
     ['담긴 링크', table('o-links', { filter: [IN] })],
     ['담긴 것 가운데 레이블', table('o-label', { filter: [IN, { field: 'labelIds', is: 'label', value: '가마' }] })],
@@ -333,6 +342,43 @@ describe('이 상황 밖의 자료를 읽는 새 카드 (HL7)', () => {
     expect([dataReads() - data, JSON.parse(readFileSync(cardFile(), 'utf8')).cards.map(idOf)]).toEqual([0, ['x-doc', 'x-label']])
     expect((await ask('accept', 'x-label')).status).toBe(200)
     expect([(await at('x-label')).check, (await at('x-label')).source.kind]).toEqual([undefined, 'table'])
+  })
+  it('메모 · 보이는 페르소나 칸의 새 카드와 거름 없는 표: 켜 둔 홈이 자료를 묻지 않고, 까닭이 맞고, 받아들여야 읽는다', async () => {
+    const t = await open()
+    await nap(50)
+    const n = dataReads()
+    const held = ['x-table', 'x-note', 'x-lens', 'x-note-t', 'x-lens-t', 'x-note-1']
+    write(WAITS.map(([, c]) => c).filter((c) => held.includes(idOf(c))))
+    await tell()
+    expect([held.map((id) => t.card(id).dataset.marked), dataReads() - n]).toEqual([held.map(() => 'wait'), 0])
+    const why = Object.fromEntries(await Promise.all(held.map(async (id) => [id, (await at(id)).check!.changes])))
+    expect(why).toEqual({
+      'x-table': ['이 상황 밖의 자료를 읽는 새 카드'],
+      'x-note': ['메모 칸을 보이는 새 카드'],
+      'x-lens': ['보이는 페르소나 칸을 보이는 새 카드'],
+      'x-note-t': ['메모 칸을 보이는 새 카드'],
+      'x-lens-t': ['보이는 페르소나 칸을 보이는 새 카드'],
+      'x-note-1': ['메모 칸을 보이는 새 카드'],
+    })
+    await t.click('[data-check="x-note-t"]')
+    expect([t.$('dialog[open]').textContent.includes('메모처럼 혼자 보던 칸을 보인다'), t.$('dialog[open]').textContent.includes('이 상황 밖의')]).toEqual([true, false])
+    await t.click('[data-answer="accept"]')
+    await waitFor(() => expect(dataReads('/api/data/portal.links') > 0).toBe(true))
+    expect([t.card('x-note-t').dataset.marked, t.card('x-note').dataset.marked]).toEqual([undefined, 'wait'])
+  })
+  it('받아들인 메모 카드는 이름 · 차례 · 목록과 표를 바꿔도 다시 기다리지 않는다. 안 보이던 메모가 더해지면 기다린다', async () => {
+    const NOTE = { text: 'label', meta: ['note'] }
+    await placed(table('c-plain', { filter: [IN], show: 'table' }))
+    write([table('c-list', { filter: [IN], row: NOTE }), table('c-table', { filter: [IN], show: 'table', row: NOTE }), table('c-plain', { filter: [IN], show: 'table' })])
+    for (const id of ['c-list', 'c-table']) expect([id, (await ask('accept', id)).status, (await at(id)).check]).toEqual([id, 200, undefined])
+    write([
+      { ...table('c-list', { filter: [IN], show: 'table', order: ['-updatedAt'], row: NOTE }), title: '새 이름' },
+      { ...table('c-table', { filter: [IN], order: ['-updatedAt'], row: NOTE }), title: '새 이름' },
+      table('c-plain', { filter: [IN], show: 'table', row: NOTE }),
+    ])
+    for (const id of ['c-list', 'c-table']) expect([id, (await at(id)).check?.state, (await at(id)).title]).toEqual([id, 'changed', '새 이름'])
+    const plain = await at('c-plain')
+    expect([plain.check?.state, plain.check?.fresh, plain.source.row]).toEqual(['waiting', undefined, { text: 'label' }])
   })
   it('담긴 링크는 켜 둔 홈에 바로 서고 자료를 읽는다', async () => {
     const t = await open()

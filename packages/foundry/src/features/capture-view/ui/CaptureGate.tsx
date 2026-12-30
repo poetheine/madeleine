@@ -15,8 +15,9 @@ export function CaptureCover() {
   )
 }
 
-export function CaptureGate({ ready, children }: { ready: boolean; children: ReactNode }) {
+// cover = 본문 밖의 자리(화면이 준 옆 패널의 몸)에 덮개 대신 세울 것
+export function CaptureGate({ ready, cover = <CaptureCover />, children }: { ready: boolean; cover?: ReactNode; children: ReactNode }) {
   const { on, forced } = useMock()
   if (!on || forced || ready) return <>{children}</>
-  return <CaptureCover />
+  return <>{cover}</>
 }

@@ -45,7 +45,7 @@ export function Reads({ states, children }: { states: readonly Read[]; children:
   const down = reach === 'down'
   return (
     <Among.Provider value={{ since, states: [...(outer?.states ?? NONE), ...states], reach }}>
-      {down && outer?.reach !== 'down' && <ServerDown />}
+      {down && outer?.reach !== 'down' && !keyBlocked() && <ServerDown />}
       <div className="reads" hidden={down}>
         {typeof children === 'function' ? children(reach) : children}
       </div>

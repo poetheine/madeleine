@@ -19,7 +19,6 @@ export {
   useOwnUnread,
   usePersona,
   usePersonas,
-  useScopeItems,
   type Activity,
   type ControlTab,
   type LensDef,

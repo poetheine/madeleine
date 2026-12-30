@@ -1,12 +1,12 @@
 import { goOf, webPlaceOf } from '@madeleine/db/home'
 import { homeReadOf } from '@schemas/home-reads'
-import type { HomeRowShow, HomeSection, PageSchema } from '@schemas/page-schema'
+import type { HomeRowShow, HomeSection, PageCell, PageSchema } from '@schemas/page-schema'
 import { DATA_CHANGED, type Row } from '@/entities/page-data'
 import { ApiError, useFetch } from '@madeleine/foundry/api'
 import { formatKst, loremTitle, rngFor, useMock } from '@madeleine/foundry/lib'
 import { commonTo, usePersona, usePersonas } from '@madeleine/foundry/persona'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { countFor, sortByOptions, type HomeRowsState } from '@/widgets/persona-home'
+import { cellText, countFor, fieldName, sortByOptions, type ColumnKind, type HomeColumn, type HomeRowsState } from '@/widgets/persona-home'
 import { display, mockRow, useResolvedCells } from '@/widgets/schema-views'
 import { namesOf, readSection, tablesOf } from '../model/read-section'
 
@@ -22,6 +22,27 @@ type Got = Awaited<ReturnType<typeof readSection>> & { seed: number | null; at: 
 const NO_ROW: HomeRowShow = { text: 'id' }
 
 const shownFields = (show: HomeRowShow) => [...(show.label ? [show.label] : []), show.text, ...(show.meta ?? [])]
+
+// 표 카드의 열과, 열마다 줄에서 값을 꺼내는 일. 빈 값도 제자리에 빈 글로 남는다 (docs/security/security-home-cards.md HC54).
+// 링크의 주소는 열로 두지 않는다 — 물음표 뒤와 비밀번호가 보인다. 대신 이름 다음에 판정을 거친 갈 곳이 선다 (HC55)
+type Column = HomeColumn & { of: { key: string } | { count: number } | null }
+const KINDS: Partial<Record<PageCell['type'], ColumnKind>> = { number: 'num', date: 'date', textarea: 'long', text: 'text' }
+function columnsOf({ source }: HomeSection, cells: readonly PageCell[], goes: boolean): Column[] {
+  const [table, show, first] = [source.table ?? '', source.row ?? NO_ROW, source.order?.[0]]
+  const sort = (key: string) => (first?.replace(/^-/, '') === key ? { sort: first.startsWith('-') ? ('down' as const) : ('up' as const) } : {})
+  const one = (key: string): Column => {
+    const cell = cells.find((c) => c.key === key)
+    return { name: fieldName(table, key), kind: cell ? (KINDS[cell.type] ?? 'short') : /At$/.test(key) ? 'time' : key === 'id' ? 'num' : 'text', ...sort(key), of: { key } }
+  }
+  const drawn = (key: string) => table !== 'portal.links' || key !== 'url'
+  return [
+    { ...one(show.text), kind: 'first' },
+    ...(goes ? [{ name: '갈 곳', kind: 'go' as const, of: null }] : []),
+    ...(show.label !== undefined && drawn(show.label) ? [one(show.label)] : []),
+    ...(show.counts ?? []).map((c, count): Column => ({ name: c.label, kind: 'num', of: { count } })),
+    ...(show.meta ?? []).filter(drawn).map(one),
+  ]
+}
 
 export function HomeTableSection({ section, page, today, fit, show: draw }: Props) {
   const { seed } = useMock()
@@ -91,8 +112,11 @@ export function HomeTableSection({ section, page, today, fit, show: draw }: Prop
       const v = row[key]
       return !cell && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) ? formatKst(v) : display(cell, v)
     }
+    const columns = source.show === 'table' ? columnsOf(section, used, isLinks && seed === null) : undefined
+    const name = (row: Row) => (isLinks && columns && show.text === 'url' ? '' : text(row, show.text)) // 표에는 주소를 글로 싣지 않는다
     shown = {
       status: 'ready',
+      ...(columns && { columns }),
       count,
       at,
       rows: source.show === 'count' ? [] : sortByOptions(rows, order, options)
@@ -105,7 +129,10 @@ export function HomeTableSection({ section, page, today, fit, show: draw }: Prop
           return {
             id: row.id,
             label: show.label && text(row, show.label),
-            text: text(row, show.text) || nameless || '(비어 있음)',
+            text: name(row) || nameless || '(비어 있음)',
+            ...(columns && {
+              cells: columns.map(({ of }, i) => cellText(i === 0 ? name(row) || nameless || '(비어 있음)' : !of ? '' : 'key' in of ? text(row, of.key) : String(countFor(row.id, show.counts![of.count], counted[of.count].list, counted[of.count].alive)))),
+            }),
             ...(go && { go }),
             ...(board && { to: `${board}?open=${row.id}` }),
             meta: [

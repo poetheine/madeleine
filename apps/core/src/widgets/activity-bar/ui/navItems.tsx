@@ -5,7 +5,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router'
 import { ALL_SITUATIONS, useOpenSituations, useSituations } from '@/entities/situation'
 import { PRODUCT_NAME } from '@/shared/config'
 import { useMock } from '@madeleine/foundry/lib'
-import type { BarItem } from '@madeleine/foundry/part'
+import type { BarItem, GearMore } from '@madeleine/foundry/part'
 import { baseOf, isShellOnly, lensPath, personaName, resolveActivity, useMenuPersonas, useOwnTo, useOwnUnread, usePersona, usePersonaNavigate, type Activity, type PersonaDef } from '@madeleine/foundry/persona'
 
 // 활동 막대의 Madeleine 내용 (docs/plan/plan-shell-package.md 3-2 · 5-1, 이슈 #100 걸음 3). 막대의 틀 · 그리기 규칙은 @madeleine/shell의 ActivityBar, 여기는 무엇을 그릴지만:
@@ -17,7 +17,7 @@ import { baseOf, isShellOnly, lensPath, personaName, resolveActivity, useMenuPer
 // 톱니의 켜고 끄는 항목 (화면이 아니다): 그 기능의 묶음이 준다 (app/parts — 집중 모드 배경 영상). useOn은 훅 — 목록은 빌드마다 정해져 있어 차례가 바뀌지 않는다
 export type GearCheck = { key: string; icon: IconName; label: string; useOn: () => boolean; set: (on: boolean) => void }
 // path = 앞머리 바로 뒤의 이름
-export type NavScreens = { bar: ({ path: string; label: string } & BarItem)[]; gear: { path: string; icon: IconName; label: string }[]; checks: readonly GearCheck[] }
+export type NavScreens = { bar: ({ path: string; label: string } & BarItem)[]; gear: { path: string; icon: IconName; label: string; more?: GearMore }[]; checks: readonly GearCheck[] }
 
 function CommonLink({ base, path, label, icon, title, also = [] }: { base: string; path: string; label: string; icon: IconName; title: string; also?: string[] }) {
   const { pathname } = useLocation()
@@ -82,6 +82,7 @@ export function usePersonaNav({ bar, gear, checks }: NavScreens, onlyWorking = f
   const navigate = useNavigate()
   const ons = checks.map((c) => c.useOn())
   const capture = useMock()
+  const mores = gear.map((g) => g.more?.useShown() ?? false) // 목록은 빌드마다 정해져 있어 훅의 차례가 바뀌지 않는다
   // 쓰는 중인 상황 (docs/spec/spec-situations.md 5-2절). 하나도 없으면 묶음 없이 `새 상황…`과 `모든 상황…`만 선다 — 지운 것을 되돌리는 자리가 `모든 상황…`이다 (#248). 갈무리 보기에서는 이름과 배지를 가린다 (security-situations.md SI9)
   const { status, list: known, problems, reload, make } = useSituations()
   const situations = useOpenSituations()
@@ -94,7 +95,11 @@ export function usePersonaNav({ bar, gear, checks }: NavScreens, onlyWorking = f
       : []
   // 설정 메뉴: 이어진 것은 선언된 화면들(gear)과 켜고 끄는 항목(checks — 집중 모드 배경 영상, docs/spec/spec-focus-background.md 정한 것 6, 이 브라우저에 기억), 나머지 둘은 자리만 (이름만, 눌러도 안 감)
   const settings: ShellMenuEntry[] = [
-    ...gear.map(({ path, icon, label }): ShellMenuEntry => ({ kind: 'item', key: path, icon, label, onSelect: () => navigate(ownTo(path)) })),
+    ...gear.flatMap(({ path, icon, label, more }, i): ShellMenuEntry[] => [
+      { kind: 'item', key: path, icon, label, onSelect: () => navigate(ownTo(path)) },
+      // 갈무리 보기에서는 그 화면이 덮여 물음을 보일 수 없다 → 이 줄을 내지 않는다
+      ...(more && mores[i] && !capture.on ? [{ kind: 'item', key: more.key, icon: more.icon, label: more.label, onSelect: () => navigate(ownTo(path), { state: more.mark() }) } satisfies ShellMenuEntry] : []),
+    ]),
     ...checks.map(({ key, icon, label, set }, i): ShellMenuEntry => ({ kind: 'check', key, icon, label, checked: ons[i], onSelect: () => set(!ons[i]), note: ons[i] ? '켬' : '끔' })),
     // 갈무리 보기 (plan-capture-safe 정한 것 2 — 머리 단추 · 단축키와 같은 값, 앱 전체에 하나 · 이 브라우저에 기억)
     ...(capture.available ? [{ kind: 'check', key: 'capture-view', icon: 'camera', label: '갈무리 보기', checked: capture.on, onSelect: capture.toggle, note: capture.on ? '켬' : '끔' } satisfies ShellMenuEntry] : []),
@@ -127,6 +132,6 @@ export function usePersonaNav({ bar, gear, checks }: NavScreens, onlyWorking = f
     },
     useItems: () => usePersonaItems(persona, persona.situation ? bar.filter((b) => 'href' in b || persona.situation!.screens.includes(b.path)) : bar),
     note: persona.note,
-    settings: { items: settings, activePaths: gear.map(({ path }) => ownTo(path)) },
+    settings: { items: settings, onOpen: () => gear.forEach((g) => g.more?.read()), activePaths: gear.map(({ path }) => ownTo(path)) },
   }
 }

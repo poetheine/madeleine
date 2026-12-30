@@ -1,0 +1,81 @@
+/* 책장 보기 (Spines.tsx). 시안 apps/dev/plan/bookshelf에서 끌어올림. 아래 값은 tokens.css에 같은 값이 없어 지역 값으로 둔다 (토큰 후보) */
+.bs-rows, .lib-set__see {
+  --bs-scale: 0.95; /* 책 1mm = 몇 px. 설정의 견본(widgets/library-settings)도 같은 크기로 */
+  --bs-thin: 25.3; /* 가장 얇은 책등 — 누르는 자리 24px */
+}
+.bs-rows {
+  --bs-board: light-dark(#dcd9d2, #3a3a40); /* 선반 널의 앞면 */
+  --bs-board-top: light-dark(#b9b5ab, #55555d); /* 널의 윗변 */
+  --bs-board-h: 9px;
+  --bs-foot: 34px; /* 널과 그 아래: 가름끈과 읽는 중의 세모 */
+  --bs-room: 30px; /* 책 위의 빈 틈: 올라올 자리 + 이름 한 줄 */
+  --bs-lean: 7deg; /* 읽는 중인 책이 기댄 각도 */
+  --bs-end-h: 172px;
+  --bs-row: calc(225 * var(--bs-scale) * 1px + var(--bs-foot) + var(--bs-room));
+  --bs-at: calc(var(--bs-row) - var(--bs-foot)); /* 널의 윗변이 선 자리 */
+}
+
+/* 묶음이 한 판에 이어 서고, 널은 폭 끝까지 되풀이된다. 묶음은 한 줄에 다 들면 갈라지지 않는다 */
+.bs-rows { position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 26px; min-height: var(--bs-row); padding: 0 var(--space-3);
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent var(--bs-at), var(--bs-board-top) var(--bs-at), var(--bs-board-top) calc(var(--bs-at) + 2px), var(--bs-board) calc(var(--bs-at) + 2px), var(--bs-board) calc(var(--bs-at) + var(--bs-board-h)), transparent calc(var(--bs-at) + var(--bs-board-h)), transparent var(--bs-row)); }
+.bs-group { display: flex; min-width: 0; max-width: 100%; }
+.bs-row { display: flex; flex-wrap: wrap; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.bs-place { position: relative; box-sizing: border-box; display: flex; align-items: flex-end; height: var(--bs-row); padding-bottom: var(--bs-foot); }
+
+/* 북엔드: 레이블의 이름이 적힌 판 */
+.bs-end { flex: none; box-sizing: border-box; width: 30px; height: var(--bs-end-h); margin: calc(var(--bs-at) - var(--bs-end-h)) 5px 0 0; padding: var(--space-4) 0; border: 1px solid var(--l-line); border-bottom: 3px solid var(--l-fg); border-radius: var(--radius-box) var(--radius-small) 0 0; background: var(--l-bg); color: var(--l-fg); display: flex; justify-content: center; font-size: var(--font-sm); font-weight: 700; line-height: 1.2; }
+.bs-end > span { writing-mode: vertical-rl; min-height: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bs-end[data-none] { border-style: dashed; border-bottom-style: solid; font-weight: 500; }
+
+/* 읽는 중: 아직 제자리에 서지 않고 옆 책에 기대 있다 */
+.bs-place[data-reading] { margin-left: 5px; }
+.bs-place[data-reading] .bs-book { rotate: calc(-1 * var(--bs-lean)); transform-origin: left bottom; }
+.bs-place:not([data-reading]) + .bs-place[data-reading], .bs-place[data-reading]:first-child { margin-left: 28px; }
+
+/* 책. 가리키면 살짝, 고르면 더 나온다 — 자리(.bs-place)는 그대로다 */
+.bs-book { display: block; min-height: 0; padding: 0; border: 0; border-radius: 1px; background: none; cursor: pointer; scroll-margin-block: calc(var(--app-top) + var(--bs-room)) calc(var(--app-bottom) + var(--bs-foot)); transition: transform var(--motion-quick) var(--motion-ease), opacity var(--motion-base); }
+.bs-book:is(:hover, :focus-visible, [data-hit]) { background: none; transform: translateY(-6px); }
+.bs-book[data-open] { transform: translateY(-12px); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); position: relative; z-index: 1; }
+.bs-book:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; position: relative; z-index: 2; }
+.bs-book[data-dim] { opacity: 0.2; }
+.bs-place:has([data-dim]) > :is(.bs-ribbon, .bs-reading) { opacity: 0.2; }
+.bs-name { position: absolute; z-index: 3; max-width: 100%; box-sizing: border-box; margin-top: calc(var(--bs-at) - var(--book-h) - 33px); padding: 1px var(--space-2); border-radius: var(--radius-small); background: var(--text); color: var(--bg); font-size: var(--font-2xs); line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+
+.bs-spine { position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: space-between; overflow: hidden; width: calc(max(var(--t), var(--bs-thin)) * var(--bs-scale) * 1px); height: calc(var(--h) * var(--bs-scale) * 1px); padding: 10px 0 9px; background-color: var(--cloth); color: var(--ink); forced-color-adjust: none; }
+.bs-spine svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* 종이의 둥근 등과 가장자리. 흰 책이 흰 바탕에서 사라지지 않게 가는 테두리 */
+.bs-spine::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.13); background: linear-gradient(to right, rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.14) 18%, transparent 36%, transparent 80%, rgb(0 0 0 / 0.1)); }
+.bs-spine > :is(.bs-spine__title, .bs-spine__author) { position: relative; writing-mode: vertical-rl; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.2; }
+.bs-spine__title { max-height: calc(var(--h) * var(--bs-scale) * 0.69px - 12px); font-size: var(--font-xs); font-weight: 700; letter-spacing: -0.02em; }
+.bs-spine[data-wide] .bs-spine__title { font-size: var(--font-md); }
+.bs-spine[data-long] .bs-spine__title { font-size: var(--font-2xs); letter-spacing: -0.05em; }
+.bs-spine__author { max-height: 27%; font-size: var(--font-2xs); letter-spacing: -0.02em; }
+.bs-spine:is([data-art='1'], [data-art='3']) .bs-spine__author { color: var(--ink-a); }
+.bs-spine[data-font='1'] .bs-spine__title { font-family: AppleMyungjo, 'Nanum Myeongjo', Batang, serif; }
+.bs-spine[data-font='2'] .bs-spine__title { font-weight: 500; }
+
+/* 단색 책등: 무늬가 없으므로 아래 3분의 1을 비우지 않고 글이 책등 전체를 나눠 쓴다. 자리가 모자라면 제목이 준다 */
+.bs-spine[data-solid] .bs-spine__title { max-height: calc(var(--h) * var(--bs-scale) * 1px - 22px); }
+.bs-spine[data-solid][data-lines='2'] { gap: 6px; }
+.bs-spine[data-solid][data-lines='2'] .bs-spine__title { flex: 0 1 auto; min-height: 0; }
+.bs-spine[data-solid] .bs-spine__author { flex: none; max-height: 30%; }
+
+/* 가름끈: 남긴 기록이 있는 책만 널 앞으로 끈이 나온다. 없는 책에는 아무 표시가 없다 */
+.bs-ribbon { width: 6px; height: 17px; background: light-dark(#c0322a, #ff7b6b); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 4px), 0 100%); pointer-events: none; forced-color-adjust: none; }
+.bs-place > .bs-ribbon { position: absolute; bottom: calc(var(--bs-foot) - 17px); left: calc(50% - 3px); }
+/* 읽는 중: 그 책을 가리키는 세모. 가장 얇은 책등(24px)보다 좁다 */
+.bs-reading { width: 11px; height: 9px; background: var(--text); clip-path: polygon(50% 0, 100% 100%, 0 100%); pointer-events: none; forced-color-adjust: none; }
+.bs-place > .bs-reading { position: absolute; bottom: 3px; left: calc(50% - 5.5px); }
+.bs-hint { margin: var(--space-4) 0 0; color: var(--muted); font-size: var(--font-xs); word-break: keep-all; }
+
+.bs-examples { margin: 0; padding: 0; list-style: none; }
+
+/* 상세의 레이블 칸: 레이블이 많거나 이름이 길어도 옆 칸 밖으로 나가지 않게 (두 보기 모두) */
+.kb-detail .lig-field-view .lc-row { flex-wrap: wrap; max-width: 100%; }
+.kb-detail .lig-field-view .lc { max-width: 100%; height: auto; min-height: var(--label-chip-h); line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
+
+@media (max-width: 720px) { .bs-rows, .lib-set__see { --bs-thin: 28; } }
+@media (forced-colors: active) {
+  .bs-reading { background: CanvasText; }
+  .bs-book[data-open] { outline: 4px double Highlight; outline-offset: 2px; } /* 그림자 테두리가 사라진다 */
+}

@@ -35,8 +35,9 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('ko-KR', { year: '
 const whyOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 type Gone = { status: 'loading' | 'error' | 'ready'; list: GonePersona[] }
 
-// folders = 세션 폴더를 쓰는 판인가 (app/edition.ts)
-export function PersonaAdminPage({ folders = true }: { folders?: boolean }) {
+// folders = 세션 폴더를 쓰는 판인가 (app/edition.ts) · keeps = 지워도 남는 것 가운데 묶음이 준 것 (app/part.ts personaKeeps)
+const NONE_KEPT: readonly string[] = []
+export function PersonaAdminPage({ folders = true, keeps = NONE_KEPT }: { folders?: boolean; keeps?: readonly string[] }) {
   const terms = useTerms()
   const list = usePersonas()
   const listed = usePersonaListState() // 만든 페르소나를 모르는 채 저장하면 그 줄의 기본이 말없이 풀린다 (docs/security/security-persona-create.md PC14)
@@ -348,6 +349,7 @@ export function PersonaAdminPage({ folders = true }: { folders?: boolean }) {
               onMove={(to) => moveTo(shownAt, to)}
               busy={busy !== null}
               withFolders={folders}
+              keeps={keeps}
               heading={heading}
               asking={asking === shownId}
               onAsk={(on) => {

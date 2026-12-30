@@ -2,8 +2,11 @@
 // 데이터 길(data.ts)이 넣기 · 고치기 앞에 부른다 (keywords.ts의 TABLE_RULES). DB의 check는 둘째 벽이고, 있는 날인지와 지금 쪽이 쪽수를 넘는지는 여기서만 본다
 // 까닭 글에 받은 값을 싣지 않는다. keywords.ts를 가져오지 않는다 (돌고 도는 가져오기)
 import { APP_HREF_MAX, classifyLink } from './app-links.ts'
+import { and, eq, isNull, ne } from 'drizzle-orm'
+import type { Exec } from './client.ts'
 import { cleanCueText, CUE_NAME_MAX, CUE_NOTE_MAX } from './cue.ts'
 import { EditError } from './edit-error.ts'
+import { library } from './tables/portal/library.ts'
 
 type Values = Record<string, unknown>
 
@@ -27,6 +30,32 @@ export function noteUrlOf(raw: string): NoteUrl | null {
   return { kind: 'obsidian', href: v.href, vault, file }
 }
 
+// 예제 파일의 주소 (BS18 ~ BS20): 링크와 같은 판정을 지난 것만, 받은 글이 아니라 다시 짠 주소로. 서버는 이 주소를 읽지 않는다.
+// 하나라도 틀리면 목록째 거절한다. 까닭에는 몇째인지와 정한 말만 — 빈 줄은 세지 않는다
+export const EXAMPLES_MAX = 5
+const NTH = ['첫째', '둘째', '셋째', '넷째', '다섯째']
+export function exampleUrlsOf(raw: unknown): { urls: string[] } | { why: string } {
+  const list = (Array.isArray(raw) ? raw : []).map(String).filter((s) => s.trim())
+  if (list.length > EXAMPLES_MAX) return { why: `예제 파일의 주소는 ${EXAMPLES_MAX}개까지` }
+  const urls: string[] = []
+  for (const [i, s] of list.entries()) {
+    const bad = (why: string) => ({ why: `예제 파일의 ${NTH[i]} 주소: ${why}` })
+    if (s.length > APP_HREF_MAX) return bad(`${APP_HREF_MAX}자까지 적는다`)
+    const v = classifyLink(s)
+    if (v.kind === 'blocked') return bad(/^\s*vscode:.*\/\s*$/is.test(s) ? '폴더는 끝의 /를 빼고 적는다' : '웹 주소나 VS Code · Obsidian의 주소만 받는다')
+    if (v.href.length > APP_HREF_MAX) return bad(`${APP_HREF_MAX}자까지 적는다`)
+    if (v.kind === 'web') {
+      const { username, password } = new URL(v.href)
+      if (username || password) return bad('아이디나 비밀번호가 든 주소는 받지 않는다')
+    }
+    urls.push(v.href)
+  }
+  return { urls }
+}
+
+// 978 · 979로 시작하는 13자리이고 끝자리의 셈이 맞는가
+export const isIsbn = (s: string): boolean => /^97[89][0-9]{10}$/.test(s) && [...s].reduce((n, d, i) => n + Number(d) * (i % 2 ? 3 : 1), 0) % 10 === 0
+
 const DAY = /^\d{4}(-\d{2}(-\d{2})?)?$/
 // 2026 · 2026-05 · 2026-05-16 가운데 실제로 있는 해 · 달 · 날
 function isDay(s: string): boolean {
@@ -47,6 +76,8 @@ export function checkLibraryValues(values: Values, before: Values | null): Value
   }
   text('title', '제목', CUE_NAME_MAX, { required: true })
   text('author', '지은이', CUE_NAME_MAX)
+  text('translator', '번역가', CUE_NAME_MAX)
+  text('publisher', '출판사', CUE_NAME_MAX)
   text('place', '꽂힌 곳', CUE_NAME_MAX)
   text('note', '메모', CUE_NOTE_MAX, { multiline: true })
   if ('status' in out) {
@@ -72,7 +103,20 @@ export function checkLibraryValues(values: Values, before: Values | null): Value
     if (!url) throw bad('노트의 주소는 https나 Obsidian의 주소 복사로 적는다')
     out.noteUrl = url.href
   }
+  if ('isbn' in out) {
+    out.isbn = String(out.isbn ?? '').replace(/[\s-]/g, '')
+    if (out.isbn && !isIsbn(out.isbn as string)) throw bad('ISBN은 978이나 979로 시작하는 13자리이고, 끝자리의 셈이 맞아야 한다')
+  }
+  if ('exampleUrls' in out) {
+    const r = exampleUrlsOf(out.exampleUrls)
+    if ('why' in r) throw bad(r.why)
+    out.exampleUrls = r.urls
+  }
   return out
 }
 
 export const libraryRules = async (_tx: unknown, values: Values, before: Values | null): Promise<Values> => checkLibraryValues(values, before)
+
+// 휴지통에 없는 책의 ISBN (core-api의 book-info). 그런 책이 없으면 null, 적지 않았으면 ''
+export const libraryIsbn = async (db: Exec, id: number): Promise<string | null> => (await db.select({ isbn: library.isbn }).from(library).where(and(eq(library.id, id), isNull(library.deletedAt))))[0]?.isbn ?? null
+export const libraryIsbns = async (db: Exec): Promise<Set<string>> => new Set((await db.selectDistinct({ isbn: library.isbn }).from(library).where(and(ne(library.isbn, ''), isNull(library.deletedAt)))).map((r) => r.isbn))

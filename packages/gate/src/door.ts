@@ -59,6 +59,8 @@ export type OpenPart = {
   routes: Routes
   mount: (road: Road) => void
   start?: () => unknown // 켠 뒤에 도는 일
+  ready?: () => unknown // 포트를 얻은 뒤에 한 번. 하나 더 켠 API가 도는 것을 빼앗지 않게 (docs/security/security-terminal-holder.md TH13)
+  leaving?: () => string | null // 끄는 신호를 받았을 때 찍을 한 줄. 끄는 것을 붙잡지 않게 기다리지 않는다 (같은 문서 TH18)
   trash?: (secFetchSite: string | undefined, personas: string[]) => Promise<TrashEntry[]> // 공용 휴지통에 보탤 줄
   started?: (secFetchSite: string | undefined) => Promise<boolean> // 넣은 적이 있나 (첫 화면의 안내). 있다 · 없다만 — 개수나 글을 말하지 않는다
   personas?: () => readonly string[] // 지금 있는 만든 페르소나의 id — 홈의 공통 길이 저장할 자리를, 상황의 묶음이 만들 때의 페르소나를 여기서 고른다. 이름은 건네지 않는다
@@ -66,6 +68,7 @@ export type OpenPart = {
   draws?: SituationDraws // 상황의 홈 카드가 읽어도 되는 페르소나 — 홈의 공통 길이 읽고, 페르소나의 카드를 놓을 때 더한다
   homeFolder?: () => string | null // 여기 든 파일이 바뀌면 홈도 바뀌는 폴더 (상황 파일) — 켜 둔 홈에 알리려고 공통 길이 이름 · 때 · 크기만 본다. 없으면 null
   homeFile?: () => string | null // 바뀌면 홈도 다시 읽을 파일 하나 ("지금" 카드). homeFolder와 같은 규칙으로 때 · 크기만 본다
+  homePages?: () => string | null // 자유 페이지의 자리: 정의 파일과 페이지마다의 폴더. 같은 규칙으로 이름 · 때 · 크기만 본다
   sessionsChanged?: (start: boolean) => Promise<boolean> // 세션의 상태를 다시 물을 때인가 — 켜 둔 화면의 알림(home/live.ts)이 1초마다 묻는다. 그렇다 · 아니다만. start = 듣기 시작하고 처음
   socket?: (server: UpgradeServer) => void // WebSocket. 웹 터미널만
   says?: string // 켤 때의 한 줄에 보탤 말

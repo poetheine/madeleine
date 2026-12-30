@@ -84,11 +84,12 @@ export function lookUserDir(dir: string): 'none' | 'empty' | 'ours' {
     if (!there) return 'none'
     if (there.isSymbolicLink()) throw new DbStop(`자료 폴더가 심볼릭 링크다: ${dir} → 진짜 폴더의 경로를 ${NAME}로 준다`)
     if (!there.isDirectory()) throw new DbStop(`자료 폴더의 자리에 폴더가 아닌 것이 있다: ${dir}. 건드리지 않았다`)
+    const names = readdirSync(dir) // 표지보다 먼저 읽는다: 우리는 표지를 맨 먼저 쓰므로, 그 사이에 함께 켜진 프로그램이 만든 폴더를 남의 것으로 보지 않는다
     if (kindAt(join(dir, USER_MARK))?.isFile()) {
       lookLayout(dir)
       return 'ours'
     }
-    if (readdirSync(dir).every((f) => f === CONFIG || f === '.DS_Store')) return 'empty'
+    if (names.every((f) => f === CONFIG || f === '.DS_Store')) return 'empty'
   } catch (e) {
     throw stopOf(`자료 폴더를 열지 못했다: ${dir}`, e)
   }

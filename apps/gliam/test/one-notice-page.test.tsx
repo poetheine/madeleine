@@ -234,7 +234,7 @@ it('갈무리 보기: 못 읽은 칸의 한 줄에 까닭 글을 싣지 않는�
 it('401: 여럿 읽는 화면도 아무 글이 없다 (열쇠 판이 맡는다)', async () => {
   bad = () => undefined
   await draw('/books')
-  installKey(() => undefined)
+  installKey({ onMissing: () => undefined })
   bad = () => 401
   for (const path of ['/books/mock-book', '/books/mock-book/posts', '/books/mock-book/set']) {
     await act(async () => router.navigate(writerPath(path)))

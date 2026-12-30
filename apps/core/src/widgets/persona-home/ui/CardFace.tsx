@@ -2,11 +2,11 @@ import { shapeOf, type HomeCard, type HomeCheck, type HomeGo, type HomePendingGo
 import type { HomeSourceKind } from '@schemas/page-schema'
 import { Icon } from '@madeleine/icons'
 import { normalize } from '@/entities/keyword'
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { errorReason, useMock, useTerms } from '@madeleine/foundry/lib'
-import { isTall, LINK_ROW_PX } from '../model/grid'
-import type { HomeRow, HomeRowsState } from '../model/rows'
+import { isTall, LINK_ROW_PX, TABLE_PX } from '../model/grid'
+import { columnWidths, type HomeColumn, type HomeRow, type HomeRowsState } from '../model/rows'
 import { ShortcutIcon } from './ShortcutIcon'
 import { keyBlocked } from '@madeleine/foundry/api'
 
@@ -64,7 +64,7 @@ export function CardFace({ c, h, icon = false, state, lens, screenName, goes = f
   const shape = shapeOf(c)
   const mark = markOf(c.check)
   const keyword = renamedKeyword(c)
-  const count = state?.status === 'ready' && shape === 'rows' && state.count > 0 ? state.count : null
+  const count = state?.status === 'ready' && (shape === 'rows' || shape === 'table') && state.count > 0 ? state.count : null
   const arrow = goes && (
     <span className="home-card__arrow" aria-hidden="true">
       <Icon name="chevron-right" />
@@ -177,6 +177,7 @@ function Body({ c, h, state, still, taken }: { c: HomeCard; h: number; state?: H
         {c.empty}
       </p>
     )
+  if (c.source.show === 'table' && state.columns) return <TableRows name={c.title} columns={state.columns} rows={state.rows} still={still} />
   // 링크의 줄: 갈 곳이 통째로 보이는 줄만 그린다 → 가려진 채 초점을 받는 고리가 없다. 한 줄도 안 들어가면 아래의 보통 줄(글)로 선다
   const linkRows = Math.floor(room / LINK_ROW_PX)
   if (linkRows > 0 && state.rows.some((r) => r.go))
@@ -190,6 +191,109 @@ function Body({ c, h, state, still, taken }: { c: HomeCard; h: number; state?: H
       </ul>
     )
   return <TextRows rows={state.rows} still={still} tall={isTall(c)} tight={room < TWO_LINES_PX} />
+}
+
+// 표 카드 (docs/plan/plan-table-card.md 5절). 카드 안에 스크롤이 없다: 들어가지 않는 열은 오른쪽부터 그리지 않고 이름만 아래에 적고, 줄도 들어가는 만큼만.
+// 숨은 열을 CSS로 감추면 복사와 화면 읽기에 남는다. title은 달지 않는다 — 칸의 글은 남의 글일 수 있다 (docs/security/security-home-cards.md HC55 · HC56 · HC59)
+function TableRows({ name, columns, rows, still }: { name: string; columns: HomeColumn[]; rows: HomeRow[]; still: boolean }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ w: 0, h: 0 })
+  useLayoutEffect(() => {
+    const el = box.current!
+    const read = () => setSize((was) => (was.w === el.clientWidth && was.h === el.clientHeight ? was : { w: el.clientWidth, h: el.clientHeight }))
+    read()
+    const watch = new ResizeObserver(read)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
+  const widths = columnWidths(columns, size.w)
+  const shown = columns.slice(0, widths.length)
+  const cut = size.w > 0 ? columns.slice(widths.length) : []
+  const lines = rows.slice(0, Math.max(1, Math.floor((size.h - TABLE_PX.head) / TABLE_PX.row)))
+  const opens = !still && (columns[1]?.kind !== 'go' || shown[1]?.kind === 'go') // 갈 곳이 안 보이면 누르는 자리도 없다
+  return (
+    <>
+      <div ref={box} className="home-card__table">
+        {shown.length > 0 && (
+          <table aria-label={name}>
+            <colgroup>
+              {widths.map((w, i) => (
+                <col key={i} style={{ width: w }} />
+              ))}
+            </colgroup>
+            <thead>
+              <tr>
+                {shown.map((col, i) => (
+                  <th key={i} scope="col" data-kind={col.kind} aria-sort={col.sort && (col.sort === 'up' ? 'ascending' : 'descending')}>
+                    <bdi>{col.name}</bdi>
+                    {col.sort && <span aria-hidden="true"> {col.sort === 'up' ? '▲' : '▼'}</span>}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((r) => (
+                <tr key={r.id}>
+                  {shown.map((col, i) =>
+                    i === 0 ? (
+                      <th key={i} scope="row">
+                        <TableOpen r={r} text={r.cells?.[0] ?? ''} opens={opens} />
+                      </th>
+                    ) : (
+                      <td key={i} data-kind={col.kind}>
+                        {col.kind === 'go' ? <GoCell go={r.go} /> : <bdi>{r.cells?.[i]}</bdi>}
+                      </td>
+                    ),
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      {cut.length > 0 && (
+        <p className="home-card__cut">
+          넓히면{' '}
+          {cut.map((col, i) => (
+            <span key={i}>
+              {i > 0 && ' · '}
+              <bdi>{col.name}</bdi>
+            </span>
+          ))}
+        </p>
+      )}
+    </>
+  )
+}
+const linkOf = (go: HomeRow['go']) => (go && (go.kind === 'web' || go.kind === 'app') ? go : undefined)
+function GoCell({ go }: { go: HomeRow['go'] }) {
+  const open = linkOf(go)
+  return (
+    <span className="home-card__goes">
+      <span className="home-card__place" data-host={open?.kind === 'web' || undefined}>
+        <bdi>{open ? open.place : '열 수 없는 주소'}</bdi>
+      </span>
+      {isReceived(go) && <small>받은</small>}
+    </span>
+  )
+}
+function TableOpen({ r, text, opens }: { r: HomeRow; text: string; opens: boolean }) {
+  const open = opens ? linkOf(r.go) : undefined
+  if (open) {
+    const web = open.kind === 'web'
+    return (
+      <a href={open.href} rel="noopener noreferrer" {...(web && { target: '_blank' })} aria-label={[text, open.place, isReceived(open) && '받은 링크', web && '새 탭'].filter(Boolean).join(', ')}>
+        <bdi>{text}</bdi>
+      </a>
+    )
+  }
+  if (opens && r.to)
+    return (
+      <Link to={r.to}>
+        <bdi>{text}</bdi>
+      </Link>
+    )
+  return <bdi>{text}</bdi>
 }
 
 // 보통 줄. to가 있으면 줄 전체가 이 앱의 화면으로 가는 고리다

@@ -72,16 +72,22 @@ export type Joined = {
   homeCards: Many<'homeCards'>
   homeHops: Many<'homeHops'>
   homeScreens: Many<'homeScreens'>
+  homePages: Pieces['homePages'] // 하나만
   settings: Many<'settings'>
   search: Many<'search'>
+  personaKeeps: Many<'personaKeeps'>
   trash: Many<'trash'>
   gearChecks: Many<'gearChecks'>
   backgrounds: Many<'background'>[]
+  sides: Many<'side'>[]
   corners: Many<'corner'>[]
   strips: Many<'strip'>[]
   statuses: Many<'status'>[]
+  arounds: Many<'around'>[]
   wraps: Many<'wrap'>[]
+  book: Pieces['book'] // 하나만
   sessionLive: Pieces['sessionLive'] // 하나만
+  login: Pieces['login'] // 하나만
   planShell: Pieces['planShell'] // 시안 공간의 더미 껍데기가 빌리는 것 — 하나만
 }
 function join(all: Pieces[], problems: string[]): Joined {
@@ -92,16 +98,22 @@ function join(all: Pieces[], problems: string[]): Joined {
     homeCards: all.flatMap((p) => p.homeCards ?? []),
     homeHops: Object.assign({}, ...all.map((p) => p.homeHops ?? {})),
     homeScreens: all.flatMap((p) => p.homeScreens ?? []),
+    homePages: all.find((p) => p.homePages)?.homePages,
     settings: all.flatMap((p) => p.settings ?? []),
     search: Object.assign({}, ...all.map((p) => p.search ?? {})),
+    personaKeeps: all.flatMap((p) => p.personaKeeps ?? []),
     trash: all.flatMap((p) => p.trash ?? []),
     gearChecks: all.flatMap((p) => p.gearChecks ?? []),
     backgrounds: all.flatMap((p) => (p.background ? [p.background] : [])),
+    sides: all.flatMap((p) => (p.side ? [p.side] : [])),
     corners: all.flatMap((p) => (p.corner ? [p.corner] : [])),
     strips: all.flatMap((p) => (p.strip ? [p.strip] : [])),
     statuses: all.flatMap((p) => (p.status ? [p.status] : [])),
+    arounds: all.flatMap((p) => (p.around ? [p.around] : [])),
     wraps: all.flatMap((p) => (p.wrap ? [p.wrap] : [])),
+    book: all.find((p) => p.book)?.book,
     sessionLive: all.find((p) => p.sessionLive)?.sessionLive,
+    login: all.find((p) => p.login)?.login,
     planShell: all.find((p) => p.planShell)?.planShell,
   }
   twice('홈 카드의 꼴', j.homeCards.map((c) => c.shape))
@@ -112,9 +124,12 @@ function join(all: Pieces[], problems: string[]): Joined {
   twice('휴지통의 표', j.trash.map((t) => t.table))
   twice('톱니의 항목', j.gearChecks.map((g) => g.key))
   if (j.backgrounds.length > 1) problems.push('셸 바탕을 두 묶음이 적었다')
+  if (all.filter((p) => p.homePages).length > 1) problems.push('바로가기가 여는 페이지의 목록을 두 묶음이 적었다')
   if (j.corners.length > 1) problems.push('셸 구석을 두 묶음이 적었다')
   if (j.strips.length > 1) problems.push('셸의 띠를 두 묶음이 적었다')
+  if (all.filter((p) => p.book).length > 1) problems.push('책의 상세에 끼울 것을 두 묶음이 적었다')
   if (all.filter((p) => p.sessionLive).length > 1) problems.push('세션 이력의 판을 두 묶음이 적었다')
+  if (all.filter((p) => p.login).length > 1) problems.push('로그인에 끼울 것을 두 묶음이 적었다')
   if (all.filter((p) => p.planShell).length > 1) problems.push('시안 껍데기의 빌릴 것을 두 묶음이 적었다')
   return j
 }
@@ -234,6 +249,8 @@ export function assemble(list: readonly Line[], always: Record<string, Part>, ap
         declared: g.declared,
       })
     }
+    // 자료로 그리는 옆 패널의 몸은 앱 하나의 것이다 — 모든 앱에 서면 어느 페르소나의 옆 패널에나 그 자료가 뜬다 (security-studio-app.md ST7)
+    for (const s of g.part.screens) if (s.SideBody && (g.line.app === null || g.line.app === '*' || s.apps?.some((a) => a !== g.line.app))) problems.push(`「${g.name}」의 화면 「${s.id}」: 옆 패널의 몸(SideBody)은 앱 하나에 서는 묶음의 화면만 준다`)
     if (g.part.pieces) pieces.push(g.part.pieces)
     if (g.part.personas?.length === 1) owner.set(g.name, g.part.personas[0].def.id)
     if ('prefixes' in g.line) {
@@ -253,7 +270,8 @@ export function assemble(list: readonly Line[], always: Record<string, Part>, ap
     ids.set(s.id, s.part)
     if (s.shell === false && !s.hop && !s.why) problems.push(`「${s.part}」의 ${pathsOf(s).join(' · ')}: 셸 밖인데 까닭이 없다`)
     if (s.shell !== false && s.why !== undefined) problems.push(`「${s.part}」의 ${pathsOf(s).join(' · ')}: 셸 안인데 셸 밖인 까닭이 있다`)
-    if (s.side && (s.noSide || s.shell === false || s.hop)) problems.push(`「${s.part}」의 ${pathsOf(s).join(' · ')}: 옆 패널이 없는 줄에 옆 패널의 몸(side)이 있다`)
+    if ((s.side || s.SideBody) && (s.noSide || s.shell === false || s.hop)) problems.push(`「${s.part}」의 ${pathsOf(s).join(' · ')}: 옆 패널이 없는 줄에 옆 패널의 몸(${s.side ? 'side' : 'SideBody'})이 있다`)
+    if (s.side && s.SideBody) problems.push(`「${s.part}」의 ${pathsOf(s).join(' · ')}: 옆 패널의 몸을 둘(side · SideBody) 적었다`)
     if (s.alone && (s.shell === false || s.hop)) problems.push(`「${s.part}」의 ${pathsOf(s).join(' · ')}: 셸 밖인 줄에 alone이 있다`)
     if (((s.bar && !('href' in s.bar)) || s.gear) && !pathsOf(s)[0]?.startsWith(`${SLOT}/`)) problems.push(`「${s.part}」의 ${pathsOf(s)[0]}: 막대 · 톱니의 항목은 모든 페르소나의 화면만`)
     for (const path of pathsOf(s)) {
@@ -266,7 +284,9 @@ export function assemble(list: readonly Line[], always: Record<string, Part>, ap
       }
     }
   }
-  return { screens, personas, owner, missing, problems, pieces: join(pieces, problems) }
+  const joined = join(pieces, problems)
+  joined.settings = joined.settings.filter((s) => !s.screen || ids.has(s.screen)) // 다루는 화면이 이 판에 없으면 설정의 칸도 없다
+  return { screens, personas, owner, missing, problems, pieces: joined }
 }
 
 // 걸 라우트. 빠진 묶음의 주소는 gone이 받는다: 어느 페르소나의 화면인지 알면 그 셸 안에서, 페르소나째 빠졌으면 셸 밖에서 (다른 페르소나를 "지금 페르소나"로 적지 않게).

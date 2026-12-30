@@ -131,7 +131,9 @@ describe('GET /api/situations', () => {
   })
   it('상황 파일을 읽는 코드는 이 길과 schema:check뿐이다 — 다른 길의 답에 이름이 실리지 않는다 (SI5)', () => {
     const walk = (dir: string): string[] => (existsSync(join(ROOT, dir)) ? readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.name === 'node_modules' ? [] : e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith('.ts') ? [`${dir}/${e.name}`] : [])) : [])
-    const uses = ['apps/core-api', 'apps/gliam/api', 'packages/db'].flatMap(walk).filter((f) => /\breadSituations\(/.test(readFileSync(join(ROOT, f), 'utf8')))
+    const files = ['apps/core-api', 'apps/gliam/api', 'apps/studio/api', 'packages/db'].flatMap(walk)
+    expect(files.some((f) => f.startsWith('apps/studio/api/'))).toBe(existsSync(join(ROOT, 'apps/studio/api'))) // 있는데 세지 않으면 떨어진다
+    const uses = files.filter((f) => /\breadSituations\(/.test(readFileSync(join(ROOT, f), 'utf8')))
     expect(uses.sort()).toEqual(['apps/core-api/src/situations.ts', 'packages/db/scripts/schema-check.ts', 'packages/db/src/situation-file.ts'])
   })
 })

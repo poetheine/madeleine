@@ -1,5 +1,5 @@
 import type { IconName } from '@madeleine/icons'
-import { createContext, useCallback, useContext, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, type ComponentType, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { isMyPersonaId } from '@schemas/my-persona-schema'
 import { isCommonPath } from './common'
@@ -45,8 +45,6 @@ export type PersonaDef = {
   homePaths?: string[] // 홈 화면(페이지 스키마 home 뷰)이 뜨는 주소들. 없으면 홈 선언이 없는 페르소나 — 집중 모드가 없다 (focus.ts)
   scope: Scope
   scopeOf: (pathname: string) => ScopeItem // 주소 → 지금 깊이 2
-  // 켜진 뒤에 서는 깊이 2의 항목 (서버에 물어봐야 열렸는지 아는 작업 공간, 이슈 #117). 훅이 아니라 값과 알림이다 — 페르소나마다 훅 차례가 달라지지 않게. items는 바뀌지 않았으면 같은 배열을 준다
-  lateScope?: { subscribe: (changed: () => void) => () => void; items: () => ScopeItem[] }
   activities: Activity[]
   endActivities?: Activity[] // 활동 막대 아래쪽 (문서 · 바깥 고리)
   note: string // 활동 막대 맨 아래 ⓘ
@@ -115,15 +113,6 @@ export const LensHold = LensHoldContext.Provider
 // 페르소나가 아닌 Lens(상황)를 주소로 찾는 길 — 앱이 준다 (apps/core/src/app/situation.tsx). 목록(usePersonas)에는 섞이지 않는다
 const LensAtContext = createContext<(pathname: string) => PersonaDef | undefined>(() => undefined)
 export const LensAtProvider = LensAtContext.Provider
-
-// 깊이 2에 보일 항목 모두: 정의에 적힌 것 + 켜진 뒤에 선 것 (lateScope). off = 묻지 않는다 (시안용 더미 껍데기)
-const NONE: ScopeItem[] = []
-const never = () => () => undefined
-const none = () => NONE
-export function useScopeItems({ scope, lateScope }: PersonaDef, off = false): ScopeItem[] {
-  const late = useSyncExternalStore((!off && lateScope?.subscribe) || never, (!off && lateScope?.items) || none)
-  return late.length ? [...scope.items, ...late] : scope.items
-}
 
 // 지금 있는 곳(Lens): 페르소나이거나 상황.
 // 주소가 Lens를 가리키지 않으면 정해 둔 Lens(LensHold) → 이 탭의 지금 페르소나(tab.ts — 탭의 값 → 마지막에 고른 값) → 첫 정의.

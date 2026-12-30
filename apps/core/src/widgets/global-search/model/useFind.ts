@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { getKeywordLinks, getLinks, scopeTo, type FindTables, type Keyword, type Scoped } from '@/entities/keyword'
+import { getKeywordLinks, getLinks, scopeTo, type FindTables, type Keyword, type KeywordLink, type Link, type Scoped } from '@/entities/keyword'
 import { getRows, type Row } from '@/entities/page-data'
 import { loremTitle, rngFor, useMock } from '@madeleine/foundry/lib'
 import { loadCurrentPersonaId, useOwnPersona, useOwnUnread } from '@madeleine/foundry/persona'
@@ -11,6 +11,16 @@ const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : [])
 
 // 메모 칸(note)은 여기서 버린다 — 찾지도 보이지도 않는다 (plan-top-header 4-5절)
 const toKeyword = (r: Row): Keyword => ({ id: r.id, term: str(r.term), expansion: str(r.expansion), searchWith: str(r.searchWith), aliases: list(r.aliases), note: '', lens: list(r.lens), updatedAt: str(r.updatedAt) })
+
+// 답의 꼴을 보고 받는다 (이슈 #258): 목록이 아닌 답({} 같은 것)을 그대로 두면 그릴 때 던져 셸 전체가 멈춘다.
+// 목록이 아니면 못 읽은 것이고, 줄 하나가 틀리면 그 줄만 뺀다
+export const rowsIn = <T extends object>(answer: unknown, ok: (r: Partial<T>) => boolean): T[] => {
+  if (!Array.isArray(answer)) throw new Error('답의 꼴이 다르다')
+  return answer.filter((r): r is T => typeof r === 'object' && r !== null && ok(r))
+}
+const num = (v: unknown) => typeof v === 'number'
+const isLink = (l: Partial<Link>) => num(l.id) && typeof l.url === 'string' && typeof l.label === 'string' && (l.lens === undefined || Array.isArray(l.lens))
+const isJoin = (k: Partial<KeywordLink>) => num(k.id) && num(k.keywordId) && num(k.linkId)
 
 // 목업 표시 중: 게시판(schema-views mockRow)과 같은 가짜 글 — 씨앗 · 표 · id · 칸이 같으면 같은 값
 function mocked(t: FindTables, seed: number): FindTables {
@@ -36,7 +46,7 @@ export function useFind(): { scoped: Scoped | null; state: 'idle' | 'loading' | 
     setState('loading')
     try {
       const [rows, links, keywordLinks] = await Promise.all([getRows(TABLE, { order: ['-updatedAt'] }), getLinks(), getKeywordLinks()])
-      setTables({ keywords: rows.map(toKeyword), links, keywordLinks })
+      setTables({ keywords: rowsIn<Row>(rows, (r) => num(r.id)).map(toKeyword), links: rowsIn(links, isLink), keywordLinks: rowsIn(keywordLinks, isJoin) })
       setState('idle')
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -45,6 +55,7 @@ export function useFind(): { scoped: Scoped | null; state: 'idle' | 'loading' | 
       busy.current = false
     }
   }, [])
+  const read = useCallback(() => void load(), [load])
   const scoped = useMemo(() => tables && scopeTo(seed === null ? tables : mocked(tables, seed), lens), [tables, seed, lens])
-  return { scoped, state, error, load: () => void load() }
+  return { scoped, state, error, load: read }
 }

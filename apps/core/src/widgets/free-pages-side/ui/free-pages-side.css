@@ -1,0 +1,8 @@
+/* 옆 패널의 "내 페이지" (FreePagesSide.tsx) */
+.free-pages-count { flex: none; margin-left: auto; color: var(--muted); font-size: var(--font-2xs); font-weight: 400; }
+.free-pages-new { width: 100%; border: 0; background: none; color: var(--muted); font: inherit; text-align: start; cursor: pointer; }
+.free-pages-new:hover { color: inherit; }
+.free-pages-new svg { flex: none; width: var(--control-icon); height: var(--control-icon); }
+.free-pages-fold > summary { min-height: var(--control-h-lg); padding: 0 var(--space-3); color: var(--muted); font-size: var(--font-sm); line-height: var(--control-h-lg); cursor: pointer; }
+.free-pages-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.free-pages-fold .side-link { min-height: var(--control-h-lg); }

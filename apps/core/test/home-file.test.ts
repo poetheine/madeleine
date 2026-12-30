@@ -379,11 +379,11 @@ describe('이을 수 있는 자료 — 그 페르소나에 그리는 화면이 �
     expect(why({ field: 'note', is: 'empty', value: 'x' })).toContain('is가 "label"이나 "keyword"일 때만 쓴다')
     expect(CARD_LIMITS.labelName).toBe(LABEL_NAME_MAX)
   })
-  it('세기 카드: show는 count 하나, row · order와 함께 쓰지 않고, 최소 칸은 세기 꼴', () => {
+  it('세기 카드: show는 count, row · order와 함께 쓰지 않고, 최소 칸은 세기 꼴', () => {
     const { row: _row, order: _order, ...source } = links().source
     const count = (over: object = {}, layout?: unknown) => merge({ ...mine({ id: 'n', title: '수', source: { ...source, show: 'count', ...over } }), ...(layout ? { layout: { n: layout } } : {}) })
     expect(count({ filter: [{ field: 'updatedAt', is: 'week' }] }).problems).toEqual([])
-    expect(count({ show: 'cuont' }).problems.join()).toContain('"cuont"은 없는 값 — 세기 카드는 "count"')
+    expect(count({ show: 'cuont' }).problems.join()).toContain('"cuont"은 없는 값 — 표는 "table", 세기 카드는 "count"')
     expect(count({ row: { text: 'label' } }).problems.join()).toContain('source.row: 세기 카드(show)에는 쓰지 않는다')
     expect(count({ order: ['id'] }).problems.join()).toContain('source.order: 세기 카드(show)에는 쓰지 않는다')
     expect(count({ show: undefined }).problems.join()).toContain('"show": "count"')
@@ -432,7 +432,7 @@ describe('이을 수 있는 자료 — 그 페르소나에 그리는 화면이 �
     expect(card({ table: 'portal.links', row: { text: 'label' } }).problems).toEqual([]) // 빌린 공통 화면 (home-kinds.test.ts)
   })
   it('저장소의 홈 셋은 같은 검사를 지난다', () => {
-    for (const h of REAL) for (const s of h.sections) expect(bindProblems(s, bindContext(h.persona, pages))).toEqual([])
+    for (const h of REAL) for (const s of h.sections) expect(bindProblems(s, bindContext(h.persona, pages, [], h.id))).toEqual([])
   })
 })
 
@@ -455,8 +455,8 @@ describe('layout — 모양만 본다', () => {
 describe('카드 꼴의 칸 (새 9-2)', () => {
   it('최소 · 처음 크기', () => {
     const at = (k: 'min' | 'start') => Object.values(CARD_SHAPES).map((s) => `${s[k].w}×${s[k].h}`)
-    expect(at('min')).toEqual(['1×1', '2×2', '3×2', '3×2', '3×2', '3×2', '3×2', '2×1', '3×2', '3×6'])
-    expect(at('start')).toEqual(['2×1', '3×2', '6×3', '6×7', '6×8', '6×5', '6×4', '12×1', '3×2', '6×6'])
+    expect(at('min')).toEqual(['1×1', '2×2', '3×2', '3×3', '3×2', '3×2', '3×2', '3×2', '2×1', '3×2', '3×6'])
+    expect(at('start')).toEqual(['2×1', '3×2', '6×3', '8×5', '6×7', '6×8', '6×5', '6×4', '12×1', '3×2', '6×6'])
     expect(schema.$defs.box.description).toContain(`폭은 ${GRID_COLS}까지, 높이는 ${MAX_H}까지`)
   })
 })
@@ -607,11 +607,11 @@ describe('home-cards.schema.json — 코드와 어긋나면 깨진다', () => {
     expect([defs.source.properties.order.maxItems, defs.source.properties.filter.maxItems, defs.row.properties.meta.maxItems, defs.row.properties.counts.maxItems]).toEqual([CARD_LIMITS.order, CARD_LIMITS.filter, CARD_LIMITS.meta, CARD_LIMITS.counts])
     for (const o of [schema, defs.card, defs.source, defs.row, defs.count, defs.filter]) for (const p of Object.values<Schema>(o.properties)) expect(!!(p.description ?? defs[p.$ref?.split('/').at(-1)]?.description)).toBe(true)
   })
-  it('안내의 예 열과 격자의 예가 실제 검사와 JSON Schema를 지난다. 하나는 최근 저장한 링크', () => {
-    expect(examples.length).toBe(11)
-    expect([examples[10].grid, merge(examples[10], 'ceo').home.layout!['heading-k7w3ta']]).toEqual([{ cols: 24 }, [0, 12, 24, 2]])
-    expect([examples[6].cards[0].source.filter[0].is, examples[7].cards[0].source.kind, examples[8].persona, examples[9].cards[0].source]).toEqual(['keyword', 'heading', 'writer', { kind: 'document', doc: 'my-context' }])
-    expect([examples[3].cards[0].source.filter[0].is, examples[4].cards[0].source.show]).toEqual(['label', 'count'])
+  it('안내의 예 열하나와 격자의 예가 실제 검사와 JSON Schema를 지난다. 하나는 최근 저장한 링크', () => {
+    expect(examples.length).toBe(12)
+    expect([examples[11].grid, merge(examples[11], 'ceo').home.layout!['heading-k7w3ta']]).toEqual([{ cols: 24 }, [0, 12, 24, 2]])
+    expect([examples[7].cards[0].source.filter[0].is, examples[8].cards[0].source.kind, examples[9].persona, examples[10].cards[0].source]).toEqual(['keyword', 'heading', 'writer', { kind: 'document', doc: 'my-context' }])
+    expect([examples[3].cards[0].source.filter[0].is, examples[4].cards[0].source.show, examples[5].cards[0].source.show]).toEqual(['label', 'count', 'table'])
     for (const e of examples) {
       expect(merge(e, e.persona).problems).toEqual([])
       expect(valid(schema, e)).toBe(true)

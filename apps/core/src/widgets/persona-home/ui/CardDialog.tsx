@@ -2,19 +2,21 @@ import { CARD_SHAPES, shapeOf, spanIn, type HomeCard, type HomeKeyword } from '@
 import { CARD_LIMITS, SHORTCUT_COLORS, SHORTCUT_PICS, type HomeFilter, type PageSchema, type ShortcutColor, type ShortcutPic } from '@schemas/page-schema'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { getLabels, LABEL_COLOR_NAMES, normalizeName } from '@/entities/label'
-import type { KeywordRow } from '@madeleine/db/home'
+import { pageIdOf, type KeywordRow } from '@madeleine/db/home'
 import type { ScreenChoice } from '@madeleine/foundry/part'
 import { looksLikeSituation } from '@schemas/situation-schema'
 import { Button } from '@madeleine/foundry/ui'
-import { autoTitle, draftProblems, fileOnly, filtersOf, hasLabels, isOwnRead, KEYWORD_KIND, keywordOnly, kindChoices, kindOf, labelOf, metaChoices, orderChoices, parseKey, patch, startKeyword, seeCard, seeOf, startSource, whenChoices, whenOf, withFilter, withSee, withSource, type Lender, type RawCard } from '../model/decl'
+import { addColumn, autoTitle, columnChoices, columnsAt, draftProblems, dropColumn, fieldName, fileOnly, filtersOf, hasLabels, isOwnRead, KEYWORD_KIND, keywordOnly, kindChoices, kindOf, labelOf, lookOf, metaChoices, moveColumn, orderChoices, parseKey, patch, startKeyword, seeCard, seeOf, startSource, whenChoices, whenOf, withFilter, withLook, withSee, withSource, type KeptRow, type Lender, type Look, type RawCard } from '../model/decl'
 import type { Spot } from '../model/grid'
+import { PAGE_TITLE } from '../model/pages'
+import type { Words } from '../model/words'
 import { placeOf, type ScreenName } from './CardFace'
 import { Modal } from './Modal'
 import { ShortcutIcon } from './ShortcutIcon'
 
 // 카드 더하기 · 고치기 (새 9-6 · 새 9-7의 1): 새 4의 네 단계를 모달에서. 첫 단계만 고르면 놓을 수 있는 카드가 선다.
 // 쓰다 만 것(draft)은 부르는 쪽이 지닌다 — 닫아도 사라지지 않고 다시 열면 이어진다. 손잡이가 없는 칸은 보이기만 하고 그대로 둔다
-export type Draft = { raw: RawCard; kept?: Pick<RawCard['source'], 'row' | 'order'> } // kept = 세기로 바꾸기 전의 줄 모양
+export type Draft = { raw: RawCard; kept?: KeptRow } // kept = 세기로 바꾸기 전의 줄 모양
 export type LinkChoice = { id: number; name: string; place: string; received: boolean; why?: string } // why = 열 수 없는 까닭
 
 type Props = {
@@ -26,6 +28,7 @@ type Props = {
   hidden: readonly { id: string; title: string }[] // 감춘 카드 — 더할 때만 보인다 (새 9-19)
   onShow: (id: string) => void
   onToBase?: () => void // 기본 카드로 되돌리기 (내 카드가 기본 카드 자리에 섰을 때만)
+  words: Words
   persona: string
   pages: readonly PageSchema[]
   lenders?: readonly Lender[] // 상황의 홈에서만: 자료를 내주는 페르소나
@@ -33,6 +36,7 @@ type Props = {
   keywords: readonly KeywordRow[] | null // null = 읽지 못했다
   keywordTo: (id: number) => HomeKeyword
   screens: readonly ScreenChoice[]
+  myPages: readonly { id: string; label: string }[] // 이 페르소나의 자유 페이지 — 바로가기로 고른다
   screenName: ScreenName
   cardOf: (raw: RawCard) => HomeCard
   spotOf: (c: HomeCard) => Spot // 지금 놓으면 설 자리
@@ -45,7 +49,7 @@ type Props = {
 const PREVIEW = 'preview'
 const startShortcut = (to: string, title: string, color: ShortcutColor): RawCard => ({ id: PREVIEW, title, source: { kind: 'shortcut', to }, color })
 
-export function CardDialog({ open, mode, draft, before, onDraft, hidden, onShow, onToBase, persona, pages, lenders, links, keywords, keywordTo, screens, screenName, cardOf, spotOf, cols, face, onClose, onPlace }: Props) {
+export function CardDialog({ open, mode, draft, before, onDraft, hidden, onShow, onToBase, words, persona, pages, lenders, links, keywords, keywordTo, screens, myPages, screenName, cardOf, spotOf, cols, face, onClose, onPlace }: Props) {
   const uid = useId()
   const situation = looksLikeSituation(persona) // 상황의 홈: 새 카드는 담긴 것에서 시작하고, 2단계가 "보일 것"이다
   const raw = draft?.raw
@@ -64,7 +68,7 @@ export function CardDialog({ open, mode, draft, before, onDraft, hidden, onShow,
   function shortcutTo(to: string): RawCard {
     const link = links?.find((l) => `link:${l.id}` === to)
     // 남이 지은 이름은 저절로 채우지 않는다 (HC31)
-    return link ? startShortcut(to, link.received ? '' : link.name, SHORTCUT_COLORS[link.id % SHORTCUT_COLORS.length]) : startShortcut(to, screens.find((s) => s.to === to)?.label ?? '', 'gray')
+    return link ? startShortcut(to, link.received ? '' : link.name, SHORTCUT_COLORS[link.id % SHORTCUT_COLORS.length]) : startShortcut(to, pageIdOf(to) !== null ? PAGE_TITLE : (screens.find((s) => s.to === to)?.label ?? ''), 'gray') // 페이지의 이름은 옮겨 적지 않는다 (FP20)
   }
 
   // 무엇을 — 여섯까지는 한 줄씩, 넘으면 묶음의 제목을 단다 (새 9-10)
@@ -100,7 +104,7 @@ export function CardDialog({ open, mode, draft, before, onDraft, hidden, onShow,
             {onToBase && <Button label="기본 카드로 되돌리기" onClick={onToBase} />}
           </span>
           <Button label="닫기" onClick={onClose} />
-          <Button label={mode === 'add' ? '홈에 놓기' : '이렇게 고치기'} kind="primary" submit disabled={!ready} />
+          <Button label={mode === 'add' ? `${words.to} 놓기` : '이렇게 고치기'} kind="primary" submit disabled={!ready} />
         </>
       }
     >
@@ -152,7 +156,7 @@ export function CardDialog({ open, mode, draft, before, onDraft, hidden, onShow,
             />
           )}
           {raw && kind === 'shortcut' && (
-            <Where raw={raw} uid={uid} links={links} screens={screens} onPick={(to) => {
+            <Where raw={raw} uid={uid} links={links} screens={screens} myPages={myPages} onPick={(to) => {
               const next = shortcutTo(to)
               const own = !autoName(raw)
               set({ ...raw, source: patch(raw.source, { to }), title: own ? raw.title : next.title, ...(raw.color === undefined ? {} : { color: own || raw.icon ? raw.color : next.color }) })
@@ -162,6 +166,7 @@ export function CardDialog({ open, mode, draft, before, onDraft, hidden, onShow,
             <fieldset>
               <legend>{locked ? '이름' : kind === 'heading' ? '2. 이름' : kind === 'shortcut' ? '3. 이름' : '4. 이름'}</legend>
               <input type="text" aria-label="카드 이름" value={raw.title} onChange={(e) => set({ ...raw, title: e.target.value })} onFocus={(e) => e.target.select()} />
+              {kind === 'shortcut' && pageIdOf(raw.source.to) !== null && raw.title === PAGE_TITLE && <p className="home-hint" data-page-title>그대로 두면 페이지의 지금 이름이 보인다</p>}
             </fieldset>
           )}
           {raw && kind === 'shortcut' && <Picture raw={raw} onRaw={set} />}
@@ -220,7 +225,11 @@ function TableSteps({ raw, kept, uid, situation, drawn, pages, keywords, keyword
   const [label, when, only] = [labelOf(s), whenOf(s, pages), keywordOnly(s)]
   const full = filtersOf(s).length >= CARD_LIMITS.filter
   const whens = whenChoices(table, pages)
-  const counting = s.show === 'count'
+  const look = lookOf(s)
+  const turn = (to: Look) => {
+    const next = withLook(s, to, kept)
+    source(next.source, next.kept)
+  }
   const meta = s.row?.meta ?? []
   const source = (next: RawCard['source'], k = kept) => onRaw({ ...raw, source: next }, k)
   return (
@@ -262,14 +271,13 @@ function TableSteps({ raw, kept, uid, situation, drawn, pages, keywords, keyword
       <fieldset>
         <legend>3. 어떻게 보일지</legend>
         <div className="home-make__line">
-          <label>
-            <input type="radio" name={`${uid}-s`} checked={!counting} onChange={() => source(patch(s, { show: undefined, row: kept?.row ?? startSource(table).row, ...(own ? {} : { order: kept?.order ?? startSource(table).order }) }), undefined)} /> 줄
-          </label>
-          <label>
-            <input type="radio" name={`${uid}-s`} checked={counting} onChange={() => source(patch(s, { row: undefined, order: undefined, show: 'count' }), { row: s.row, order: s.order })} /> 세기
-          </label>
+          {LOOKS.map(([key, name]) => (
+            <label key={key}>
+              <input type="radio" name={`${uid}-s`} value={key} checked={look === key} onChange={() => turn(key)} /> {name}
+            </label>
+          ))}
         </div>
-        {!counting && s.row && (
+        {look !== 'count' && s.row && (
           <>
             {!own && (
               <label>
@@ -284,7 +292,7 @@ function TableSteps({ raw, kept, uid, situation, drawn, pages, keywords, keyword
                 </select>
               </label>
             )}
-            <div className="home-make__line" role="group" aria-label="곁에 보일 것">
+            {look === 'table' ? <Columns table={table} row={s.row} onRow={(row) => source({ ...s, row })} /> : <div className="home-make__line" role="group" aria-label="곁에 보일 것">
               <span>곁에</span>
               {metaChoices(table, s.row.text).map((f) => {
                 const on = meta.includes(f.key)
@@ -303,11 +311,78 @@ function TableSteps({ raw, kept, uid, situation, drawn, pages, keywords, keyword
                   </label>
                 )
               })}
-            </div>
+            </div>}
           </>
         )}
       </fieldset>
     </>
+  )
+}
+
+const LOOKS: [Look, string][] = [['list', '목록'], ['table', '표'], ['count', '세기']]
+
+// 표의 열: 옮기기 · 빼기 · 더하기가 모두 버튼이다. 첫 열과 갈 곳은 정해져 있다 (docs/plan/plan-table-card.md 5-2절)
+type Row = NonNullable<RawCard['source']['row']>
+function Columns({ table, row, onRow }: { table: string; row: Row; onRow: (r: Row) => void }) {
+  const [said, setSaid] = useState('')
+  const box = useRef<HTMLDivElement>(null)
+  const list = columnsAt(table, row)
+  const over = list.length - CARD_LIMITS.columns
+  const more = columnChoices(table, row)
+  const fixed = [fieldName(table, row.text), ...(table === 'portal.links' ? ['갈 곳'] : [])]
+  // 누른 버튼이 없어지므로 초점을 이 묶음에 둔다
+  const change = (next: Row, words: string) => {
+    onRow(next)
+    setSaid(words)
+    box.current?.focus()
+  }
+  return (
+    <div ref={box} className="home-make__columns" role="group" aria-label="열" tabIndex={-1}>
+      <span>열 {fixed.length + list.length}개</span>
+      <ol>
+        {fixed.map((name) => (
+          <li key={`fixed_${name}`}>
+            <span>{name}</span>
+            <small>늘 보인다</small>
+          </li>
+        ))}
+        {list.map((col, i) => {
+          const [before, after] = [moveColumn(row, i, -1), moveColumn(row, i, 1)]
+          return (
+            <li key={col.key} data-column={col.key}>
+              <span>
+                <bdi>{col.name}</bdi>
+              </span>
+              <Button label={`${col.name} 앞으로`} icon="chevron-up" iconOnly size="sm" disabled={!before} onClick={() => before && onRow(before)} />
+              <Button label={`${col.name} 뒤로`} icon="chevron-down" iconOnly size="sm" disabled={!after} onClick={() => after && onRow(after)} />
+              <Button label={`${col.name} 열 빼기`} size="sm" onClick={() => change(dropColumn(row, i), `${col.name} 열을 뺐다`)}>
+                빼기
+              </Button>
+            </li>
+          )
+        })}
+      </ol>
+      {over > 0 ? (
+        <p className="error">
+          열이 {over}개 넘친다. 뺄 열을 고른다
+        </p>
+      ) : (
+        <p className="home-hint">좁으면 아래 열부터 숨는다</p>
+      )}
+      {over < 0 && more.length > 0 && (
+        <div className="home-make__line" role="group" aria-label="열 더하기">
+          {more.map((f) => (
+            <Button key={f.key} label={`${f.name} 열 더하기`} size="sm" data-add-column={f.key} onClick={() => change(addColumn(row, f.key), `${f.name} 열을 더했다`)}>
+              + {f.name}
+            </Button>
+          ))}
+        </div>
+      )}
+      {over === 0 && <p className="home-hint">열은 여기까지다. 하나를 빼면 다른 열을 더할 수 있다</p>}
+      <span role="status" className="sr-only">
+        {said}
+      </span>
+    </div>
   )
 }
 
@@ -409,16 +484,16 @@ function PickList({ name, label, now, items, after = [], unit, onPick }: { name:
   )
 }
 
-function Where({ raw, uid, links, screens, onPick }: { raw: RawCard; uid: string; links: Props['links']; screens: readonly ScreenChoice[]; onPick: (to: string) => void }) {
+function Where({ raw, uid, links, screens, myPages, onPick }: { raw: RawCard; uid: string; links: Props['links']; screens: readonly ScreenChoice[]; myPages: Props['myPages']; onPick: (to: string) => void }) {
   return (
     <fieldset>
       <legend>2. 어디를 여나</legend>
       <PickList
         name={`${uid}-l`}
-        label="저장된 링크와 화면에서 찾기"
+        label={myPages.length ? '저장된 링크 · 화면 · 내 페이지에서 찾기' : '저장된 링크와 화면에서 찾기'}
         now={raw.source.to}
         items={(links ?? []).map((l) => ({ key: `link:${l.id}`, name: l.name, small: `${l.received ? '받은 링크 · ' : ''}${l.why ?? l.place}`, words: l.place, off: !!l.why }))}
-        after={screens.map((s) => ({ key: s.to, name: s.label, small: '이 앱의 화면', words: '이 앱' }))}
+        after={[...screens.map((s) => ({ key: s.to, name: s.label, small: '이 앱의 화면', words: '이 앱' })), ...myPages.map((p) => ({ key: `b/${p.id}`, name: p.label, small: '내 페이지', words: '내 페이지' }))]}
         unit="링크"
         onPick={onPick}
       />

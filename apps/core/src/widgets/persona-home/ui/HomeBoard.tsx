@@ -1,17 +1,20 @@
 import { CARD_SHAPES, GRID_COLS, maxHIn, MEMO_ID, newCardId, shapeOf, spanIn, type HomeCard, type HomeGo, type HomeKeyword, type HomeView } from '@schemas/home-cards'
-import { keywordOf, type KeywordRow } from '@madeleine/db/home'
+import { keywordOf, pageIdOf, type KeywordRow } from '@madeleine/db/home'
 import { CARD_TEXT_MAX, type HomeSection, type PageSchema } from '@schemas/page-schema'
 import { homeLensOf, homeReadOf } from '@schemas/home-reads'
+import { looksLikeSituation } from '@schemas/situation-schema'
 import { visible } from '@schemas/unknown-keys'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import type { Answer } from '../api/home'
+import { homeAt, type Answer } from '../api/home'
 import { cardOf, goToOf, isRaw, tableChoices, type Lender, type RawCard } from '../model/decl'
 import { hiddenIn, inBase, opsOf, rawFor, rawIn, sameRaw, withEdited, withHidden, withRemoved, withShown, type Work } from '../model/edit'
-import { arrange, baseRows, hit, isLinks, isTall, keepIn, minOfCard, nudge, ONE_COLUMN_BELOW, place, readingOrder, roomIn, rowsFit, rowsOf, same, spotFor, taken, without, type Box, type Grid, type MinOf, type Room } from '../model/grid'
+import { arrange, baseRows, hit, isLinks, isTall, keepIn, minOfCard, nudge, ONE_COLUMN_BELOW, place, readingOrder, roomIn, rowsFit, rowsOf, same, spotFor, tableRowsFit, taken, without, type Box, type Grid, type MinOf, type Room } from '../model/grid'
 import { coverMine } from '../model/mine'
+import { noPages, pageGo, pageLabel, withPage } from '../model/pages'
 import type { HomeRowsState } from '../model/rows'
 import { seenOf, useHomeEdit } from '../model/useHomeEdit'
+import { HOME_WORDS, PAGE_WORDS } from '../model/words'
 import { Card } from './Card'
 import type { ScreenChoice } from '@madeleine/foundry/part'
 import { Button } from '@madeleine/foundry/ui'
@@ -46,6 +49,7 @@ export type BoardProps = {
   focus: boolean
   covered: boolean // 갈무리 보기
   sample?: boolean // 예시를 보이는 중: 줄을 누르거나 홈을 고치지 못한다
+  free?: { at: string; start?: boolean; gone?: boolean } // 홈이 아닌 판 (자유 페이지)은 꼭 준다: at = 저장하는 길 — 없으면 persona의 홈을 고친다 · start = 고치기를 켠 채로 연다 (막 만든 페이지) · gone = 고치는 사이에 다른 곳에서 치웠다
   pageNote?: string // 홈 선언의 note — 알릴 글이 없을 때 머리의 알리는 자리(.home-bar)에 (전에는 홈 맨 아래)
   hrefOf: (activity: string, of?: string) => string // of = 그 화면의 페르소나 (상황의 카드가 끌어온 자료). 없으면 이 홈의 것
   renderRows: (section: HomeSection, fit: number, show: (state: HomeRowsState) => ReactNode) => ReactNode // 표에서 줄을 읽는다 — 읽기는 밖(페이지 층)이 한다
@@ -69,12 +73,16 @@ const STEP_SHOW = 1200 // ms. 단추를 누른 뒤 놓일 자리가 남는 시�
 const TIP_GAP = 120 // ms. 말풍선으로 건너갈 틈
 const maxRows = (c: HomeCard) => homeReadOf(c.source.table ?? '')?.max
 const MEMO_TITLE = '메모'
+const GONE = '이 페이지는 치웠거나 없어 저장하지 않았다. 고치던 것은 그대로다 — `모든 페이지`에서 되돌리면 이어서 저장할 수 있다'
+const BLANK_ROWS = 6 // 빈 페이지를 고칠 때 보일 빈 줄
 
-export function HomeBoard({ header, framed, children, footer, persona, personaName, view, sections, sectionsOf, pages, lenders, screens, memo, actions, focus, covered, sample = false, pageNote, hrefOf, renderRows, getLinks, getKeywords, reload, onDirty, discards, asked, ready, news = null, onWait, outside = false }: BoardProps) {
+export function HomeBoard({ header, framed, children, footer, persona, personaName, view, sections, sectionsOf, pages, lenders, screens, memo, actions, focus, covered, sample = false, free, pageNote, hrefOf, renderRows, getLinks, getKeywords, reload, onDirty, discards, asked, ready, news = null, onWait, outside = false }: BoardProps) {
   const hasMemo = memo !== undefined
+  const words = free ? PAGE_WORDS : HOME_WORDS
   const [links, setLinks] = useState<LinkRowView[] | null>(null)
-  const { cards: ownCards, hide } = useHomePieces()
-  const goTo = useMemo(() => goToOf((id) => links?.find((l) => l.id === id)?.go ?? { kind: 'none', why: links ? '가리키던 링크가 없다' : '링크를 읽지 못했다' }), [links])
+  const { cards: ownCards, hide, usePages = noPages } = useHomePieces()
+  const myPages = usePages(view.sections.some((s) => pageIdOf(s.source.to) !== null))
+  const goTo = useMemo(() => goToOf((id) => links?.find((l) => l.id === id)?.go ?? { kind: 'none', why: links ? '가리키던 링크가 없다' : '링크를 읽지 못했다' }, (to) => pageGo(to, persona, myPages)), [links, persona, myPages])
   const [keywords, setKeywords] = useState<KeywordRow[] | null>(null)
   // 목록에는 고를 수 있는 것만 있다. 이미 카드가 가리키는 것은 서버가 홈에 붙여 준 이름이나 까닭(휴지통 · 보이지 않음)을 쓴다
   const keywordTo = (id: number): HomeKeyword => {
@@ -84,11 +92,13 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
     return told ?? { id, why: keywords ? `키워드(keyword:${id})를 찾지 못했다 — 휴지통에 있거나 없는 번호다` : '키워드를 읽지 못했다' }
   }
   const toCard = (raw: RawCard) => cardOf(raw, { pages, goTo, keywordTo })
-  const edit = useHomeEdit({ persona, view, sectionsOf, toCard, maxRows, memo: hasMemo, reload })
+  const edit = useHomeEdit({ at: free?.at ?? homeAt(persona), words, gone: free && GONE, view, sectionsOf, toCard, maxRows, memo: hasMemo, reload })
   const { session, busy, trouble } = edit
-  const screenName = (to: string) => screens.find((s) => s.to === to)?.label ?? to
+  const screenName = (to: string) => screens.find((s) => s.to === to)?.label ?? pageLabel(to, persona, myPages) ?? to
 
   const lenderOf = (id: string) => lenders?.find((l) => l.id === id)?.label ?? id
+  // 자유 페이지로 가는 바로가기: 이름과 갈 곳은 그릴 때 목록에서 (FP20)
+  const paged = (c: HomeCard) => withPage(c, persona, myPages)
   // 확인을 기다리는 페르소나의 새 카드: 서버는 페르소나의 이름을 몰라 여기서 채운다
   const named = (c: HomeCard): HomeCard => (isDrawnNew(c) && c.pending!.source.of ? { ...c, empty: `${lenderOf(c.pending!.source.of)}의 자료를 읽는 새 카드다. 확인하면 자료를 읽는다` } : c)
 
@@ -132,9 +142,10 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
   const cards = useMemo(() => new Map(sections.map((s) => [s.id, covered ? coverMine(s) : s])), [sections, covered])
   const card = (id: string): HomeCard | undefined => {
     const c = open ? edit.card(id) : cards.get(id)
-    return c && named(c)
+    return c && paged(named(c))
   }
   const titleOf = (id: string) => (id === MEMO_ID ? MEMO_TITLE : (card(id)?.title ?? id))
+  const blank = !!free && ready && !view.problems && !Object.keys(grid).length
   const minOf: MinOf = (id) => {
     const c = id === MEMO_ID ? undefined : card(id)
     return spanIn(c ? minOfCard(c) : CARD_SHAPES.memo.min, cols)
@@ -229,7 +240,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
     if (spotNow.current?.focused && !spotNow.current.focused.isConnected) focusOn(...(spotNow.current.card ? [`[data-open="${spotNow.current.card}"]`] : []), '.home-say')
     spotNow.current = null
     const more = sections.filter((s) => !ids.includes(s.id)).length
-    if (!covered && news.say) setSay(more ? `홈에 카드 ${more}개가 새로 왔다` : '홈이 바뀌었다')
+    if (!covered && news.say) setSay(more ? `${words.to} 카드 ${more}개가 새로 왔다` : `${words.is} 바뀌었다`)
   })
 
   const cellPx = (): [number, number] => {
@@ -402,7 +413,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
   }, [menuOpen, target])
 
   // ── 더하기 · 고치기 · 빼기 ──
-  const rows = rowsOf(held && drag.current ? drag.current.from : grid, grid) + (editing ? 1 : 0) // 고치는 내내 한 줄 더: 맨 아래에도 놓을 수 있다
+  const rows = Math.max(rowsOf(held && drag.current ? drag.current.from : grid, grid) + (editing ? 1 : 0), blank && editing ? BLANK_ROWS : 0) // 고치는 내내 한 줄 더: 맨 아래에도 놓을 수 있다
   // 빈 칸에 올리면 [+]. 칸마다 단추를 두지 않고 한 개가 따라다닌다 → Tab이 빈 칸마다 멈추지 않는다
   const hover = (e: PointerEvent) => {
     if (!editing || busy || drag.current || lift || dialog || e.pointerType === 'touch') return
@@ -523,11 +534,19 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
       const wants = tableChoices(persona, pages).some((t) => t.table === 'portal.keywords')
       const [l, k] = await Promise.all([getLinks().catch(() => null), wants ? getKeywords().catch(() => null) : []])
       setLinks(l)
+      myPages.reload()
       setKeywords(k)
     })
     setSay('')
-    focusOn(ok ? '[data-finish]' : '[data-begin]')
+    focusOn(ok ? (blank ? '[data-add]' : '[data-finish]') : '[data-begin]')
   }
+  // 막 만든 페이지는 고치기를 켠 채로 연다. 좁은 창 · 갈무리 보기에서는 고치지 않으므로 그냥 연다
+  const opening = useRef(!!free?.start)
+  useEffect(() => {
+    if (!opening.current || !ready) return
+    opening.current = false
+    if (board.current!.clientWidth >= ONE_COLUMN_BELOW) void begin()
+  })
   const leave = (text: string) => {
     clear()
     setSay(text)
@@ -577,7 +596,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
 
   // ── 확인할 카드 ──
   const itemsOf = (v: HomeView): CheckItem[] => [
-    ...sectionsOf(v).flatMap((s): CheckItem[] => (markOf(s.check) ? [{ kind: 'card', id: s.id, title: covered ? '내 카드' : s.title, card: s }] : [])),
+    ...sectionsOf(v).map(paged).flatMap((s): CheckItem[] => (markOf(s.check) ? [{ kind: 'card', id: s.id, title: covered ? '내 카드' : s.title, card: s }] : [])),
     ...(v.hiddenCards ?? []).filter((h) => h.waiting).map((h): CheckItem => ({ kind: 'hidden', id: h.id, title: covered ? '감춘 카드' : h.title, ...(h.check ? { check: h.check } : {}) })),
     ...(v.gone ?? []).map((g): CheckItem => ({ kind: 'gone', id: g.id, title: covered ? '없어진 카드' : g.title })),
   ]
@@ -716,7 +735,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
     const h = baseRows(box[3], cols)
     if (Own) return <Own c={c} h={h} screenName={screenName} goes={goes(c)} to={c.activity === undefined ? undefined : hrefOf(c.activity)} still={open} sample={sample} head={head} />
     const show = (state?: HomeRowsState) => <CardFace c={c} h={h} icon={icon} state={state} sample={sample} lens={c.source.kind === 'table' && !c.problems && !sample && homeLensOf(persona, c.source.table) ? `${personaName}에게 보이는 것만` : undefined} screenName={screenName} goes={goes(c)} still={open || sample} head={head} />
-    return c.source.kind === 'table' && !c.problems ? renderRows(c, rowsFit(h, isTall(c), !!markOf(c.check), isLinks(c)), show) : show()
+    return c.source.kind === 'table' && !c.problems ? renderRows(c, shapeOf(c) === 'table' ? tableRowsFit(h, !!markOf(c.check)) : rowsFit(h, isTall(c), !!markOf(c.check), isLinks(c)), show) : show()
   }
   const corner = (id: string) => (
     <span className="home-size" aria-hidden="true" data-size={id} onPointerDown={(e) => down(e, id, 'size')} onPointerMove={move} onPointerUp={drop} onPointerCancel={abort}>
@@ -829,6 +848,11 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
           ))}
         </div>
       )}
+      {blank && !covered && (
+        <p className="home__off" data-no-cards {...rest}>
+          빈 페이지다. {narrow ? '카드는 넓은 창에서 놓는다' : open ? '칸을 누르거나 위의 「카드 더하기」로 첫 카드를 놓는다' : '「고치기」를 누르면 카드를 놓을 수 있다'}
+        </p>
+      )}
       <div className="home__grid" ref={board} style={cols === GRID_COLS ? undefined : ({ '--home-cols': cols } as CSSProperties)} data-narrow={narrow || undefined} data-moving={moving ? (held?.mode ?? 'step') : undefined} onPointerMove={hover} onPointerLeave={() => !dialog && setCell(null)}>
         {editing && (
           // 카드 · 놓일 자리 · [+]가 선 칸은 숨긴다 (자리는 그대로 — 새 9-9)
@@ -925,9 +949,10 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
           draft={drafts[draftKey] ?? (dialog?.mode === 'fix' ? { raw: rawFor(session.start, work!, dialog.id!)! } : null)}
           before={dialog?.mode === 'fix' ? rawFor(session.start, work!, dialog.id!) : undefined}
           onDraft={setDraft}
-          hidden={hidden.map((id) => ({ id, title: edit.hiddenTitle(id) }))}
+          hidden={hidden.map((id) => ({ id, title: pageIdOf(card(id)?.source.to) !== null ? titleOf(id) : edit.hiddenTitle(id) }))}
           onShow={putBack}
           onToBase={dialog?.mode === 'fix' && inBase(session.start, dialog.id!) && card(dialog.id!)?.mine ? toBase : undefined}
+          words={words}
           persona={persona}
           pages={pages}
           lenders={lenders}
@@ -935,11 +960,13 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
           keywords={keywords}
           keywordTo={keywordTo}
           screens={choosable(screens, hrefOf, hide)}
+          myPages={looksLikeSituation(persona) ? [] : myPages.list.filter((p) => p.owner === persona)}
           screenName={screenName}
           cardOf={toCard}
           spotOf={spot}
           cols={cols}
-          face={(c, box) => {
+          face={(drawn, box) => {
+            const c = paged(drawn)
             const icon = shapeOf(c) === 'shortcut' && box[2] < wide
             const [w, h] = dialog!.px
             const gap = w * cols - (board.current?.clientWidth ?? w * cols)
@@ -959,7 +986,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
       <Modal
         open={!!asked}
         small
-        title="고치던 홈을 저장하지 않았다"
+        title={`고치던 ${words.of} 저장하지 않았다`}
         onClose={() => asked?.stay()}
         actions={
           <>
@@ -976,12 +1003,18 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
   // 고치는 사이에 화면 밖에서 홈이 바뀌었다. 급한 일이 아니라 status로 읽힌다. 카드를 쥐거나 든 동안에는 머리의 높이를 바꾸지 않는다
   function outsideNote() {
     if (!open) return null
+    if (free?.gone)
+      return (
+        <div role="status" className="home-outside">
+          <span>다른 곳에서 이 페이지를 치웠다. 고치던 것은 그대로다</span>
+        </div>
+      )
     const note = outside && !trouble?.again && !held && !lift
     return (
       <div role="status" className="home-outside">
         {note && (
           <>
-            <span>화면 밖에서 홈이 바뀌었다</span>
+            <span>화면 밖에서 {words.is} 바뀌었다</span>
             <Button label="다시 읽기 — 고치던 것은 그대로 둔다" size="lg" data-read-again disabled={busy} onClick={() => void readAgain()} />
           </>
         )}

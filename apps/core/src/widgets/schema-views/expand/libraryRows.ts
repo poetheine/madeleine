@@ -8,6 +8,8 @@ export type Book = {
   id: number
   title: string
   author: string
+  translator: string
+  publisher: string
   reading: boolean
   labelIds: number[]
   place: string
@@ -16,6 +18,8 @@ export type Book = {
   finished: string // '' · 2026 · 2026-05 · 2026-05-16
   note: string
   noteUrl: string
+  exampleUrls: string[]
+  isbn: string // 화면의 칸이 아니다. 책 정보의 조각이 고친다
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
@@ -25,6 +29,8 @@ export const toBook = (r: Row, labelIds: number[]): Book => ({
   id: r.id,
   title: str(r.title),
   author: str(r.author),
+  translator: str(r.translator),
+  publisher: str(r.publisher),
   reading: r.status === 'reading',
   labelIds,
   place: str(r.place),
@@ -33,18 +39,20 @@ export const toBook = (r: Row, labelIds: number[]): Book => ({
   finished: str(r.finished),
   note: str(r.note),
   noteUrl: str(r.noteUrl),
+  exampleUrls: Array.isArray(r.exampleUrls) ? r.exampleUrls.filter((u) => typeof u === 'string') : [],
+  isbn: str(r.isbn),
 })
 
 // 제목의 한국어 차례(숫자는 수로), 같으면 번호
 export const byTitle = (books: readonly Book[]): Book[] => [...books].sort((a, b) => a.title.localeCompare(b.title, 'ko', { numeric: true }) || a.id - b.id)
 
-// 제목 → 지은이 → 레이블의 이름. 한 줄은 먼저 맞은 하나로, 같은 칸 안에서는 더 잘 맞은 것부터, 그다음은 들어온 차례. 메모 · 꽂힌 곳은 찾지 않는다
+// 제목 → 지은이 → 번역가 → 출판사 → 레이블의 이름. 한 줄은 먼저 맞은 하나로, 같은 칸 안에서는 더 잘 맞은 것부터, 그다음은 들어온 차례. 메모 · 꽂힌 곳 · 주소는 찾지 않는다
 export function findBooks(query: string, books: readonly Book[], labelsOf: (b: Book) => readonly Pick<Label, 'name'>[]): Book[] {
   const q = normalize(query)
   if (!q) return [...books]
   return books
     .flatMap((book) => {
-      const texts = [[book.title], [book.author], labelsOf(book).map((l) => l.name)]
+      const texts = [[book.title], [book.author], [book.translator], [book.publisher], labelsOf(book).map((l) => l.name)]
       const ranks = texts.map((of) => Math.min(...of.map((t) => (t.trim() ? rankOf(q, t) : null) ?? Infinity)))
       const via = ranks.findIndex(Number.isFinite)
       return via < 0 ? [] : [{ book, via, rank: ranks[via] }]
@@ -78,3 +86,13 @@ export function noteLinkOf(noteUrl: string): NoteLink {
   if (v.kind === 'app' && v.id === 'obsidian.open') return { kind: 'obsidian', href: v.href, place: v.place }
   return { kind: 'blocked' }
 }
+
+// 예제 파일의 주소. 노트와 같이 그릴 때마다 다시 판정한 href로만 연다. 보이는 이름은 웹이면 사이트, 앱이면 앱과 파일의 이름 — 컴퓨터의 폴더는 고칠 때만 보인다
+export type ExampleLink = { href: string; app: string | null; appName: string; name: string } | null // null = 열 수 없는 주소
+export const exampleLinksOf = (urls: readonly string[]): ExampleLink[] =>
+  urls.map((url) => {
+    const v = linkVerdict(url)
+    if (v.kind === 'blocked') return null
+    return v.kind === 'web' ? { href: v.href, app: null, appName: '', name: new URL(v.href).host } : { href: v.href, app: v.app, appName: v.appName, name: `${v.appName} · ${v.name}` }
+  })
+export const CLOSED_LINK = '열 수 없는 주소'

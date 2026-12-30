@@ -1,5 +1,5 @@
 // 열쇠 파일 (docs/security/security-local-key.md KEY1 · KEY9 · KEY15 · KEY16 · KEY19). API와 pnpm open · key · api가 함께 쓴다 — 서버를 띄우지 않고 부를 수 있게 node와 자료 폴더의 자리만 부른다.
-// 사이트마다 파일이 따로다: <사이트>.json (자리 열쇠 · 한 번 주소 · 에이전트 · 재생기의 해시만), <사이트>-agent.json · <사이트>-voice.json (값 — 같은 계정의 명령 · 훅이 읽어 보낸다).
+// 사이트마다 파일이 따로다: <사이트>.json (자리 열쇠 · 한 번 주소 · 에이전트 · 재생기의 해시만), <사이트>-login.json (로그인 비밀번호의 해시 — password.ts), <사이트>-agent.json · <사이트>-voice.json (값 — 같은 계정의 명령 · 훅이 읽어 보낸다).
 // 폴더 0700 · 파일 0600, 임시 파일에 쓰고 이름 바꾸기, 고리(심볼릭 링크)면 읽지도 쓰지도 않는다. 자리는 자료 폴더 안 keys/ — 내장 DB 폴더(백업 · 되돌리기)의 밖이다
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { chmodSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, type Stats } from 'node:fs'
@@ -27,6 +27,8 @@ export const SEAT_DAYS = 30
 export const SEAT_MS = SEAT_DAYS * 24 * 60 * 60 * 1000 // 이만큼 안 쓴 자리는 지운다 (KEY15)
 export const TOUCH_MS = 60 * 60 * 1000 // "쓴 때"는 한 시간에 한 번만 적는다
 export const ONCE_MS = 10 * 60 * 1000 // 한 번 주소 (KEY4)
+export const BRIEF_MS = 12 * 60 * 60 * 1000 // `계속 로그인`을 끄고 들어온 자리: 로그인한 지 이만큼 (docs/security/security-login.md LG11)
+export const ENDED_KEEP = 8 // 저절로 끝난 자리는 최근 여덟까지 (LG19)
 const ONCE_KEEP = 10 // 파일에 두는 한 번 주소의 수 (pnpm open을 거듭 쳐도 늘지 않게)
 export const FILE_MAX = 1024 * 1024
 
@@ -34,10 +36,14 @@ export const FILE_MAX = 1024 * 1024
 export type BookPass = { h: string; made: number }
 export type Seat = { a: string; b: string; made: number; used: number; books?: BookPass[] }
 export const BOOK_KEEP = 4
+// 짧은 자리: c = 브라우저를 닫으면 사라지는 쿠키의 해시 (LG21). 자리의 표시가 아니라 따로 된 목록인 까닭: 옛 판은 모르는 목록을 통째로 버린다 → 30일짜리로 바뀌지 않고 로그아웃된다
+export type Brief = Seat & { c: string }
+// 저절로 끝난 자리 (LG19): 아무것도 열지 못하고, 같은 브라우저가 돌아왔을 때 되살릴 뿐이다. at = 끝난 때
+export type Ended = { a: string; b: string; at: number }
 export type Once = { h: string; until: number }
 // epoch: pnpm key --reset마다 바뀐다 — 켜 둔 API가 메모리에 둔 한 번 주소 · 표를 버리는 표지
-export type KeyBook = { epoch: string; seats: Seat[]; once: Once[]; agent: string | null; voice: string | null }
-const emptyBook = (): KeyBook => ({ epoch: '', seats: [], once: [], agent: null, voice: null })
+export type KeyBook = { epoch: string; seats: Seat[]; brief: Brief[]; ended: Ended[]; once: Once[]; agent: string | null; voice: string | null }
+const emptyBook = (): KeyBook => ({ epoch: '', seats: [], brief: [], ended: [], once: [], agent: null, voice: null })
 
 // 책 쿠키의 이름. 주는 쪽(key.ts)과 보는 쪽(apps/docs-server/book-key.ts)이 함께 쓴다
 export const bookCookieOf = (webPort: number) => `madeleine-book-${webPort}`
@@ -56,6 +62,9 @@ export function cookieValues(header: string | undefined, name: string): string[]
 export const bookFile = (dir: string, site: SiteId) => join(dir, `${site}.json`)
 export const agentFile = (dir: string, site: SiteId) => join(dir, `${site}-agent.json`)
 export const voiceFile = (dir: string, site: SiteId) => join(dir, `${site}-voice.json`)
+// 로그인 비밀번호의 해시 (password.ts). 열쇠 책에 넣지 않는 까닭: 옛 판이 책을 고쳐 쓰면 모르는 칸이 사라진다 (docs/security/security-login.md 3절 5).
+// 이름이 사이트로 시작해야 작업실의 거절 규칙(author*)에 든다
+export const loginFile = (dir: string, site: SiteId) => join(dir, `${site}-login.json`)
 
 // ── 자리 (KEY19) ── 시험은 MADELEINE_KEYS_DIR(절대 경로)로 옮긴다. 이 저장소의 개발 사이트에서 그 변수가 자료 폴더 안을 가리키면 멈춘다 —
 // 시험이 쓰는 사이트의 열쇠를 건드리지 않게. 변수가 없으면 자료 폴더 안 keys/
@@ -91,7 +100,7 @@ export function checkDir(dir: string): boolean {
 }
 
 // 쓰기: 같은 폴더의 임시 파일(0600, 새로 만들 때만)에 쓰고 이름을 바꾼다. 자리에 고리가 있으면 쓰지 않는다
-function writeAtomic(file: string, text: string): void {
+export function writeAtomic(file: string, text: string): void {
   if (kindOf(file)?.isSymbolicLink()) throw linkStop(file)
   const tmp = `${file}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`
   try {
@@ -104,7 +113,7 @@ function writeAtomic(file: string, text: string): void {
   }
 }
 
-function readSmall(file: string): string | null {
+export function readSmall(file: string): string | null {
   const there = kindOf(file)
   if (!there) return null
   if (there.isSymbolicLink()) throw linkStop(file)
@@ -128,24 +137,48 @@ export function readBook(file: string): KeyBook {
     return emptyBook()
   }
   const list = (x: unknown) => (Array.isArray(x) ? (x as Record<string, unknown>[]).filter((e) => e && typeof e === 'object') : [])
+  const seat = (s: Record<string, unknown>): Seat[] => {
+    if (!isHash(s.a) || !isHash(s.b) || !isTime(s.made) || !isTime(s.used)) return []
+    const books = list(s.books).flatMap((p) => (isHash(p.h) && isTime(p.made) ? [{ h: p.h, made: p.made }] : [])).slice(-BOOK_KEEP) // 이 칸이 틀려도 자리는 산다
+    return [{ a: s.a, b: s.b, made: s.made, used: s.used, ...(books.length && { books }) }]
+  }
   return {
     epoch: typeof v.epoch === 'string' ? v.epoch.slice(0, 64) : '',
-    seats: list(v.seats).flatMap((s) => {
-      if (!isHash(s.a) || !isHash(s.b) || !isTime(s.made) || !isTime(s.used)) return []
-      const books = list(s.books).flatMap((p) => (isHash(p.h) && isTime(p.made) ? [{ h: p.h, made: p.made }] : [])).slice(-BOOK_KEEP) // 이 칸이 틀려도 자리는 산다
-      return [{ a: s.a, b: s.b, made: s.made, used: s.used, ...(books.length && { books }) }]
-    }),
+    seats: list(v.seats).flatMap(seat),
+    brief: list(v.brief).flatMap((s) => (isHash(s.c) ? seat(s).map((one) => ({ ...one, c: s.c as string })) : [])),
+    ended: list(v.ended).flatMap((s) => (isHash(s.a) && isHash(s.b) && isTime(s.at) ? [{ a: s.a, b: s.b, at: s.at }] : [])),
     once: list(v.once).flatMap((o) => (isHash(o.h) && isTime(o.until) ? [{ h: o.h, until: o.until }] : [])),
     agent: isHash(v.agent) ? v.agent : null,
     voice: isHash(v.voice) ? v.voice : null,
   }
 }
 
-// 지난 것을 걷고 쓴다
-export function writeBook(file: string, book: KeyBook, now: number): void {
-  const kept: KeyBook = {
+// 살아 있나. 짧은 자리는 로그인한 때부터 — 쓰고 있어도 끝난다. 화면 서버(apps/docs-server/book-key.ts)도 이것으로 본다
+export const seatLive = (s: Pick<Seat, 'used'>, now: number) => now - s.used <= SEAT_MS
+export const briefLive = (s: Pick<Seat, 'made'>, now: number) => now - s.made <= BRIEF_MS
+
+// 때가 지난 자리를 끝난 자리로 옮긴다 (LG19). 끊으려고 지운 자리는 여기 오지 않는다
+export function settle(book: KeyBook, now: number): KeyBook {
+  const past: Ended[] = [
+    ...book.seats.filter((s) => !seatLive(s, now)).map(({ a, b, used }) => ({ a, b, at: used + SEAT_MS })),
+    ...book.brief.filter((s) => !briefLive(s, now)).map(({ a, b, made }) => ({ a, b, at: made + BRIEF_MS })),
+  ]
+  return {
+    ...book,
+    seats: book.seats.filter((s) => seatLive(s, now)),
+    brief: book.brief.filter((s) => briefLive(s, now)),
+    ended: [...book.ended, ...past].filter((e) => now - e.at <= SEAT_MS).sort((x, y) => x.at - y.at).slice(-ENDED_KEEP),
+  }
+}
+
+// 지난 것을 걷고 쓴다. 새 목록 둘은 든 것이 있을 때만 적는다 — 로그인을 쓰지 않는 앱의 파일은 앞의 꼴 그대로다
+export function writeBook(file: string, before: KeyBook, now: number): void {
+  const book = settle(before, now)
+  const kept = {
     epoch: book.epoch,
-    seats: book.seats.filter((s) => now - s.used <= SEAT_MS),
+    seats: book.seats,
+    ...(book.brief.length && { brief: book.brief }),
+    ...(book.ended.length && { ended: book.ended }),
     once: book.once.filter((o) => o.until >= now).slice(-ONCE_KEEP),
     agent: book.agent,
     voice: book.voice,
@@ -247,9 +280,11 @@ export function addOnce(store: KeyStore, now: number): string {
   return value
 }
 
-// 모두 무르기 (KEY14): 자리 · 한 번 주소를 지우고, 있던 에이전트 · 재생기 열쇠는 새 값으로 바꾼다 (옛 값은 바로 401)
-export function resetAll(store: KeyStore): { seats: number; agent: boolean; voice: boolean } {
+// 모두 무르기 (KEY14): 자리 · 한 번 주소 · 로그인 비밀번호를 지우고, 있던 에이전트 · 재생기 열쇠는 새 값으로 바꾼다 (옛 값은 바로 401)
+export function resetAll(store: KeyStore): { seats: number; agent: boolean; voice: boolean; login: boolean } {
   prepareDir(store.dir)
+  const login = loginFile(store.dir, store.site)
+  const had = kindOf(login) !== undefined
   let seats = 0
   let agent = false
   let voice = false
@@ -257,9 +292,12 @@ export function resetAll(store: KeyStore): { seats: number; agent: boolean; voic
   for (let round = 0; round < 2; round++) {
     let epoch = ''
     store.update((b) => {
-      seats = Math.max(seats, b.seats.length)
+      seats = Math.max(seats, b.seats.length + b.brief.length)
       b.seats = []
+      b.brief = []
+      b.ended = []
       b.once = []
+      rmSync(login, { force: true })
       b.epoch = epoch = newKey()
       if (b.agent) {
         const v = newKey()
@@ -275,7 +313,7 @@ export function resetAll(store: KeyStore): { seats: number; agent: boolean; voic
       }
     })
     const now = readBook(bookFile(store.dir, store.site))
-    if (now.epoch === epoch && now.seats.length === 0) return { seats, agent, voice }
+    if (now.epoch === epoch && now.seats.length + now.brief.length + now.ended.length === 0 && !kindOf(login)) return { seats, agent, voice, login: had }
   }
   throw new DbStop('무르기를 파일에서 확인하지 못했다 → 앱을 끄고 다시 친다')
 }

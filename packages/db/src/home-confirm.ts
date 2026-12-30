@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { isFileCard, type HomeCheck } from '../../../schemas/home-cards.ts'
+import { isFileCard, NEW_OUTSIDE, type HomeCheck } from '../../../schemas/home-cards.ts'
 import { LENS_TABLES } from '../../../schemas/home-reads.ts'
 import type { HomeSection } from '../../../schemas/page-schema.ts'
 import { quote, visible } from '../../../schemas/unknown-keys.ts'
@@ -53,6 +53,9 @@ const filterWord = (t: unknown, f: Obj) => {
 type Change = { say: string; wait: boolean }
 const CARD_SAFE: Record<string, string> = { title: '이름', empty: '빈 상태의 글', note: '메모', weight: '무게', area: '맡는 영역', activity: '누르면 가는 화면' }
 const DATA_KEYS = ['table', 'order', 'filter', 'row', 'show']
+
+// 보이는 꼴의 이름: [앞 모습일 때, 새 모습일 때]
+const LOOKS: Record<string, [string, string] | undefined> = { list: ['목록', '목록으로'], table: ['표', '표로'], count: ['수', '수만'] }
 
 // 아는 칸을 뺀 나머지가 다르면 모두 기다린다
 function others(before: Obj, after: Obj, known: readonly string[], where: string): Change[] {
@@ -114,8 +117,10 @@ export function changesBetween(before: HomeSection, after: HomeSection, held = f
 
   // 보이는 꼴
   if (s.show !== t.show) {
-    const toCount = s.show === undefined && t.show === 'count'
-    out.push({ say: toCount ? '줄 대신 수만 보임' : '수 대신 줄을 보임', wait: !toCount })
+    // 목록 ↔ 표는 같은 줄을 다르게 놓을 뿐이다 (칸이 늘면 아래가 따로 말한다). 모르는 꼴이 끼면 기다린다 (HC57)
+    const [from, to] = [LOOKS[String(s.show ?? 'list')], LOOKS[String(t.show ?? 'list')]]
+    const safe = !!from && !!to && s.show !== 'count'
+    out.push({ say: from && to ? `${from[0]} 대신 ${to[1]} 보임` : '보이는 꼴이 바뀜', wait: !safe })
   }
   const [r0, r1] = [s.row, t.row] as [Obj | undefined, Obj | undefined]
   out.push(...others(r0 ?? {}, r1 ?? {}, ['label', 'text', 'meta', 'counts'], 'row의 '))
@@ -160,13 +165,18 @@ export function changedLines(before: unknown, after: unknown): string[] {
 
 // 견줄 앞 모습이 없는 새 카드: 페르소나의 홈에서는 바로 보인다. 상황의 홈에서는 이 상황의 것만 읽을 때 바로 보이고, 나머지는 기다린다 (docs/security/security-situations.md SI18 · security-home-live.md HL7)
 const NEW_DRAWN = '페르소나의 자료를 읽는 새 카드'
-const NEW_OUTSIDE = '이 상황 밖의 자료를 읽는 새 카드'
 const NOW_OUTSIDE = '이제 이 상황 밖의 자료를 읽음'
 // 판정과 같이 "안전한 것의 목록"이다: 여기에 없는 종류 · 칸 · 거름은 새로 생긴 것도 기다린다
 const HELD_KEYS = ['kind', 'ref', 'table', 'order', 'filter', 'row', 'show']
 const HELD_ROW_KEYS = ['label', 'text', 'meta'] // counts는 없다 — 세는 표를 거름 없이 통째로 읽는다
 const HELD_FILTERS = ['situation', 'today', 'week', 'empty', 'yes', 'label'] // keyword는 없다 — 담기지 않은 키워드의 이름도 카드에 보인다
+// 바로 보여도 되는 칸 (12-5절 정할 것 8). 상황의 홈은 다른 사람과 함께 보는 화면이라, 혼자 적은 글(메모)과 보이는 페르소나는 사람이 받아들인 뒤에 보인다. 여기에 없는 칸은 새로 생긴 것도 기다린다
+const HELD_FIELDS: Record<string, readonly string[]> = {
+  'portal.links': ['id', 'url', 'label', 'labelIds', 'fetchedAt', 'createdAt', 'updatedAt'],
+  'portal.keywords': ['id', 'term', 'expansion', 'searchWith', 'aliases', 'labelIds', 'createdAt', 'updatedAt'],
+}
 const within = (o: Obj, keys: readonly string[]) => Object.keys(o).every((k) => o[k] === undefined || keys.includes(k))
+// 읽는 자료가 이 상황의 것인가. 무엇을 보이는지는 heldBack이 따로 본다
 function staysInside(card: HomeSection, situation: string): boolean {
   const s = card.source as unknown as Obj
   if (s.of !== undefined) return false
@@ -177,10 +187,22 @@ function staysInside(card: HomeSection, situation: string): boolean {
   return s.kind === 'table' && LENS_TABLES.includes(String(s.table)) && within(s, HELD_KEYS) && (!isObj(s.row) || within(s.row, HELD_ROW_KEYS)) && filter.some((f) => f.is === 'situation') && filter.every((f) => HELD_FILTERS.includes(String(f.is)))
 }
 
+// 사람이 받아들인 뒤에 보일 칸
+function heldBack(card: HomeSection): string[] {
+  const { kind, table = '', row } = card.source
+  if (kind !== 'table' || !LENS_TABLES.includes(table)) return []
+  return [...new Set(shownOf(row as Obj | undefined).map(String))].filter((k) => !HELD_FIELDS[table]?.includes(k))
+}
+
 // 카드 하나의 판정. basis = 견줄 바탕(사본의 카드, 없으면 같은 id의 기본 카드 — HC21), known = 사본에 있나, situation = 상황의 홈이면 그 상황 id
 export function judge(basis: HomeSection | undefined, now: HomeSection, known: boolean, baseChanged: boolean, situation?: string): HomeCheck | null {
   const outside = situation !== undefined && !staysInside(now, situation)
-  const changes: Change[] = basis ? changesBetween(basis, now, situation !== undefined) : outside ? [{ say: now.source.of === undefined ? NEW_OUTSIDE : NEW_DRAWN, wait: true }] : []
+  const back = situation === undefined ? [] : heldBack(now)
+  const fresh: Change[] = [
+    ...(outside ? [{ say: now.source.of === undefined ? NEW_OUTSIDE : NEW_DRAWN, wait: true }] : []),
+    ...back.map((k) => ({ say: `${fieldWord(now.source.table, k)} 칸을 보이는 새 카드`, wait: true })),
+  ]
+  const changes: Change[] = basis ? changesBetween(basis, now, situation !== undefined) : fresh
   // 고친 카드: 앞 모습은 상황 안이었는데 이제 밖을 읽으면, 위에서 안전하다고 본 변화여도 기다린다. 앞 모습이 이미 밖이었으면(받아들인 카드) 다시 묻지 않는다
   if (basis && outside && staysInside(basis, situation) && !changes.some((c) => c.wait)) changes.push({ say: NOW_OUTSIDE, wait: true })
   const waiting = changes.some((c) => c.wait)

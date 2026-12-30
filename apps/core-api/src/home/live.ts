@@ -5,10 +5,10 @@
 import { lstat, readdir } from 'node:fs/promises'
 import { join as at } from 'node:path'
 import type { ReadDoor, Road } from '@madeleine/gate'
-import type { DataTableName } from '@madeleine/db'
+import { CONFIRMED_DIR, type DataTableName } from '@madeleine/db'
 import { streamSSE } from 'hono/streaming'
 import { HOME_ROW_TABLES } from '../../../../schemas/home-reads.ts'
-import { isPersonaId } from '../../../../schemas/my-persona-schema.ts'
+import { isFreePageId, isPersonaId } from '../../../../schemas/my-persona-schema.ts'
 import { looksLikeSituation } from '../../../../schemas/situation-schema.ts'
 
 export const EARS_MAX = 20
@@ -16,7 +16,7 @@ const PING_MS = 15_000
 const LOOK_MS = 1000
 const SETTLE_MS = 150 // 달라졌으면 이만큼 뒤에 한 번 더 — 그대로면 알린다
 const SETTLE_MAX_MS = 2000 // 계속 바뀌어도 이보다 미루지 않는다
-const NAMES_MAX = 300 // 한 폴더에서 보는 파일
+const NAMES_MAX = 300 // 한 폴더에서 보는 파일. 자유 페이지의 자리에서는 정의와 페이지 폴더도 저마다 이만큼
 
 export const ROW_TABLES = HOME_ROW_TABLES satisfies readonly DataTableName[]
 type RowTable = (typeof ROW_TABLES)[number]
@@ -50,10 +50,11 @@ export const streamDoor: ReadDoor = {
   team: 'always',
 }
 
-export type LookFs = { readdir: (dir: string) => Promise<string[]>; lstat: (file: string) => Promise<{ isFile: () => boolean; mtimeMs: number; size: number; ino: number }> }
+export type LookFs = { readdir: (dir: string) => Promise<string[]>; lstat: (file: string) => Promise<{ isFile: () => boolean; isDirectory: () => boolean; mtimeMs: number; size: number; ino: number }> }
 
+const inName = (name: string) => (name.endsWith('.json') ? name.slice(0, -'.json'.length) : '')
 const isHomeName = (name: string) => {
-  const id = name.endsWith('.json') ? name.slice(0, -'.json'.length) : ''
+  const id = inName(name)
   return isPersonaId(id) || looksLikeSituation(id) // 꼴만 — 페르소나 · 상황의 파일을 열지 않는다
 }
 // 없는 것은 빈 것, 못 읽는 것은 그 까닭 낱말 (읽히다가 못 읽히게 된 것도 바뀐 것이다)
@@ -61,14 +62,25 @@ const missing = (where: string) => (e: unknown): string[] => {
   const code = (e as NodeJS.ErrnoException | undefined)?.code
   return code === 'ENOENT' ? [] : [`${where} ${code}`]
 }
-async function look(folders: readonly (string | null)[], single: readonly (string | null)[], fs: LookFs): Promise<string[]> {
+// pages = 자유 페이지의 자리 (docs/security/security-free-pages.md FP18): 정의 <id>.json과 페이지마다의 폴더 <id>/ — 그 안의 카드 파일과 확인 사본. 폴더가 아닌 것 · 고리에는 들어가지 않는다
+async function look(folders: readonly (string | null)[], single: readonly (string | null)[], pages: readonly (string | null)[], fs: LookFs): Promise<string[]> {
   const one = (file: string, word: string) =>
     fs.lstat(file).then((s) => (s.isFile() ? [`${word} ${s.mtimeMs} ${s.size} ${s.ino}`] : [])).catch(missing(word))
-  const each = folders.map(async (dir, i) => {
-    if (dir === null) return []
-    const names = (await fs.readdir(dir)).filter(isHomeName).sort().slice(0, NAMES_MAX)
-    return (await Promise.all(names.map((name) => one(at(dir, name), `${i} ${name}`)))).flat()
-  })
+  const every = async (names: string[], f: (name: string) => Promise<string[]>) => (await Promise.all(names.sort().slice(0, NAMES_MAX).map(f))).flat()
+  const inside = async (dir: string, word: string) => every((await fs.readdir(dir)).filter(isHomeName), (name) => one(at(dir, name), `${word} ${name}`))
+  const folder = async (dir: string, word: string) => ((await fs.lstat(dir)).isDirectory() ? inside(dir, word) : [])
+  const each = folders.map(async (dir, i) => (dir === null ? [] : inside(dir, `${i}`)))
+  each.push(
+    ...pages.map(async (dir) => {
+      if (dir === null || !(await fs.lstat(dir)).isDirectory()) return []
+      const names = await fs.readdir(dir)
+      const quiet = (f: Promise<string[]>, word: string) => f.catch(missing(word))
+      return [
+        ...(await every(names.filter((n) => isFreePageId(inName(n))), (n) => one(at(dir, n), `페이지 ${n}`))),
+        ...(await every(names.filter(isFreePageId), async (id) => [...(await quiet(folder(at(dir, id), `페이지 ${id}`), id)), ...(await quiet(folder(at(dir, id, CONFIRMED_DIR), `확인 ${id}`), id))])),
+      ]
+    }),
+  )
   each.push(...single.map(async (file, i) => (file === null ? [] : one(file, `파일 ${i}`))))
   return (await Promise.all(each.map((f, i) => f.catch(missing(`${i}`))))).flat()
 }
@@ -77,9 +89,9 @@ const same = (a: readonly string[], b: readonly string[]) => a.length === b.leng
 // 듣는 화면 하나. 밀린 알림은 "홈" · "세션"과 표의 집합뿐이라 쌓이지 않는다 (HL5)
 type Ear = { home: boolean; sessions: boolean; rows: Set<RowTable>; wake: () => void }
 
-// foldersOf = 볼 폴더들 · filesOf = 따로 볼 파일들 (바퀴마다 다시 묻는다). 기본 자리를 여기서 고르지 않는다
+// foldersOf = 볼 폴더들 · filesOf = 따로 볼 파일들 · pagesOf = 자유 페이지의 자리 (바퀴마다 다시 묻는다). 기본 자리를 여기서 고르지 않는다
 // sessions = 세션의 상태를 다시 물을 때인가 (묶음이 답한다). start = 듣기 시작하고 처음 묻는다. 파일을 보는 바퀴와 따로 돌아 서로 막지 않는다
-export function homeLive(foldersOf: () => readonly (string | null)[], fs: LookFs = { readdir, lstat }, sessions?: (start: boolean) => Promise<boolean>, filesOf: () => readonly (string | null)[] = () => []) {
+export function homeLive(foldersOf: () => readonly (string | null)[], fs: LookFs = { readdir, lstat }, sessions?: (start: boolean) => Promise<boolean>, filesOf: () => readonly (string | null)[] = () => [], pagesOf: () => readonly (string | null)[] = () => []) {
   const ears = new Set<Ear>()
   let timer: NodeJS.Timeout | undefined
   let looking = false
@@ -138,7 +150,7 @@ export function homeLive(foldersOf: () => readonly (string | null)[], fs: LookFs
     void askSessions()
     let wait = LOOK_MS
     try {
-      wait = judge(await look(foldersOf(), filesOf(), fs))
+      wait = judge(await look(foldersOf(), filesOf(), pagesOf(), fs))
     } catch {
       // 다음 바퀴에 다시 본다
     }

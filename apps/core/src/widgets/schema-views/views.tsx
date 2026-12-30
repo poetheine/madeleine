@@ -1,4 +1,4 @@
-import type { PageSchema } from '@schemas/page-schema'
+import type { ListMode, PageSchema } from '@schemas/page-schema'
 import { useState } from 'react'
 import { getRows, getSingle, type Row } from '@/entities/page-data'
 import { useFetch } from '@madeleine/foundry/api'
@@ -14,7 +14,7 @@ import { RowEditor } from './RowEditor'
 // 뷰 셋 (spec-parent-data.md 10절, 첫 뷰 = form · list · week-grid). 뷰는 데이터가 무엇인지 모른다:
 // 받는 것은 페이지 스키마(source · cells · group · summary)뿐
 
-type ViewProps = { page: PageSchema; cells: ResolvedCell[]; mocked: boolean; seed: number | null; onMessage: (m: string) => void }
+type ViewProps = { page: PageSchema; cells: ResolvedCell[]; mocked: boolean; seed: number | null; mode?: ListMode; onMessage: (m: string) => void }
 
 // ── form: 줄 하나를 칸으로 (source.single = 설정) ──
 function FormView({ page, cells, mocked, onMessage }: ViewProps) {
@@ -257,18 +257,19 @@ function WeekGridView({ page, cells, mocked, seed, onMessage }: ViewProps) {
 const VIEW_PARTS = { form: FormView, list: ListView, 'week-grid': WeekGridView } as const
 
 // 페이지 스키마 하나 → 화면. 뷰 이름으로 부품을 고른다
-export function SchemaView({ page, onMessage }: { page: PageSchema; onMessage: (m: string) => void }) {
+// mode = 고른 보기 (modes.ts). 보기를 적지 않은 페이지는 없다
+export function SchemaView({ page, mode, onMessage }: { page: PageSchema; mode?: ListMode; onMessage: (m: string) => void }) {
   const { seed } = useMock()
   const read = useCellsRead(page, seed)
   // list + expand(펼침 덩이): 찾기 겸 더하기 칸 · 목록 · 옆 칸 (expand/KeywordBoard.tsx). 같은 list 뷰의 한 모양 — 새 뷰가 아니다
-  // 링크 표의 list: 호스트로 묶은 목록 · 옆 칸 (expand/LinkBoard.tsx). 책 표의 list: 제목 차례의 목록 · 옆 칸 (expand/LibraryBoard.tsx). 페이지 스키마에 이 모양을 고르는 칸이 없어 표 이름으로 고른다 (레이블 걸음 4 뒤에도 그대로 — 고를 칸을 둘지는 정하지 않았다)
+  // 링크 표의 list: 호스트로 묶은 목록 · 옆 칸 (expand/LinkBoard.tsx). 책 표의 list: 제목 차례의 목록 · 옆 칸 (expand/LibraryBoard.tsx). 판은 표 이름으로 고르고, 그 판이 가진 보기 가운데 무엇으로 볼지는 페이지 스키마의 modes와 고른 mode가 말한다 (docs/plan/plan-view-switch.md 3절)
   const View = page.view !== 'list' ? VIEW_PARTS[page.view] : page.expand?.length ? KeywordBoard : page.source.table === 'portal.links' ? LinkBoard : page.source.table === 'portal.library' ? LibraryBoard : ListView
   if (!View) return <p className="error">없는 뷰: {page.view}</p>
   if (!read) return <p className="muted">읽는 중…</p>
   return (
     <Reads states={[read.state]}>
       <ReadFailed state={read.state} what="고를 것을" />
-      <View page={page} cells={read.cells} mocked={seed !== null} seed={seed} onMessage={onMessage} />
+      <View page={page} cells={read.cells} mocked={seed !== null} seed={seed} mode={mode} onMessage={onMessage} />
     </Reads>
   )
 }

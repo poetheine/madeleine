@@ -1,3 +1,5 @@
+import { keyBlocked } from './key'
+
 // /api 데이터 요청 (화면 서버가 같은 사이트의 API로 넘긴다). 원고 파일은 화면이 직접 고치지 않는다
 
 export class ApiError extends Error {
@@ -26,7 +28,8 @@ export async function postJson<T>(path: string, body: unknown, signal?: AbortSig
 
 // 앱 서버에 닿지 못했다는 표시 (docs/plan/plan-notice-pages.md 정할 것 6): 요청이 나가지 못함(status 0) · 화면 서버가 넘기지 못함(5xx에 빈 답 — 화면 서버의 /api 넘기기가 API를 못 찾을 때)
 const UNREACHABLE = 'API에 닿지 못했다'
-export const isUnreachable = (error: unknown): boolean => error instanceof ApiError && error.status !== 401 && error.message === UNREACHABLE
+// 열쇠 판이 덮은 동안의 401도 닿지 못한 것이다: 로그인해 막힘이 풀리면 reachAgain이 다시 읽는다 (docs/security/security-login.md LG24)
+export const isUnreachable = (error: unknown): boolean => error instanceof ApiError && (error.status === 401 ? keyBlocked() : error.message === UNREACHABLE)
 
 async function send<T>(path: string, init: RequestInit): Promise<T> {
   let response: Response
