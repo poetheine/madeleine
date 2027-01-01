@@ -13,7 +13,13 @@
       "Edit(~/.madeleine/home/.confirmed/**)",
       "Read(~/.madeleine/home/.backups/**)",
       "Edit(~/.madeleine/home/.backups/**)",
+      "Read(~/.madeleine/keys/**)",
+      "Edit(~/.madeleine/keys/**)",
       "Read(~/.madeleine/card-images/**)",
+      "Read(~/.claude/projects/*/*.jsonl)",
+      "Read(~/.claude/projects/*/*/subagents/**)",
+      "Read(~/.claude/history.jsonl)",
+      "Read(~/.claude/paste-cache/**)",
       "Read(.env.local)",
       "Read(**/.env.local)"
     ]

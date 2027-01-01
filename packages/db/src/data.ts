@@ -285,6 +285,12 @@ export function sqlStateOf(e: unknown): string {
   return 'unknown'
 }
 
+// 새 줄에 꼭 있어야 하는데(기본값이 없는 not null) 오지 않은 칸. DB까지 가면 까닭 없는 500이 된다. 표의 규칙(TABLE_RULES)이 제 까닭으로 먼저 거절하고, 여기는 남은 것을 모든 표에서 한 번에 본다
+function lackingFields(pages: PageSchema[], table: string, values: Record<string, unknown>): string[] {
+  const columns = columnsOf(table)
+  return [...writableFields(pages, table)].filter((k) => columns[k]?.notNull && !columns[k].hasDefault && values[k] === undefined)
+}
+
 // states를 주면 새 링크 · 키워드가 본문의 situationIds에 담긴 채 생긴다 (한 트랜잭션). 화면의 칸이 아니라 따로 받는다 — 고치기(updateRow)는 받지 않는다
 export async function createRow(db: Exec, pages: PageSchema[], table: string, input: unknown, states?: SituationStates) {
   let into: string[] = []
@@ -297,6 +303,8 @@ export async function createRow(db: Exec, pages: PageSchema[], table: string, in
   return friendly(() =>
     db.transaction(async (tx) => {
       const ruled = TABLE_RULES[table] ? await TABLE_RULES[table](tx, picked, null) : picked
+      const lacking = lackingFields(pages, table, ruled)
+      if (lacking.length) throw new EditError(400, `꼭 있어야 하는 칸이 없다: ${lacking.join(' · ')}`)
       const values = into.length ? { ...ruled, situationIds: into } : ruled
       const [row] = (await tx.insert(tableOf(table)).values(values).returning()) as Record<string, unknown>[]
       await tx.insert(editLogOf(table)).values({ table, rowId: Number(row.id), field: '(new)', before: null, after: values })
