@@ -10,8 +10,10 @@ import {
   CONFIRMED_MAX,
   confirmOps,
   confirmShown,
+  drawnIn,
   editProblem,
   emptyConfirmed,
+  filePrints,
   fileText,
   goesOf,
   goPrintOf,
@@ -25,13 +27,16 @@ import {
   minOf,
   NO_DRAWS,
   NO_FILE,
+  parseDrawn,
   parseOps,
+  pictureFiles,
   printAt,
   readConfirmed,
   readHomeFile,
   revertOps,
   shapeOf,
   spanIn,
+  unseenPart,
   usedIds,
   withPlaces,
   type CardRaw,
@@ -49,8 +54,10 @@ import {
 import type { Context } from 'hono'
 import { myPersonaHome } from '../../../../schemas/my-persona-home.ts'
 import { situationHome } from '../../../../schemas/situation-home.ts'
+import { cleanDress, filesIn, pictureOf, layersOf, type Dress, type PrintImage } from '../../../../schemas/card-look.ts'
 import type { Road } from '@madeleine/gate'
 import { readCapped } from '../gate/read-capped.ts'
+import { NO_IMAGES, type CardImages } from './card-images.ts'
 import { HOME_ACTIONS, homeDenyReason, type HomeAction, type HomePlace } from './gate.ts'
 import { confirmedPath, dirProblem, REAL_IO, WRITE_REASONS, writeConfirmed, writeConfirmedBytes, writeHome, type Io } from './store.ts'
 
@@ -61,6 +68,7 @@ export const HOME_BODY_MAX = HOME_FILE_MAX
 type DeskDeps = {
   readLinks: ReadLinks
   draws?: SituationDraws // 상황의 홈 카드가 읽어도 되는 페르소나
+  images?: Pick<CardImages, 'look'> // 카드 배경의 그림 파일
   io?: Io
   log?: (line: string) => void
 }
@@ -79,7 +87,7 @@ type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 // 동작마다 받는 칸 (HC5). seen = 화면이 본 파일의 지문 (파일이 없으면 'none') — 모든 쓰기에 꼭 (HC13)
-const BODY_KEYS: Record<HomeAction, readonly string[]> = { read: [], save: ['seen', 'ops'], accept: ['seen', 'id'], revert: ['seen', 'id'], seen: ['seen', 'id'], undo: ['seen'] }
+const BODY_KEYS: Record<HomeAction, readonly string[]> = { read: [], save: ['seen', 'ops'], accept: ['seen', 'id', 'pictures'], revert: ['seen', 'id'], seen: ['seen', 'id'], undo: ['seen'] }
 
 const printOfFile = (f: HomeFile) => (f.state === 'ok' ? f.print : f.state === 'none' ? NO_FILE : (f.over?.print ?? 'bad'))
 const rawOf = (f: HomeFile): Obj => (f.state === 'ok' ? f.raw : f.state === 'bad' ? (f.over?.raw ?? {}) : {})
@@ -101,12 +109,14 @@ function parseBody(text: string, action: HomeAction): Obj {
   return body
 }
 
+const printsIn = ({ look }: Dress): PrintImage[] => (look ? layersOf(look).flatMap((l) => pictureOf(l) ?? []).filter((p): p is PrintImage => 'print' in p) : [])
+
 // 되돌리기 하나 (찾은 것 꼭 3 · 꼭 4): 직전 저장의 앞 상태를 프로세스 메모리에 통째로 — 페르소나마다 하나, 파일과 사본이 저장 직후 그대로일 때만 쓴다.
 // 화면이 준 날것으로 다시 만들지 않으므로 틀린 카드 · 링크가 휴지통인 카드도 그대로 돌아오고, 사본도 함께 앞으로 돌아가 새로 확인되는 것이 없다. API를 다시 켜면 사라진다
 type Undo = { file: Uint8Array | null; copy: ConfirmedFile; copyChanged: boolean; filePrint: string; copyPrint: string }
 
 // 판의 읽기 · 저장 · 확인 · 되돌리기. 홈(mountHome)과 자유 페이지(../free-pages.ts)가 함께 쓴다. 되돌리기 하나는 판마다 갈린다 (slot)
-export function cardDesk({ readLinks, draws = NO_DRAWS, io = REAL_IO, log = console.log }: DeskDeps) {
+export function cardDesk({ readLinks, draws = NO_DRAWS, images = NO_IMAGES, io = REAL_IO, log = console.log }: DeskDeps) {
   const undos = new Map<string, Undo>()
 
   const run = async (c: Context, action: HomeAction, { place, base, pages, still }: Board): Promise<Response> => {
@@ -142,6 +152,7 @@ export function cardDesk({ readLinks, draws = NO_DRAWS, io = REAL_IO, log = cons
     const one = action === 'accept' || action === 'revert' || action === 'seen'
     if (one && typeof body.id !== 'string') throw new HomeEditError(400, 'id: 카드 하나')
     const id = String(body.id ?? '')
+    const pictures = filePrints(parseDrawn(body.pictures, 'pictures')) // 확인 창이 그려 보인 그림 파일 (받아들이기에만)
 
     // 바로가기가 가리키는 링크를 먼저 읽는다 — 이 뒤로는 기다림(await)이 없어 다른 저장이 끼어들지 못한다 (store.ts 머리).
     // 그사이 파일이 바뀌었으면 아래에서 지문이 달라 멈춘다
@@ -150,6 +161,9 @@ export function cardDesk({ readLinks, draws = NO_DRAWS, io = REAL_IO, log = cons
     const opCards = ops.flatMap((o) => ('card' in o ? [o.card] : []))
     const known = [...opCards, ...cardsIn(early.state === 'ok' ? early.raw : {}), ...(earlyCopy.state === 'ok' ? Object.values(earlyCopy.copy.cards).map((e) => e.card) : [])]
     const go = await goesOf(known.flatMap((x) => linkOf(x) ?? []), readLinks)
+    // 꾸밈 창이 그려 보였다는 그림 파일은 이름을 믿지 않고 지금 내용의 지문을 읽는다
+    const named = ops.flatMap((o) => ('card' in o && filePrints(o.shown).length ? filesIn(cleanDress(o.card).dress).map((i) => i.file) : []))
+    const files = await images.look([...new Set([...pictureFiles(early, earlyCopy), ...named])])
     for (const card of opCards) {
       const link = linkOf(card)
       const to = link === null ? null : go(link)
@@ -174,7 +188,7 @@ export function cardDesk({ readLinks, draws = NO_DRAWS, io = REAL_IO, log = cons
     const copy: Confirmed = confirmed.state === 'ok' ? confirmed.copy : emptyConfirmed(persona)
     const drawn = draws.read(persona)
     const mayDraw = drawn?.draws ?? []
-    const now = layer(base, pages, file, confirmed, mayDraw)
+    const now = layer(base, pages, file, confirmed, mayDraw, files)
     const unhidden = (now.home.hiddenCards ?? []).filter((h) => h.waiting).map((h) => h.id)
     const raw = file.state === 'ok' ? file.raw : {}
     const copyFile = confirmedPath(place.dir, persona)
@@ -187,10 +201,10 @@ export function cardDesk({ readLinks, draws = NO_DRAWS, io = REAL_IO, log = cons
     }
 
     // 동작의 목록을 파일에, 그다음 사본에 (HC19). 사본을 못 써도 내 파일은 저장됐다 — 그 카드가 "기다림"이나 "확인 안 함"으로 다시 보일 뿐이다
-    // drawing = 사람이 화면에서 놓은 카드인가 (save). 그 카드가 가리키는 페르소나만 상황의 draws에 더한다 — 파일에 숨어 있던 것 · 되돌린 것은 더하지 않는다 (SI19)
+    // drawing = 사람이 화면에서 놓은 카드인가 (save). 창이 그려 보인 그림의 지문은 이때만 사본에 오른다. 그 카드가 가리키는 페르소나만 상황의 draws에 더한다 — 파일에 숨어 있던 것 · 되돌린 것은 더하지 않는다 (SI19)
     const store = (list: readonly HomeOp[], prints?: typeof goPrint, drawing = false) => {
       const edited = applyOps(file, base, list, unhidden)
-      const next = withPlaces(confirmOps(copy, edited, base, list, prints), edited.raw)
+      const next = withPlaces(confirmOps(copy, edited, base, list, prints, drawing ? files : undefined), edited.raw)
       const out = fileText(edited.raw)
       const writes = confirmed.state !== 'bad' || confirmed.replace
       const more = drawing && drawn ? cardsIn(edited.raw).flatMap((x) => (isObj(x) && edited.saved.includes(x.id as string) && isObj(x.source) && isPersona(x.source.of) && !mayDraw.includes(x.source.of) ? [x.source.of] : [])) : []
@@ -233,6 +247,13 @@ export function cardDesk({ readLinks, draws = NO_DRAWS, io = REAL_IO, log = cons
       // 기다리는 카드를 고쳐 저장하면 보지 못한 넓힘까지 확인한 것이 된다 (G3)
       const waiting = opCards.find((x) => now.checks.get(x.id)?.state === 'waiting')
       if (waiting) throw new HomeEditError(409, `"${waiting.id}"은 확인을 기다리는 카드다 — 먼저 받아들이거나 되돌린다`)
+      // 저장하면 확인한 것이 된다 → 확인된 적 없는 그림은 그 카드의 창이 그려 보인 것만 (CS10). 파일이 없는 것과 바뀐 것을 가려 말하지 않는다
+      for (const o of ops) {
+        if (!('card' in o)) continue
+        const unseen = unseenPart(copy, base, o.card, drawnIn(o.shown, files))
+        if (unseen === 'css') throw new HomeEditError(409, `"${o.card.id}"의 손으로 적은 스타일(css)은 화면에서 새로 적지 않는다 — 카드 파일에 적은 뒤 화면에서 확인한다`)
+        if (unseen) throw new HomeEditError(409, `"${o.card.id}"의 배경 그림이 창에서 본 그림이 아니다. 그사이 그림 파일이 바뀌었거나 없어졌을 수 있다 — 카드 고치기에서 꾸밈을 펴 다시 보고 저장한다`)
+      }
       const done = store(ops, goPrint, true)
       log(`홈 저장: save ${done.confirmed ? '됨' : '됨 · 확인 기록은 못 씀'}`)
       return c.json({ seen: done.print, confirmed: done.confirmed, undo: canUndo(place.dir, persona) })
@@ -249,13 +270,19 @@ export function cardDesk({ readLinks, draws = NO_DRAWS, io = REAL_IO, log = cons
     if (action === 'revert') {
       if (!waits && !hiddenWaits && !gone) throw new HomeEditError(409, '되돌릴 앞 모습이 없다')
       const minFor = (card: CardRaw) => (isObj(card.source) ? minOf(shapeOf(card as unknown as HomeSection), received(card)) : null)
-      const done = store(revertOps(copy, file, base, id, { card: waits, gone, hidden: hiddenWaits }, minFor))
+      const done = store(revertOps(copy, file, base, id, { card: waits, gone, hidden: hiddenWaits, look: check?.lookOnly }, minFor, files))
       log('홈 저장: revert 됨')
       return c.json({ seen: done.print, confirmed: done.confirmed, undo: canUndo(place.dir, persona) })
     }
 
     if (action === 'accept' && !waits && !hiddenWaits) throw new HomeEditError(409, '기다리는 카드가 아니다 — 다시 읽는다')
-    if (action === 'seen' && (waits || hiddenWaits)) throw new HomeEditError(409, '읽는 자료가 넓어진 카드는 받아들이거나 되돌린다')
+    // 자료도 함께 기다리면 자료만 확인하고 꾸밈은 계속 기다린다 (home-edit.ts confirmCard)
+    if (action === 'accept' && check?.lookOnly && check.lookOff && !hiddenWaits) throw new HomeEditError(409, '이 판은 아직 이 꾸밈을 그리지 못해 받아들이지 않는다 — 꾸밈을 되돌리거나 그대로 둔다')
+    if (action === 'accept' && check?.lookOnly && check.lookGone && !hiddenWaits) throw new HomeEditError(409, '그림 파일이 없거나 받지 못할 파일이라 받아들이지 않는다 — 파일을 폴더에 넣고 다시 읽거나, 꾸밈을 되돌린다')
+    // 창이 그려 보인 그 그림일 때만. 그사이 갈아 끼운 것은 보지 못한 그림이다 (CS12)
+    const pending = now.home.sections.find((s) => s.id === id)?.pendingDress ?? now.home.hiddenCards?.find((h) => h.id === id)?.pendingDress
+    if (action === 'accept' && pending && !check?.lookOff && printsIn(pending).some((p) => !pictures.some((x) => x.print === p.print && x.fit === p.fit))) throw new HomeEditError(409, '창에서 본 그림이 아니다. 그사이 그림 파일이 바뀌었을 수 있다 — 다시 보고 답한다')
+    if (action === 'seen' && (waits || hiddenWaits)) throw new HomeEditError(409, check?.lookOnly ? '꾸밈이 확인을 기다리는 카드는 받아들이거나 되돌린다' : '읽는 자료가 넓어진 카드는 받아들이거나 되돌린다')
     if (action === 'seen' && !gone && !check && !moved) throw new HomeEditError(409, '확인할 것이 없는 카드다 — 다시 읽는다')
     if (action === 'accept' && waits) {
       const link = linkOf(cardNow)
@@ -263,7 +290,7 @@ export function cardDesk({ readLinks, draws = NO_DRAWS, io = REAL_IO, log = cons
       if (to?.kind === 'none') throw new HomeEditError(409, `새로 갈 곳을 열 수 없어 받아들이지 않는다 — ${to.why}`)
     }
     let next = copy
-    if (waits || action === 'seen') next = confirmCard(next, raw, base, id, goPrint(cardNow))
+    if (waits || action === 'seen') next = confirmCard(next, raw, base, id, goPrint(cardNow), action === 'accept' ? { pictures, files } : undefined)
     if (hiddenWaits) next = confirmShown(next, id)
     // 사본을 쓰기 바로 앞에서 내 파일의 지문을 한 번 더 — 본 것과 다른 선언을 확인하지 않게
     io.beforeConfirm?.()

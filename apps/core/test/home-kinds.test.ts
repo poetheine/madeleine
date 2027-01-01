@@ -138,10 +138,10 @@ describe('작가의 렌즈 · 번호의 끝', () => {
 describe('모달의 "무엇을"', () => {
   it('CEO는 다섯, 작가와 부모는 여덟. 키워드 하나는 두 자료가 다 있는 페르소나에만', () => {
     const keys = (p: string) => kindChoices(p, homePages(p, pages)).map((g) => [g.name, g.items.map((i) => i.name)])
-    expect(keys('ceo')).toEqual([['자료', ['키워드', '링크', '키워드 하나와 그 링크']], ['열기', ['바로가기']], ['꾸밈', ['구분 제목']]])
-    expect(keys('writer')).toEqual([['자료', ['책', '교정 기다림', '발행한 글', '링크', '키워드', '키워드 하나와 그 링크']], ['열기', ['바로가기']], ['꾸밈', ['구분 제목']]])
+    expect(keys('ceo')).toEqual([['자료', ['키워드', '링크', '키워드 하나와 그 링크']], ['열기', ['바로가기']], ['나누기', ['구분 제목']]])
+    expect(keys('writer')).toEqual([['자료', ['책', '교정 기다림', '발행한 글', '링크', '키워드', '키워드 하나와 그 링크']], ['열기', ['바로가기']], ['나누기', ['구분 제목']]])
     expect(keys('parent')[0][1].includes('키워드 하나와 그 링크')).toBe(false)
-    expect([keys('parent').flatMap((g) => g[1]).length, keys('parent')[2]]).toEqual([8, ['꾸밈', ['구분 제목']]])
+    expect([keys('parent').flatMap((g) => g[1]).length, keys('parent')[2]]).toEqual([8, ['나누기', ['구분 제목']]])
   })
   const keywordTo = (id: number) => (id === 12 ? { id, term: '가마 온도' } : { id, why: '없다' })
   const card = (raw: Any) => cardOf(raw, { pages: homePages('writer', pages), goTo: () => ({ kind: 'none', why: '-' }), keywordTo })

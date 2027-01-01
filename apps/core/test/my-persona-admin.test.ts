@@ -432,6 +432,20 @@ describe('목록과 상세', () => {
     await new Promise((r) => setTimeout(r, 30))
     expect(all('.persona-detail__ask li').map((x) => x.textContent)).toEqual(['이름과 홈의 카드', '묶음이 준 줄', '메모', '이은 세션 폴더', '이 페르소나에만 보이는 키워드 · 링크'])
   })
+  it('세션 폴더의 길이 없는 판(404)에서는 그 줄이 없다. 닿지 않은 것이면 남는다 (#269)', async () => {
+    put(A, '정원사')
+    prefs = [pref(A, false)]
+    for (const [answer, there] of [[() => new Response('404 Not Found', { status: 404 }), false], [() => { throw new TypeError('Failed to fetch') }, true]] as const) {
+      cut = (p) => (p.includes('session-desk') ? answer() : undefined)
+      await open()
+      pick('정원사')
+      press(button('지우기…'))
+      const lines = () => all('.persona-detail__ask li').map((x) => x.textContent!)
+      await until(() => lines().some((t) => t.includes('키워드 2개')))
+      await new Promise((r) => setTimeout(r, 30))
+      expect([lines().includes('이은 세션 폴더'), lines().length]).toEqual([there, there ? 5 : 4])
+    }
+  })
   it('서버가 켜진 것으로 보면 지우지 않고 알린다', async () => {
     put(A, '정원사')
     prefs = [pref(A, false)]

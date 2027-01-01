@@ -10,13 +10,18 @@ import { addColumn, autoTitle, columnChoices, columnsAt, draftProblems, dropColu
 import type { Spot } from '../model/grid'
 import { PAGE_TITLE } from '../model/pages'
 import type { Words } from '../model/words'
+import type { Worn } from '../model/look'
+import type { DrawnPicture, Seen, Styling } from '../model/styling'
 import { placeOf, type ScreenName } from './CardFace'
+import { LookEdit, lookWord, useLookState, type LookState } from './LookEdit'
+import { LookSides } from './LookSides'
 import { Modal } from './Modal'
+import { useHomePieces } from './pieces'
 import { ShortcutIcon } from './ShortcutIcon'
 
 // 카드 더하기 · 고치기 (새 9-6 · 새 9-7의 1): 새 4의 네 단계를 모달에서. 첫 단계만 고르면 놓을 수 있는 카드가 선다.
 // 쓰다 만 것(draft)은 부르는 쪽이 지닌다 — 닫아도 사라지지 않고 다시 열면 이어진다. 손잡이가 없는 칸은 보이기만 하고 그대로 둔다
-export type Draft = { raw: RawCard; kept?: KeptRow } // kept = 세기로 바꾸기 전의 줄 모양
+export type Draft = { raw: RawCard; kept?: KeptRow; styling?: Styling } // kept = 세기로 바꾸기 전의 줄 모양 · styling = 꾸밈에서 고르던 것
 export type LinkChoice = { id: number; name: string; place: string; received: boolean; why?: string } // why = 열 수 없는 까닭
 
 type Props = {
@@ -41,22 +46,37 @@ type Props = {
   cardOf: (raw: RawCard) => HomeCard
   spotOf: (c: HomeCard) => Spot // 지금 놓으면 설 자리
   cols: number // 그 자리의 격자
-  face: (c: HomeCard, box: Spot['box']) => ReactNode // 실제 자료로 그린 카드
+  face: (c: HomeCard, box: Spot['box'], worn?: Worn | null) => ReactNode // 실제 자료로 그린 카드. worn = 지금 화면의 것 대신 입힐 꾸밈 (미리 보기의 밝은 · 어두운 화면)
+  pxOf: (box: Spot['box']) => [w: number, h: number]
+  was?: { raw: RawCard; look?: HomeCard['look'] } // 고치기를 켠 때의 글과 홈의 답이 준 꾸밈: 파일 그림의 지문이 거기에 있다
+  seen: Seen // 이 창이 그려 보인 배경 그림
+  onSeen: (key: string, drawn: DrawnPicture) => void
   onClose: () => void
   onPlace: (raw: RawCard) => void
 }
 
 const PREVIEW = 'preview'
+const NO_SIZE: [number, number] = [0, 0]
 const startShortcut = (to: string, title: string, color: ShortcutColor): RawCard => ({ id: PREVIEW, title, source: { kind: 'shortcut', to }, color })
 
-export function CardDialog({ open, mode, draft, before, onDraft, hidden, onShow, onToBase, words, persona, pages, lenders, links, keywords, keywordTo, screens, myPages, screenName, cardOf, spotOf, cols, face, onClose, onPlace }: Props) {
+export function CardDialog({ open, mode, draft, before, onDraft, hidden, onShow, onToBase, words, persona, pages, lenders, links, keywords, keywordTo, screens, myPages, screenName, cardOf, spotOf, cols, face, pxOf, was, seen, onSeen, onClose, onPlace }: Props) {
   const uid = useId()
   const situation = looksLikeSituation(persona) // 상황의 홈: 새 카드는 담긴 것에서 시작하고, 2단계가 "보일 것"이다
   const raw = draft?.raw
   const card = raw && cardOf(raw)
   const problems = card ? draftProblems(card, before) : []
+  const [dressing, setDressing] = useState(false) // 꾸밈을 폈다. 처음에는 접혀 있다
+  useEffect(() => {
+    if (!open) setDressing(false)
+  }, [open])
+  const shown = open ? raw : undefined // 닫힌 창은 그리지도 읽지도 않는다
+  const styling = draft?.styling ?? {}
+  const spot = card && spotOf(card)
+  const size = spot ? pxOf(spot.box) : NO_SIZE
+  const look = useLookState({ raw: shown, before, was, seen, styling, open: dressing && !!shown, size })
+  if (look.why) problems.push(look.why)
   const ready = !!card && problems.length === 0
-  const set = (next: RawCard, kept = draft?.kept) => onDraft({ raw: next, kept })
+  const set = (next: RawCard, kept = draft?.kept) => onDraft({ raw: next, kept, styling: draft?.styling })
   const kind = raw?.source.kind
   const titleFor = (s: RawCard['source']) => autoTitle(s, { keywordTo, linkName: (to) => shortcutTo(to).title })
   // 화면이 채운 이름인가. 손으로 적은 이름은 무엇을 · 어디를 바꿔도 남긴다. 있는 카드의 "최근 링크" 같은 이름은 사람이 둔 것으로 본다
@@ -72,15 +92,15 @@ export function CardDialog({ open, mode, draft, before, onDraft, hidden, onShow,
   }
 
   // 무엇을 — 여섯까지는 한 줄씩, 넘으면 묶음의 제목을 단다 (새 9-10)
-  const groups = kindChoices(persona, pages, lenders)
+  const groups = kindChoices(persona, pages, lenders, useHomePieces().cards.some((p) => p.shape === 'calendar'))
   const start = (key: string): RawCard => {
     if (key === 'shortcut') return shortcutStart
     const { of, table } = parseKey(key)
-    const source = key === 'heading' ? ({ kind: 'heading' } as const) : key === KEYWORD_KIND ? startKeyword(keywords?.[0] ? `keyword:${keywords[0].id}` : '') : startSource(table, situation, of)
+    const source = key === 'heading' || key === 'calendar' ? ({ kind: key } as const) : key === KEYWORD_KIND ? startKeyword(keywords?.[0] ? `keyword:${keywords[0].id}` : '') : startSource(table, situation, of)
     return { id: PREVIEW, title: titleFor(source), source }
   }
   const grouped = groups.reduce((n, g) => n + g.items.length, 0) > 6
-  const locked = !!raw && kind !== 'table' && kind !== 'shortcut' && kind !== 'heading' // 안내 카드: 이름만
+  const locked = !!raw && kind !== 'table' && kind !== 'shortcut' && kind !== 'heading' && kind !== 'calendar' // 안내 카드: 이름만
   const kept = raw ? fileOnly(raw, pages) : []
 
   return (
@@ -121,7 +141,7 @@ export function CardDialog({ open, mode, draft, before, onDraft, hidden, onShow,
       <div className="home-make">
         <div className="home-make__steps">
           {locked ? (
-            <p className="home-hint">{kind === 'document' ? '문서 카드는' : '안내 카드는'} 이름만 화면에서 고친다</p>
+            <p className="home-hint">{kind === 'document' ? '문서 카드는' : '안내 카드는'} 이름과 꾸밈만 화면에서 고친다</p>
           ) : (
             <fieldset>
               <legend>1. 무엇을</legend>
@@ -155,6 +175,7 @@ export function CardDialog({ open, mode, draft, before, onDraft, hidden, onShow,
               }}
             />
           )}
+          {raw && kind === 'calendar' && <CalendarStep raw={raw} uid={uid} onRaw={set} />}
           {raw && kind === 'shortcut' && (
             <Where raw={raw} uid={uid} links={links} screens={screens} myPages={myPages} onPick={(to) => {
               const next = shortcutTo(to)
@@ -164,18 +185,26 @@ export function CardDialog({ open, mode, draft, before, onDraft, hidden, onShow,
           )}
           {raw && (
             <fieldset>
-              <legend>{locked ? '이름' : kind === 'heading' ? '2. 이름' : kind === 'shortcut' ? '3. 이름' : '4. 이름'}</legend>
+              <legend>{locked ? '이름' : kind === 'heading' ? '2. 이름' : kind === 'shortcut' || kind === 'calendar' ? '3. 이름' : '4. 이름'}</legend>
               <input type="text" aria-label="카드 이름" value={raw.title} onChange={(e) => set({ ...raw, title: e.target.value })} onFocus={(e) => e.target.select()} />
               {kind === 'shortcut' && pageIdOf(raw.source.to) !== null && raw.title === PAGE_TITLE && <p className="home-hint" data-page-title>그대로 두면 페이지의 지금 이름이 보인다</p>}
             </fieldset>
           )}
           {raw && kind === 'shortcut' && <Picture raw={raw} onRaw={set} />}
+          {raw && (
+            <details className="home-look" open={dressing} onToggle={(e) => setDressing(e.currentTarget.open)} data-look-edit>
+              <summary>
+                꾸밈 <small>{lookWord(raw)}</small>
+              </summary>
+              {dressing && <LookEdit raw={raw} before={before} styling={styling} state={look} problems={card?.lookProblems} onChange={(next, more) => onDraft({ raw: next, kept: draft?.kept, styling: more })} />}
+            </details>
+          )}
           {kept.length > 0 && <p className="home-hint" data-kept>글에서만 고치는 것 — 그대로 둔다: {kept.join(' · ')}</p>}
           {!raw && <p className="home-hint">하나를 고르면 나머지가 채워진다. 그대로 놓아도 된다</p>}
         </div>
         <section className="home-make__side" aria-labelledby={`${uid}-pre`}>
           <h4 id={`${uid}-pre`}>미리 보기</h4>
-          {card ? <Landing card={card} spot={spotOf(card)} cols={cols} moving={mode === 'add'} place={card.source.kind === 'shortcut' ? placeOf(card.go, screenName) : ''} face={face} /> : <p className="home-hint">아직 없다</p>}
+          {card && spot ? <Landing card={card} spot={spot} cols={cols} moving={mode === 'add'} place={card.source.kind === 'shortcut' ? placeOf(card.go, screenName) : ''} face={face} look={look} size={size} onSeen={onSeen} /> : <p className="home-hint">아직 없다</p>}
           {problems.length > 0 && (
             <ul className="error home-make__why" role="status">
               {problems.map((m) => (
@@ -195,8 +224,29 @@ export function CardDialog({ open, mode, draft, before, onDraft, hidden, onShow,
   )
 }
 
-// 놓이면 설 크기 그대로
-function Landing({ card, spot, cols, moving, place, face }: { card: HomeCard; spot: Spot; cols: number; moving: boolean; place: string; face: Props['face'] }) {
+// 달력: 안 적은 것은 일요일 · 보임. 처음 값으로 되돌리면 칸을 뺀다
+function CalendarStep({ raw, uid, onRaw }: { raw: RawCard; uid: string; onRaw: (r: RawCard) => void }) {
+  const put = (over: Record<string, unknown>) => onRaw({ ...raw, source: patch(raw.source, over) })
+  return (
+    <fieldset data-calendar-step>
+      <legend>2. 어떻게</legend>
+      <div role="radiogroup" aria-label="한 주의 첫날" className="home-make__group">
+        <small>한 주의 첫날</small>
+        {([['sunday', '일요일'], ['monday', '월요일']] as const).map(([week, name]) => (
+          <label key={week}>
+            <input type="radio" name={`${uid}-week`} value={week} checked={(raw.source.week ?? 'sunday') === week} onChange={() => put({ week: week === 'sunday' ? undefined : week })} /> {name}
+          </label>
+        ))}
+      </div>
+      <label>
+        <input type="checkbox" checked={raw.source.holidays !== false} onChange={(e) => put({ holidays: e.target.checked ? undefined : false })} /> 공휴일 보이기
+      </label>
+    </fieldset>
+  )
+}
+
+// 놓이면 설 크기 그대로. 꾸밈을 펴면 같은 카드를 밝은 화면과 어두운 화면으로 나란히
+function Landing({ card, spot, cols, moving, place, face, look, size, onSeen }: { card: HomeCard; spot: Spot; cols: number; moving: boolean; place: string; face: Props['face']; look: LookState; size: [number, number]; onSeen: Props['onSeen'] }) {
   const [x, y, w, h] = spot.box
   const word = spotWord(card, spot, cols)
   return (
@@ -207,7 +257,7 @@ function Landing({ card, spot, cols, moving, place, face }: { card: HomeCard; sp
         {!moving && ' — 자리는 그대로'}
       </p>
       {place && <p className="home-hint">갈 곳: {place}</p>}
-      {face(card, spot.box)}
+      {look.sides ? <LookSides dress={look.dress} names={look.names} pictures={look.pictures} size={size} face={(worn) => face(card, spot.box, worn)} onSeen={onSeen} /> : face(card, spot.box)}
     </>
   )
 }
@@ -391,7 +441,7 @@ function useLabelNames() {
   const [names, setNames] = useState<string[] | null>([])
   useEffect(() => {
     let alive = true
-    getLabels().then((list) => alive && setNames(list.map((l) => l.name)), () => alive && setNames(null))
+    getLabels('words').then((list) => alive && setNames(list.map((l) => l.name)), () => alive && setNames(null))
     return () => {
       alive = false
     }

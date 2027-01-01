@@ -6,7 +6,7 @@
 // - 받아들이기 · 되돌리기는 한 건에 트랜잭션 하나 — 링크 · 받은 것 · 제안이 함께 바뀌거나 하나도 안 바뀐다
 import { and, asc, desc, eq, gt, inArray, isNull, ne, notExists, notInArray, sql } from 'drizzle-orm'
 import type { Exec } from './client.ts'
-import { checkLabelIds, parseLabelIds } from './labels.ts'
+import { checkLabelIds, isWordLabel, parseLabelIds } from './labels.ts'
 import { lastEditOf, logLink, setLink, setTrashed } from './link-log.ts'
 import { planAccept, receivedUrl, sealOf, type AcceptPlan, type PlanSource } from './proposal-plan.ts'
 import { isReceivedId, safely } from './received.ts'
@@ -45,7 +45,7 @@ export function listProposals(db: Exec): Promise<ProposalRow[]> {
       .orderBy(desc(received.relayedAt), desc(proposals.id))
     const open = rows.filter((r) => r.state === 'open')
     const urls = [...new Set(open.flatMap((r) => addressOf(r.url) ?? []))]
-    const known = open.length ? await db.select(pickLabels).from(labels) : []
+    const known = open.length ? await db.select(pickLabels).from(labels).where(isWordLabel) : []
     const have = urls.length ? await db.select(pickLinks).from(links).where(inArray(links.url, urls)) : []
     return rows.map(({ state, ...r }) => {
       if (state !== 'open') return { id: r.id, receivedId: r.receivedId, state, plan: null, seal: null }
@@ -123,7 +123,7 @@ export function acceptProposal(db: Exec, id: number, seal: string, withNote: boo
       if (p.state !== 'open') return p.state === 'accepted' ? 'already' : 'changed'
       const [r] = await tx.select().from(received).where(eq(received.id, p.receivedId)).for('update')
       if (!r || r.deletedAt || r.movedTo) return 'changed'
-      const known = await tx.select(pickLabels).from(labels).for('share')
+      const known = await tx.select(pickLabels).from(labels).where(isWordLabel).for('share')
       const address = addressOf(r.url)
       const [link = null] = address === null ? [] : await tx.select(pickLinks).from(links).where(eq(links.url, address)).for('update')
       const src = sourceOf({ id: p.id, receivedId: p.receivedId, body: p.body, text: r.text, url: r.url, title: r.title })

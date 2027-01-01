@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Label } from '../src/entities/label'
 import { ART } from '../src/widgets/schema-views/expand/library/Faces'
 import { ARTS, CLOTHS, contrast, inkOn, lookOf } from '../src/widgets/schema-views/expand/library/look'
-import { booksIn, hasLeft, nameOf, rowsOf, type Row } from '../src/widgets/schema-views/expand/library/rows'
+import { booksIn, hasLeft, labelsInOrder, nameOf, rowsOf, type Row } from '../src/widgets/schema-views/expand/library/rows'
 import { byTitle, toBook, type Book } from '../src/widgets/schema-views/expand/libraryRows'
 
 const book = (id: number, title: string, more: Partial<Book> = {}): Book => ({ ...toBook({ id, title, status: 'read' }, []), ...more })
@@ -19,9 +19,15 @@ describe('선반', () => {
   it('권수가 같으면 이름의 차례', () => {
     expect(names(rowsOf([book(1, '가', { labelIds: [1] }), book(2, '나', { labelIds: [2] })], LABELS)).map(([n]) => n)).toEqual(['바다', '의자'])
   })
-  it('레이블이 여럿인 책은 위에서 처음 맞는 선반에만', () => {
-    const books = [book(1, '가', { labelIds: [1, 2] }), book(2, '나', { labelIds: [2] }), book(3, '다', { labelIds: [1] }), book(4, '라', { labelIds: [2] })]
-    expect(names(rowsOf(books, LABELS))).toEqual([['바다', [1, 2, 4]], ['의자', [3]]])
+  it('레이블이 여럿인 책은 붙인 첫 레이블의 선반에만. 책을 더해 선반의 차례가 바뀌어도 옮겨 가지 않는다', () => {
+    const books = [book(1, '가', { labelIds: [1, 2] }), book(2, '나', { labelIds: [2] }), book(3, '다', { labelIds: [2, 1] }), book(4, '라', { labelIds: [2] })]
+    expect(names(rowsOf(books, LABELS))).toEqual([['바다', [2, 3, 4]], ['의자', [1]]])
+    const more = [5, 6, 7].map((id) => book(id, `책 ${id}`, { labelIds: [1] }))
+    expect(names(rowsOf([...books, ...more], LABELS))).toEqual([['의자', [1, 5, 6, 7]], ['바다', [2, 3, 4]]])
+  })
+  it('첫 레이블이 휴지통에 있으면 살아 있는 다음 것의 선반에', () => {
+    expect(names(rowsOf([book(1, '가', { labelIds: [9, 3, 1] })], LABELS))).toEqual([['셈', [1]]])
+    expect(labelsInOrder([9, 3, 1], LABELS).map((l) => l.id)).toEqual([3, 1])
   })
   it('레이블이 없거나 휴지통으로 간 레이블뿐이면 맨 끝의 아직 자리 없음', () => {
     expect(names(rowsOf([book(1, '가', { labelIds: [99] }), book(2, '나'), book(3, '다', { labelIds: [3] })], LABELS))).toEqual([['셈', [3]], [null, [1, 2]]])

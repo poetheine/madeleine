@@ -1,14 +1,14 @@
 import { memo, type CSSProperties, type ReactNode } from 'react'
 import type { Book } from '../libraryRows'
-import { CLOTHS, inkOn, lookOf, type Look } from './look'
+import { colorsOf, inkOn, lookOf, type ColorBook, type Look } from './look'
 import type { SpineLook } from './spineLook'
 import './library.css'
 
 // 책등. 그림은 모두 SVG로 그린다 (그림 파일 0 · 바깥 요청 0). 글은 그 위의 보통 글자다 — 넘치면 줄임표가 붙는다
 
-function lookStyle(look: Look): CSSProperties {
-  const [bg, a, b] = CLOTHS[look.cloth]
-  return { '--h': look.h, '--t': look.t, '--cloth': bg, '--ink': inkOn(bg), '--a': a, '--b': b, '--ink-a': inkOn(a) } as CSSProperties
+function lookStyle(book: ColorBook, look: Look): CSSProperties {
+  const { cloth, ink, a, b } = colorsOf(book)
+  return { '--h': look.h, '--t': look.t, '--cloth': cloth, '--ink': ink, '--a': a, '--b': b, '--ink-a': inkOn(a) } as CSSProperties
 }
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
@@ -31,14 +31,14 @@ export const ART: ReactNode[] = [
   <g key="10"><rect y="102" width="100" height="48" fill={B} /><path d="M0 150 14 112 28 150 42 108 58 150 74 116 100 150Z" fill={A} /></g>,
 ]
 
-export type SpineBook = Pick<Book, 'title' | 'author' | 'publisher' | 'pages'>
+export type SpineBook = ColorBook & Pick<Book, 'publisher' | 'pages'>
 
 // 단색(무늬 없음)이면 글이 책등 전체를 나눠 쓴다. 폭과 높이는 무엇을 적든 같다 — 바꿔도 책의 자리가 그대로다. 빈 지은이 · 출판사는 자리를 차지하지 않는다
 export const Spine = memo(function Spine({ book, look: { text, art } }: { book: SpineBook; look: SpineLook }) {
   const look = lookOf(book)
   const foot = text !== 'title' && (!art || look.art < FLAT) ? book[text] : ''
   return (
-    <span className="bs-spine" data-art={art ? look.art : undefined} data-solid={!art || undefined} data-lines={foot ? 2 : 1} data-font={look.font} data-wide={look.t >= 38 || undefined} data-long={book.title.length > 8 || undefined} style={lookStyle(look)}>
+    <span className="bs-spine" data-art={art ? look.art : undefined} data-solid={!art || undefined} data-lines={foot ? 2 : 1} data-font={look.font} data-wide={look.t >= 38 || undefined} data-long={book.title.length > 8 || undefined} style={lookStyle(book, look)}>
       {art && (
         <svg viewBox={`0 0 ${(look.t / look.h) * 150} 150`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
           {ART[look.art]}
@@ -49,3 +49,15 @@ export const Spine = memo(function Spine({ book, look: { text, art } }: { book: 
     </span>
   )
 })
+
+// 고른 책의 머리에 서는 작은 표지. 책등과 같은 두 색 위에 제목 · 지은이 · 출판사만. 같은 글이 옆에 있어 화면 읽기에는 숨긴다
+export function Cover({ book }: { book: ColorBook & Pick<Book, 'publisher'> }) {
+  const { cloth, ink } = colorsOf(book)
+  return (
+    <span className="bs-cover" aria-hidden="true" style={{ '--cloth': cloth, '--ink': ink } as CSSProperties}>
+      <strong>{book.title}</strong>
+      {book.author && <span>{book.author}</span>}
+      {book.publisher && <small>{book.publisher}</small>}
+    </span>
+  )
+}

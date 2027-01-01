@@ -5,13 +5,14 @@
 // 조각이 없으면 첫 /api 요청 하나만 머리 없이 내보내고 나머지는 그 답을 기다린다: 401이면 막고, 아니면(지어낸 응답으로 /api를 가로채는 화면 시험) 그대로 둔다.
 // 조각이 있어도 아직 맞는다는 답을 받지 못한 조각이면 같다: 첫 요청 하나만 머리를 붙여 내보내고(401이면 다른 탭의 새 조각으로 한 번 더) 나머지는 그 끝을 기다린다 — 무른 열쇠에 요청이 몰려 나가지 않게
 // 로그인 (이슈 #18, docs/security/security-login.md LG19 ~ LG25): 막힌 조각은 버리지 않고 KEY_OLD로 옮겨 두었다가 로그인할 때 함께 낸다 — 같은 브라우저임을 보여 있던 자리를 되살린다.
+// 다른 자료 폴더의 앱이 거절해 치워진 조각은 아직 살아 있을 수 있다 (LG28 ~ LG30): 켤 때 쓸 조각이 없으면 KEY_OLD를 이 탭의 조각으로 두고 위의 "첫 요청 하나만"에 맡긴다. 성공한 답을 받은 뒤에만 제자리로 돌린다.
 // 되살린 자리면 새로 읽지 않고 막힘만 푼다. 그 탭에 치던 글이 그대로 남는다. 멈춘 요청을 저절로 다시 보내지 않는다 (다시 읽는 것은 읽기뿐 — useFetch.ts reachAgain)
 import { browserKey } from '@madeleine/browser-keys'
 
 export const KEY_HEADER = 'x-madeleine-key' // 서버의 gate/key.ts와 같은 이름
 export const LEFT_HEADER = 'x-madeleine-left' // 짧은 자리의 답에만: 남은 초
 export const KEY_STORE = browserKey('key')
-export const KEY_OLD = browserKey('key-old') // 막힌 조각. 이것으로는 아무것도 열리지 않는다
+export const KEY_OLD = browserKey('key-old') // 막힌 조각. 여는 것은 늘 서버의 열쇠 책이다 — 거기 살아 있으면 다시 쓰고, 끝났으면 401이다
 export const KEY_SAME = browserKey('key-same') // KEY_STORE보다 먼저 적는다: 새 조각이 있던 자리의 것인가 — 다른 탭이 새로 읽을지 고른다
 export const KEY_OUT = browserKey('key-out') // 로그아웃했다. 다른 탭에 알리는 것이고, 다음에 들어올 때까지 판의 까닭이 된다
 const OUT_LOGIN = ':login' // KEY_OUT의 끝에: 비밀번호를 정한 앱이다
@@ -41,6 +42,7 @@ export type KeyClient = ReturnType<typeof createKeyClient>
 
 export function createKeyClient(env: KeyEnv) {
   let piece: string | null = null
+  let tried: string | null = null // 치워 둔 조각으로 켰고 아직 성공한 답을 받지 못했다 (LG28)
   let blocked = false
   let entering: Promise<void> = Promise.resolve()
   let worked = false // 이 탭이 맞는다는 답을 받은 적이 있다 = 그려 둔 화면이 있다
@@ -106,6 +108,14 @@ export function createKeyClient(env: KeyEnv) {
     write(KEY_OLD, null)
     write(KEY_OUT, null)
   }
+  // 치워 둔 조각이 살아 있었다: 제자리로 돌린다 (LG29). 답을 기다리는 사이 다른 탭이 로그아웃했거나 새 조각을 두었으면 손대지 않는다
+  function restore(mine: string) {
+    tried = null
+    if (blocked || piece !== mine || read(KEY_OUT) || stored()) return
+    write(KEY_SAME, '1')
+    write(KEY_STORE, mine)
+    if (read(KEY_OLD) === mine) write(KEY_OLD, null)
+  }
   function free() {
     blocked = false
     probe = null
@@ -165,6 +175,7 @@ export function createKeyClient(env: KeyEnv) {
     piece = stored()
     if (env.location.hostname !== '127.0.0.1') return block('host') // localhost는 출처가 달라 저장소가 갈린다 (KEY18)
     if (value) entering = enter(value)
+    else if (!piece && !read(KEY_OUT)) piece = tried = shaped(read(KEY_OLD)) // 켤 때 한 번만. 로그아웃한 브라우저에서는 쓰지 않는다
   }
 
   // 이미 열린 탭에 한 번 주소를 붙여 넣었을 때 (같은 길이라 다시 읽지 않고 조각만 바뀐다): 같은 차례로 지우고 들어온다.
@@ -281,6 +292,11 @@ export function createKeyClient(env: KeyEnv) {
     }
     const r = await send(used)
     if (r.status !== 401) {
+      // 403 · 500은 열쇠를 본 답이 아닐 수 있다 → 치워 둔 조각은 성공한 답을 받을 때까지 맞은 것으로 치지 않는다
+      if (used === tried) {
+        if (!r.ok) return r
+        restore(used)
+      }
       if (piece === used) confirmed = used
       heard(r)
       return r

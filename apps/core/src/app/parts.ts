@@ -35,6 +35,7 @@ export const LIST: Line[] = [
   { always: 'trash', app: '*' },
   { name: 'services', app: '*', prefixes: ['<앱>/<Lens>/services'], file: import.meta.glob('./parts/services.tsx', { eager: true }) },
   { name: 'issue-turns', app: 'cns', prefixes: [], file: import.meta.glob('./parts/issue-turns.tsx', { eager: true }) },
+  { name: 'calendar', app: '*', prefixes: [], file: import.meta.glob('./parts/calendar.tsx', { eager: true }) },
   { name: 'claude-usage', app: '*', prefixes: [], file: import.meta.glob('./parts/claude-usage.tsx', { eager: true }) },
   { always: 'personas', app: '*' },
   { always: 'settings', app: '*' },

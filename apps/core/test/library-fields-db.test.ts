@@ -96,6 +96,19 @@ describe.each(LABS)('0022 → 0023 — $name', (lab) => {
     expect(out).not.toHaveBeenCalled()
     out.mockRestore()
   })
+  it('두 색을 적고, 저절로로 되돌리고, 버렸다 되살린다. 고친 칸마다 기록 한 줄', async () => {
+    const D = db.owner.db
+    const id = Number((await save()).id)
+    const was = await edits()
+    expect((await patch(id, { coverColor: '#1F63E0', inkColor: '#ffd400' })).row).toMatchObject({ coverColor: '#1f63e0', inkColor: '#ffd400' })
+    expect((await edits()) - was).toBe(2)
+    await trashRow(D, 'portal.library', id)
+    await restoreRow(D, 'portal.library', id)
+    expect((await listed()).find((r) => r.id === id)).toMatchObject({ coverColor: '#1f63e0', inkColor: '#ffd400' })
+    await expect(patch(id, { coverColor: '' })).rejects.toMatchObject({ status: 400 })
+    expect((await patch(id, { coverColor: '', inkColor: '' })).row).toMatchObject({ coverColor: '', inkColor: '' })
+    await db.owner.sql`delete from portal.library where id = ${id}`
+  })
   it('하나라도 틀리면 목록째 거절하고 줄이 그대로다. 까닭에 값이 없다', async () => {
     const id = Number((await save({ exampleUrls: 'https://example.com/keep' })).id)
     const start = [await books(), await edits()]
@@ -114,7 +127,8 @@ describe.each(LABS)('0022 → 0023 — $name', (lab) => {
       [{ isbn: '9780000000003' }, /끝자리의 셈/],
       [{ isbn: '978000000000' }, /13자리/],
       [{ keywordIds: [1] }, /고칠 수 없다/],
-      [{ coverColor: '#ffffff' }, /고칠 수 없다/],
+      [{ coverColor: 'marker' }, /바탕색은 #과/],
+      [{ inkColor: '#ffffff' }, /글자색은 바탕색과 함께/],
     ]
     for (const [body, why] of cases)
       for (const job of [() => patch(id, body), () => save(body)]) {

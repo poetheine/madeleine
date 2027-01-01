@@ -75,6 +75,7 @@ export function CardMenu({ name, named, fixed, mine, busy, box, cols, cell, bar,
   }, [box.join()])
   useEffect(() => {
     const read = () => {
+      if (!ref.current) return // 메뉴가 사라진 뒤에 한 번 더 불릴 때가 있다
       pressed.current = null
       if (!inside.current) again.current()
     }

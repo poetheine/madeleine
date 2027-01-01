@@ -2,6 +2,7 @@ import { Icon, type IconName } from '@madeleine/icons'
 import { SITUATION_APP } from '@schemas/situation-schema'
 import type { ShellActivity, ShellMenuEntry, ShellNav, ShellPersona } from '@madeleine/shell'
 import { NavLink, useLocation, useNavigate } from 'react-router'
+import { useMyPersonas } from '@/entities/my-persona'
 import { ALL_SITUATIONS, useOpenSituations, useSituations } from '@/entities/situation'
 import { PRODUCT_NAME } from '@/shared/config'
 import { useMock } from '@madeleine/foundry/lib'
@@ -85,6 +86,7 @@ export function usePersonaNav({ bar, gear, checks }: NavScreens, onlyWorking = f
   const mores = gear.map((g) => g.more?.useShown() ?? false) // 목록은 빌드마다 정해져 있어 훅의 차례가 바뀌지 않는다
   // 쓰는 중인 상황 (docs/spec/spec-situations.md 5-2절). 하나도 없으면 묶음 없이 `새 상황…`과 `모든 상황…`만 선다 — 지운 것을 되돌리는 자리가 `모든 상황…`이다 (#248). 갈무리 보기에서는 이름과 배지를 가린다 (security-situations.md SI9)
   const { status, list: known, problems, reload, make } = useSituations()
+  const { reload: reloadMine } = useMyPersonas()
   const situations = useOpenSituations()
   const failed = status === 'error'
   const some = known.length > 0 || problems.length > 0
@@ -123,7 +125,7 @@ export function usePersonaNav({ bar, gear, checks }: NavScreens, onlyWorking = f
       ...(persona.situation && { currentLabel: '상황' }),
       more: acts,
       ...((some || failed) && { groups: [{ label: '상황', list: situations.map((s): ShellPersona => ({ id: s.id, name: s.label, badge: s.badge, outline: true })) }] }),
-      onOpen: reload, // 다른 탭이나 에이전트가 바꾼 것
+      onOpen: () => (reload(), reloadMine()), // 다른 탭이나 에이전트가 바꾼 것 — 상황도 만든 페르소나도
       onSwitch: (id) => {
         if (situations.some((s) => s.id === id)) return switchTo(baseOf({ id, app: SITUATION_APP }))
         const p = list.find((x) => x.persona.id === id)?.persona

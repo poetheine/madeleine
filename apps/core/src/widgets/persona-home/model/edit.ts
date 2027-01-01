@@ -2,6 +2,8 @@ import { CARD_ID_RE, GRID_COLS, MEMO_ID, regridBox, type HiddenCard, type HomeCa
 import type { HomeSection } from '@schemas/page-schema'
 import { isRaw, type RawCard } from './decl'
 import { arrange, same, sameBox, type Box, type Grid } from './grid'
+import { sameRaw } from './same'
+import { shownFor, type DrawnPicture, type Seen } from './styling'
 
 // 고치는 한 판 — 순수 함수. 시작(Start)은 읽은 것 그대로 두고, 사용자가 손댄 것(Work)만 따로 쌓는다.
 // 끝낼 때 손댄 카드만 동작으로 바꿔 한 번에 보낸다 (security-home-cards.md 10-3: 모두 다시 보내면 보지 않은 카드까지 확인된다)
@@ -17,7 +19,7 @@ export type HomeRead = {
   base: HomeSection[] // 저장소의 기본 카드
 }
 export type Start = { read: HomeRead; shown: Record<string, HomeCard>; hidden: Record<string, HiddenCard>; waitingHidden: string[]; grid: Grid; cols: number } // cols = grid와 read.layout의 수가 어느 격자의 것인가
-export type Edited = { raw: RawCard; card: HomeCard }
+export type Edited = { raw: RawCard; card: HomeCard; seen?: Seen } // seen = 이 카드의 창이 그려 보인 배경 그림
 export type Work = {
   grid: Grid // 홈에 선 카드는 이것이 말한다
   edited: Record<string, Edited> // 새 카드와 고친 카드
@@ -66,9 +68,7 @@ export const hiddenIn = (s: Start, w: Work): string[] => {
 }
 
 const drop = <T,>(o: Record<string, T>, id: string) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== id))
-// 같은 글인가 — 칸의 차례는 보지 않는다
-const canonical = (v: unknown) => JSON.stringify(v, (_k, x: unknown) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x))
-export const sameRaw = (a: unknown, b: unknown) => canonical(a) === canonical(b)
+export { sameRaw }
 const origin = (s: Start, id: string): unknown => rawIn(s, id) ?? baseIn(s, id)
 // 처음 글로 돌아온 카드는 손댄 것이 아니다 — 보내면 보지 않은 확인이 되고, 기본 카드는 내 카드로 굳는다
 export function withEdited(s: Start, w: Work, e: Edited, grid: Grid): Work {
@@ -82,11 +82,14 @@ export const withHidden = (w: Work, id: string, grid: Grid): Work => ({ ...w, gr
 export const withShown = (w: Work, id: string, grid: Grid): Work => ({ ...w, grid, ...(w.hide.includes(id) ? { hide: w.hide.filter((x) => x !== id) } : { show: [...w.show, id] }) })
 
 // ── 끝내기: 손댄 것 → 동작의 목록 ──
-export type Op = { op: 'card-add' | 'card-save'; card: RawCard } | { op: 'card-remove' | 'hide' | 'show'; id: string } | { op: 'layout'; boxes: Record<string, Box> }
+export type Op = { op: 'card-add' | 'card-save'; card: RawCard; shown?: DrawnPicture[] } | { op: 'card-remove' | 'hide' | 'show'; id: string } | { op: 'layout'; boxes: Record<string, Box> }
 export function opsOf(s: Start, w: Work): Op[] {
   const ops: Op[] = [
     ...w.removed.map((id): Op => ({ op: 'card-remove', id })),
-    ...Object.values(w.edited).map(({ raw }): Op => ({ op: rawIn(s, raw.id) || inBase(s, raw.id) ? 'card-save' : 'card-add', card: raw })),
+    ...Object.values(w.edited).map(({ raw, seen }): Op => {
+      const shown = shownFor(raw, seen)
+      return { op: rawIn(s, raw.id) || inBase(s, raw.id) ? 'card-save' : 'card-add', card: raw, ...(shown.length > 0 && { shown }) }
+    }),
     ...w.hide.map((id): Op => ({ op: 'hide', id })),
     ...w.show.map((id): Op => ({ op: 'show', id })),
   ]

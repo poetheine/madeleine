@@ -13,6 +13,7 @@ Everything you save is in one hidden folder in your home folder, **`~/.madeleine
 | `sets/` | notes on characters, places and scenes, in Markdown | Yes. You can open them in Obsidian |
 | `my-documents/` | documents such as my context, in Markdown | Yes |
 | `home/` | the home cards you changed, in JSON | Yes. See [Home cards](./home-cards.md) |
+| `card-images/` | pictures you put behind [cards](./home-cards.md#use-your-own-picture). It is there only if you made it | Yes. If you replace a picture, the card waits for you to confirm it. **A copy of the whole folder includes the pictures** |
 | `free-pages/` | the [pages](./pages.md) you made, in JSON. A file with the name and the order, and a folder with the cards, for each. A page you put away on screen stays here, so you can bring it back | Yes. See [The files](./pages.md#the-files) |
 | `personas/` | the [personas](./personas.md) you made: a name, a badge and a color, in JSON. One file for each. A persona you delete on screen stays here, so you can bring it back | Yes. Then reload the page. Its home is `home/<id>.json` |
 | `situations/` | the [situations](./situations.md) you made: a name, a badge, and whether each is put away or deleted, in JSON. One file for each. A situation you delete on screen stays here, so you can bring it back | Yes. Its home is `home/<id>.json` and its document is `my-documents/<id>.md` |

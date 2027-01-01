@@ -1,15 +1,16 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
-import type { LabelColor } from '@/entities/label'
+import type { Label, LabelColor } from '@/entities/label'
 import { Legend } from '@madeleine/foundry/ui'
 import type { Book } from '../libraryRows'
 import { Spine } from './Faces'
-import { hasLeft, nameOf, NO_ROW, type Row } from './rows'
+import { booksIn, hasLeft, nameOf, NO_ROW, type Row } from './rows'
 import { useSpineLook, type SpineLook } from './spineLook'
 import './library.css'
 
 // 책장 보기 (docs/plan/plan-bookshelf.md 3-3 · 3-6절, docs/plan/plan-view-switch.md 5절): 선반 여럿이 한 판에 이어 서고, 레이블의 이름은 북엔드에 적힌다.
 // 줄 높이가 같은 줄바꿈 + 되풀이 바탕이라 폭을 재지 않는다. 찾기 · 거르기에 맞지 않는 책은 빼지 않고 흐리게 — 책의 자리가 바뀌지 않는다.
-// 책마다 단추 하나이고, Tab은 책장에 한 번만 선다. 안에서는 화살표 · Home · End로 다니고 흐린 책은 건너뛴다. 무엇을 펼쳤는지는 부르는 판이 쥔다
+// 책마다 단추 하나이고, Tab은 책에 한 번만 선다. 안에서는 화살표 · Home · End로 다니고 흐린 책은 건너뛴다. 무엇을 펼쳤는지는 부르는 판이 쥔다.
+// 북엔드도 단추다 (plan-bookshelf.md 16절): 누르면 그 레이블이 붙은 책이 어느 선반에 있든 밝아진다. Tab은 지금 책이 선 선반의 북엔드에 한 번만 서고, 화살표는 북엔드끼리 오간다
 
 type Props = {
   base: string // 책의 id 앞머리: <base>-row-<번호>
@@ -18,7 +19,9 @@ type Props = {
   marked: boolean // 찾거나 거르는 중 → 맞는 책이 조금 올라온다
   openId: number | null // 오른쪽 칸에 펼친 책
   stop: number | undefined // Tab이 서는 책
+  lit: number | null | undefined // 눌린 북엔드의 레이블. null = 아직 자리 없음, undefined = 없음
   onPick: (id: number) => void
+  onLight: (row: Row) => void
   onMove: (id: number, then: () => void) => void // 화살표로 옮긴다. 고치던 것이 있으면 답을 들은 뒤에 then(초점)
 }
 
@@ -30,7 +33,7 @@ const READING = <span className="bs-reading" />
 const labelStyle = (color: LabelColor = 'gray') => ({ '--l-bg': `var(--label-${color}-bg)`, '--l-fg': `var(--label-${color}-fg)`, '--l-line': `var(--label-${color}-line)` }) as CSSProperties
 const idOf = (el: Element | null) => Number(el?.closest<HTMLElement>('[data-book]')?.dataset.book ?? NaN)
 
-export function Spines({ base, rows, hits, marked, openId, stop, onPick, onMove }: Props) {
+export function Spines({ base, rows, hits, marked, openId, stop, lit, onPick, onLight, onMove }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const look = useSpineLook() // 설정 › 책장에서 고른 것
 
@@ -38,6 +41,7 @@ export function Spines({ base, rows, hits, marked, openId, stop, onPick, onMove 
     if (e.key === 'Enter' && e.repeat) return e.preventDefault() // 누르고 있으면 여닫기를 되풀이하지 않게
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
     const at = document.activeElement
+    if (at?.matches('.bs-end')) return alongEnds(e, root.current!, at)
     const all = [...(root.current?.querySelectorAll<HTMLElement>('[data-book]') ?? [])].filter((el) => !el.dataset.dim || el === at)
     const i = all.findIndex((el) => el === at)
     if (i < 0) return
@@ -48,6 +52,9 @@ export function Spines({ base, rows, hits, marked, openId, stop, onPick, onMove 
     if (to && to !== at) onMove(idOf(to), () => to.focus())
   }
 
+  // 북엔드에 적을 권수: 다른 선반에 선 책도 센다
+  const count = (label: Label | null) => (label ? booksIn(rows).filter((b) => b.labelIds.includes(label.id)) : (rows.find((r) => !r.label)?.books ?? [])).length
+  const endStop = Math.max(0, rows.findIndex((r) => r.books.some((b) => b.id === stop)))
   return (
     <div
       className="bs-rows"
@@ -61,13 +68,16 @@ export function Spines({ base, rows, hits, marked, openId, stop, onPick, onMove 
         if (!Number.isNaN(id)) onPick(id)
       }}
     >
-      {rows.map(({ label, books }) => {
+      {rows.map((row, i) => {
+        const { label, books } = row
         const id = `${base}-on-${label?.id ?? 'none'}`
         const name = label?.name ?? NO_ROW
         return (
           <section key={id} className="bs-group" aria-labelledby={id}>
-            <h3 id={id} className="bs-end" data-none={!label || undefined} style={labelStyle(label?.color)} title={label ? name : '붙은 레이블이 없는 책'}>
-              <span>{name}</span>
+            <h3 className="bs-post">
+              <button type="button" className="bs-end" data-none={!label || undefined} style={labelStyle(label?.color)} aria-label={`${name}, ${count(label)}권`} aria-pressed={lit !== undefined && lit === (label?.id ?? null)} tabIndex={i === endStop ? 0 : -1} onClick={(e) => (e.currentTarget.focus(), onLight(row))}>
+                <span id={id}>{name}</span>
+              </button>
             </h3>
             <ul className="bs-row" role="list">
               {books.map((b) => (
@@ -104,13 +114,13 @@ const Place = memo(function Place({ id, book, hit, marked, open, stop, look }: {
   )
 })
 
-// 가리킨 책이나 초점이 선 책의 온 이름 한 줄. 책장 밖으로 나가지 않는다. 화면 읽기에는 단추의 이름이 이미 있다
+// 가리킨 책이나 초점이 선 책의 온 이름 한 줄. 북엔드면 이름과 권수. 책장 밖으로 나가지 않는다. 화면 읽기에는 단추의 이름이 이미 있다
 function NameTag({ root }: { root: RefObject<HTMLDivElement | null> }) {
   const [el, setEl] = useState<HTMLElement | null>(null)
   const tag = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     const box = root.current!
-    const bookOf = (e: Event) => (e.target as Element).closest<HTMLElement>('[data-book]')
+    const bookOf = (e: Event) => (e.target as Element).closest<HTMLElement>('[data-book], .bs-end')
     const over = (e: PointerEvent) => e.pointerType === 'mouse' && setEl(bookOf(e))
     const focus = (e: FocusEvent) => setEl(bookOf(e))
     const off = () => setEl(null)
@@ -132,16 +142,27 @@ function NameTag({ root }: { root: RefObject<HTMLDivElement | null> }) {
     if (!el.isConnected) return setEl(null)
     const t = tag.current
     const b = el.parentElement!.getBoundingClientRect()
+    const row = el.dataset.book ? b : el.closest('.bs-group')!.getBoundingClientRect() // 북엔드는 묶음의 첫 줄에 있다
     const r = root.current!.getBoundingClientRect()
-    t.style.top = `${b.top - r.top}px`
+    t.style.top = `${row.top - r.top}px`
     t.style.left = `${Math.max(0, Math.min(r.width - t.offsetWidth, b.left - r.left + b.width / 2 - t.offsetWidth / 2))}px`
   })
   if (!el) return null
   return (
     <span className="bs-name" ref={tag} aria-hidden="true" style={{ '--book-h': `${el.offsetHeight}px` } as CSSProperties}>
-      {el.querySelector('.bs-spine__title')?.textContent}
+      {el.querySelector('.bs-spine__title')?.textContent ?? el.ariaLabel}
     </span>
   )
+}
+
+// 북엔드에서: 화살표 = 옆 북엔드, Home · End = 처음 · 끝. 책으로는 Tab
+function alongEnds(e: KeyboardEvent, root: HTMLElement, at: Element) {
+  const ends = [...root.querySelectorAll<HTMLElement>('.bs-end')]
+  const i = ends.indexOf(at as HTMLElement)
+  const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: ends.length - 1 }[e.key]
+  if (to === undefined) return
+  e.preventDefault()
+  ends[to]?.focus()
 }
 
 // 위 · 아래 줄에서 가로로 가장 가까운 책

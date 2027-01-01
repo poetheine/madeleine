@@ -16,7 +16,7 @@
       "type": "checkbox-group",
       "options": "personas"
     },
-    { "key": "labelIds", "label": "레이블", "type": "checkbox-group", "options": { "from": "portal.labels", "value": "id", "label": "name", "order": ["position"] } },
+    { "key": "labelIds", "label": "레이블", "type": "checkbox-group", "options": { "from": "portal.labels", "value": "id", "label": "name", "order": ["position"], "only": { "scope": "words" } } },
     { "key": "note", "label": "메모", "type": "textarea", "rows": 2 }
   ],
   "note": "같은 주소는 한 줄 — 키워드 여럿이 나눠 쓴다. 이름 · 주소를 고치면 그 링크를 쓰는 모든 키워드에 보인다 (plan-ceo-keyword-board.md 19-6 · 20-4)"

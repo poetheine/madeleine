@@ -72,7 +72,7 @@ Earlier cards may also be left in `home/.backups/`. The memos are in the databas
 
 There is one file for each persona you made, in `personas/` in your data folder. A copy of the whole folder includes them, and a new version of the app does not change them. Whether a persona is on, the order and the default are in the database, so **copy the whole folder, not only `personas/`**.
 
-The easiest place to change one is the screen. You can also edit the file by hand and reload the page. The app is young, so the fields in it may still change. A file with a mistake is left out, and `페르소나 관리` says why.
+The easiest place to change one is the screen. You can also edit the file by hand. Opening the badge menu reads the files again. The app is young, so the fields in it may still change. A file with a mistake is left out, and `페르소나 관리` says why.
 
 ## With a coding agent
 

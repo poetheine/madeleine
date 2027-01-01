@@ -1,10 +1,12 @@
 // 화면에서 홈을 고치는 동작 — 순수 함수 (docs/security/security-home-cards.md HC5 ~ HC9 · HC18). 파일은 쓰지 않는다 (apps/core-api/src/home/store.ts가 쓴다).
 // 날것 파일에서 동작이 맡은 자리만 바꾼다: 다른 카드(틀린 카드도) · note · $schema · 모르는 칸은 값 그대로 (HC7)
+import { cleanDress, filesIn, layersOf, LOOK_FITS, pictureOf, undrawnParts, withDress, withoutPictures, type Dress, type Picture } from '../../../schemas/card-look.ts'
+import { readDots } from '../../../schemas/card-look-paint.ts'
 import { CARD_ID_RE, checkBox, GRID_COLS, gridOf, growBox, HOME_LIMITS, MEMO_ID, regridBox, type HomeBox, type Span } from '../../../schemas/home-cards.ts'
 import type { HomePageSchema, PageSchema } from '../../../schemas/page-schema.ts'
 import { quote, unknownKeys } from '../../../schemas/unknown-keys.ts'
-import { printOf, type Confirmed } from './home-confirm.ts'
-import { HOME_FILE_MAX, layer, parseHome, type ConfirmedFile, type HomeFile } from './home-file.ts'
+import { canonical, keptFor, PRINT, printOf, type Confirmed, type ConfirmedCard, type FilePrint, type KeptPicture } from './home-confirm.ts'
+import { bytesPrint, HOME_FILE_MAX, layer, parseHome, type ConfirmedFile, type HomeFile } from './home-file.ts'
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -23,10 +25,11 @@ export class HomeEditError extends Error {
 // ── 동작 (한 요청에 여럿 — 모두 되거나 모두 안 됨) ──
 //   card-add = 새 카드 (id가 이미 있으면 409) · card-save = 있는 카드를 통째로 (내 카드, 또는 기본 카드를 처음 고칠 때)
 //   card-remove = 내 카드 지우기 (기본과 같은 id면 기본으로 돌아감) · hide · show(다시 놓기) · layout = 적은 카드의 자리만 바꿈, null이면 자리를 지움
+//   shown = 그 카드의 꾸밈 창이 그려 보인 그림 (card-add · card-save에만). 카드 파일에는 적히지 않는다
 export const OPS_MAX = 100
 const OP_KEYS: Record<string, readonly string[]> = {
-  'card-add': ['op', 'card'],
-  'card-save': ['op', 'card'],
+  'card-add': ['op', 'card', 'shown'],
+  'card-save': ['op', 'card', 'shown'],
   'card-remove': ['op', 'id'],
   hide: ['op', 'id'],
   show: ['op', 'id'],
@@ -34,12 +37,36 @@ const OP_KEYS: Record<string, readonly string[]> = {
 }
 export type CardRaw = Obj & { id: string }
 export type HomeOp =
-  | { op: 'card-add'; card: CardRaw; at?: number } // at = 목록에서의 차례. 안에서만 쓴다 (없어진 카드를 되돌릴 때) — 요청으로는 받지 않는다
-  | { op: 'card-save'; card: CardRaw; at?: number }
+  | { op: 'card-add'; card: CardRaw; shown?: Drawn[]; at?: number } // at = 목록에서의 차례. 안에서만 쓴다 (없어진 카드를 되돌릴 때) — 요청으로는 받지 않는다
+  | { op: 'card-save'; card: CardRaw; shown?: Drawn[]; at?: number }
   | { op: 'card-remove'; id: string }
   | { op: 'hide'; id: string }
   | { op: 'show'; id: string }
   | { op: 'layout'; boxes: Obj }
+
+// 창이 그려 보인 그림 하나: SVG는 다듬은 글의 지문(svg), 파일은 내용의 지문(print)과 센 색. 글도 이름도 아니다 — 서버가 제 눈으로 읽은 것의 지문과 견준다 (docs/security/security-card-style.md CS10 · CS12)
+export type Drawn = { svg: string; fit?: KeptPicture['fit'] } | Omit<KeptPicture, 'file'>
+const DRAWN_MAX = 2 // 밝은 화면과 어두운 화면
+// 색은 브라우저가 센 값이다 → 꼴과 개수가 맞지 않으면 버리고 지문만 적는다. 기다릴지를 정하는 데에는 쓰지 않는다
+export function parseDrawn(raw: unknown, at: string, svgToo = false): Drawn[] {
+  if (raw === undefined) return []
+  if (!Array.isArray(raw) || raw.length > DRAWN_MAX) throw new HomeEditError(400, `${at}: 창에서 본 그림의 목록 (둘까지)`)
+  return raw.map((p) => {
+    const bad = new HomeEditError(400, `${at}: 그림의 지문과 까는 법`)
+    if (!isObj(p) || (p.fit !== undefined && !LOOK_FITS.some((f) => f === p.fit))) throw bad
+    const fit = p.fit !== undefined && { fit: p.fit as KeptPicture['fit'] }
+    if (svgToo && typeof p.svg === 'string' && PRINT.test(p.svg) && p.print === undefined) return { svg: p.svg, ...fit }
+    if (typeof p.print !== 'string' || !PRINT.test(p.print) || p.svg !== undefined) throw bad
+    return { print: p.print, ...fit, ...(readDots(p.dots) && { dots: p.dots as string }) }
+  })
+}
+export const filePrints = (shown: readonly Drawn[] = []): Omit<KeptPicture, 'file'>[] => shown.flatMap((s) => ('print' in s ? [s] : []))
+// 카드에 적힌 그림이 창이 그려 보인 그 그림인가. 견주는 지문은 서버가 카드의 글과 폴더의 파일에서 스스로 센 것이다
+export const drawnIn = (shown: readonly Drawn[] = [], files: FilePrint) => (p: Picture): boolean => {
+  if ('svg' in p) return shown.some((s) => 'svg' in s && s.fit === p.fit && s.svg === bytesPrint(p.svg))
+  const now = 'file' in p ? files(p.file) : null
+  return now !== null && filePrints(shown).some((s) => s.fit === p.fit && s.print === now)
+}
 
 function parseOp(o: unknown, at: string): HomeOp {
   if (!isObj(o) || typeof o.op !== 'string' || !Object.hasOwn(OP_KEYS, o.op)) throw new HomeEditError(400, `${at}.op: 아는 동작이 아니다 — ${Object.keys(OP_KEYS).join(' · ')}`)
@@ -49,6 +76,7 @@ function parseOp(o: unknown, at: string): HomeOp {
     if (!isObj(o.boxes)) throw new HomeEditError(400, `${at}.boxes: { "카드 id": [x, y, 폭, 높이] 또는 null }`)
   } else if (o.op === 'card-add' || o.op === 'card-save') {
     if (!isObj(o.card) || typeof o.card.id !== 'string' || !CARD_ID_RE.test(o.card.id)) throw new HomeEditError(400, `${at}.card: id가 있는 카드 하나`)
+    return { ...o, ...(o.shown !== undefined && { shown: parseDrawn(o.shown, `${at}.shown`, true) }) } as HomeOp
   } else if (typeof o.id !== 'string' || !CARD_ID_RE.test(o.id)) throw new HomeEditError(400, `${at}.id: 카드 id`)
   return o as HomeOp
 }
@@ -223,26 +251,64 @@ export function withPlaces(copy: Confirmed, raw: Obj): Confirmed {
   return { ...copy, cards: Object.fromEntries(cards) }
 }
 
+// 확인된 꾸밈: 사본의 카드, 없으면 같은 id의 기본 카드의 것
+const knownDress = (copy: Confirmed, base: HomePageSchema, id: string) => cleanDress(Object.hasOwn(copy.cards, id) ? copy.cards[id].card : base.sections.find((s) => s.id === id)).dress
+// 사본에 적을 꾸밈과 그 그림 파일의 지문. 이 판이 그리지 못하는 갈래나, 확인된 지문이 없는 그림이 들었으면 앞의 확인된 것으로 둔다 → 계속 기다린다 (CS12 · CS19)
+function confirmedDress(copy: Confirmed, base: HomePageSchema, id: string, dress: Dress, shown?: Shown): { dress: Dress; files?: KeptPicture[] } {
+  const was = Object.hasOwn(copy.cards, id) ? copy.cards[id].files : undefined
+  const files = filesIn(dress).map((i): KeptPicture | undefined => {
+    const print = shown?.files(i.file)
+    const seen = shown?.pictures.find((p) => p.print === print && p.fit === i.fit)
+    return seen ? { file: i.file, ...(i.fit && { fit: i.fit }), print: seen.print, ...(seen.dots && { dots: seen.dots }) } : keptFor(was, i)
+  })
+  if (undrawnParts(dress).length || files.includes(undefined)) return { dress: knownDress(copy, base, id), ...(was && { files: was }) }
+  const once = files.filter((f, i): f is KeptPicture => files.findIndex((x) => x!.file === f!.file && x!.fit === f!.fit) === i)
+  return { dress, ...(once.length && { files: once }) }
+}
+// 사람이 확인 창에서 본 그림: 지문과 까는 법, 그 브라우저가 센 색(없으면 저장하지 않는다)
+export type Shown = { pictures: readonly Omit<KeptPicture, 'file'>[]; files: FilePrint }
+
 // 파일의 지금 카드를 확인한 것으로. 파일에 없으면 사본의 줄을 뺀다
-export function confirmCard(copy: Confirmed, raw: Obj, base: HomePageSchema, id: string, go?: string): Confirmed {
+export function confirmCard(copy: Confirmed, raw: Obj, base: HomePageSchema, id: string, go?: string, shown?: Shown): Confirmed {
   const card = cardIn(raw, id)
   const was = Object.hasOwn(copy.cards, id) ? copy.cards[id] : undefined
   // 갈 곳을 지금 모르면(링크를 못 읽음 · 앞 모습으로 되돌림) 같은 선언일 때 앞의 지문을 지닌다
   const goPrint = go ?? (was && isObj(was.card) && isObj(card) && printOf(was.card.source) === printOf(card.source) ? was.go : undefined)
   const rest = without(copy.cards, id) as Confirmed['cards']
-  return { ...copy, cards: card === undefined ? rest : { ...rest, [id]: { card, base: basePrint(base, id), ...(goPrint && { go: goPrint }) } } }
+  // 사본에 오르는 모든 길(받아들이기 · 저장 · 봤다)이 여기를 지난다. 그림 파일의 새 지문은 창이 그려 보인 것(shown)으로만 오른다: 그것이 없는 저장과 "봤다"는 앞의 줄을 지닐 뿐이다
+  // 사본에는 검사를 지난 꾸밈만 — 날것을 적으면 지금 거절된 줄이, 받는 목록이 넓어진 판에서 확인 없이 켜진다 (docs/security/security-card-style.md CS12)
+  const { dress, files } = confirmedDress(copy, base, id, cleanDress(card).dress, shown)
+  return { ...copy, cards: card === undefined ? rest : { ...rest, [id]: { card: isObj(card) ? withDress(card, dress) : card, base: basePrint(base, id), ...(goPrint && { go: goPrint }), ...(files && { files }) } } }
 }
 
-export function confirmOps(copy: Confirmed, edited: Edited, base: HomePageSchema, ops: readonly HomeOp[], goPrint: (card: unknown) => string | undefined = () => undefined): Confirmed {
+export function confirmOps(copy: Confirmed, edited: Edited, base: HomePageSchema, ops: readonly HomeOp[], goPrint: (card: unknown) => string | undefined = () => undefined, files?: FilePrint): Confirmed {
   return ops.reduce<Confirmed>((now, o) => {
     if (o.op === 'layout') return now
     if (o.op === 'hide') return { ...now, hidden: [...unhide(now, o.id).hidden, o.id] }
     if (o.op === 'show') return unhide(now, o.id)
-    if (o.op === 'card-add' || o.op === 'card-save') return confirmCard(now, edited.raw, base, o.card.id, goPrint(o.card))
+    if (o.op === 'card-add' || o.op === 'card-save') return confirmCard(now, edited.raw, base, o.card.id, goPrint(o.card), files && { pictures: filePrints(o.shown), files })
     // 줄을 뺀다. 같은 id가 파일에 또 있어도 그것을 확인한 것으로 치지 않는다
     const next = { ...now, cards: without(now.cards, o.id) as Confirmed['cards'] }
     return basePrint(base, o.id) === null ? unhide(next, o.id) : next
   }, copy)
+}
+
+// 화면이 저장하는 카드에 확인된 적 없는 css나 그림(SVG · 파일, dark 묶음의 것도)이 있나 — 저장하면 확인한 것이 되므로, 사람이 보지 못한 것은 있던 것만 남길 수 있다 (CS10).
+// drawn = 꾸밈 창이 그려 보인 그림인가 (drawnIn). css는 그려 보이는 창이 없어 늘 막는다
+export function unseenPart(copy: Confirmed, base: HomePageSchema, card: CardRaw, drawn: (p: Picture) => boolean = () => false): 'css' | 'picture' | null {
+  const [now, was] = [cleanDress(card).dress, knownDress(copy, base, card.id)]
+  if (now.css !== undefined && canonical(now.css) !== canonical(was.css)) return 'css'
+  const pictures = (d: Dress) => (d.look ? layersOf(d.look) : []).flatMap((l) => pictureOf(l) ?? [])
+  const known = pictures(was).map(canonical)
+  return pictures(now).some((p) => !known.includes(canonical(p)) && !drawn(p)) ? 'picture' : null
+}
+
+// 앞 모습으로 둘 꾸밈. 확인해 둔 그림의 파일이 바뀌었거나 없으면 앞 그림을 되살릴 수 없다 → 화면에 보이던 대로 그림을 빼고 색만
+function standing(dress: Dress, entry: ConfirmedCard | undefined, files: FilePrint | undefined): Dress {
+  if (!dress.look || !files || filesIn(dress).every((i) => files(i.file) === keptFor(entry?.files, i)?.print)) return dress
+  const { look: _look, ...rest } = dress
+  const look = withoutPictures(dress.look)
+  return { ...rest, ...(Object.keys(look).length && { look }) }
 }
 
 // 풀린 감춤을 받아들임
@@ -250,12 +316,15 @@ export const confirmShown = unhide
 
 // 앞 모습으로 (revert): 기다리는 카드는 사본의 카드로, 사본에 없으면 파일에서 빼서 기본으로 · 없어진 카드는 제자리에 다시 넣고 · 풀린 감춤은 다시 감춘다.
 // 화면 밖에서 더 작은 꼴에 맞춰 둔 자리는 앞 모습의 최소로 키운다. minFor = 그 카드의 최소 (기준 칸)
-export function revertOps(copy: Confirmed, file: HomeFile, base: HomePageSchema, id: string, why: { card: boolean; gone: boolean; hidden: boolean }, minFor: (card: CardRaw) => Span | null): HomeOp[] {
+export function revertOps(copy: Confirmed, file: HomeFile, base: HomePageSchema, id: string, why: { card: boolean; gone: boolean; hidden: boolean; look?: boolean }, minFor: (card: CardRaw) => Span | null, files?: FilePrint): HomeOp[] {
   const entry = Object.hasOwn(copy.cards, id) ? copy.cards[id] : undefined
-  const old = entry?.card as CardRaw | undefined
+  const was = entry?.card as CardRaw | undefined
+  const old = was && withDress(was, standing(cleanDress(was).dress, entry, files))
   const raw = rawOf(file)
   const there = cardIn(raw, id) !== undefined
   const ops: HomeOp[] = []
+  // 꾸밈만 기다린다: 꾸밈만 확인된 것으로. 카드의 나머지는 지금 파일의 것이 이미 보이고 있다
+  if (why.look) return [{ op: 'card-save', card: withDress(cardIn(raw, id) as CardRaw, standing(knownDress(copy, base, id), entry, files)) }, ...(why.hidden ? [{ op: 'hide' as const, id }] : [])]
   if (why.card || why.gone) {
     if (old) ops.push({ op: there || base.sections.some((s) => s.id === id) ? 'card-save' : 'card-add', card: old, ...(!there && entry?.place && { at: entry.place.at }) })
     else if (there) ops.push({ op: 'card-remove', id })

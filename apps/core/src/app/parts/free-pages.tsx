@@ -27,5 +27,5 @@ export default {
     { id: 'free-page', path: '<앱>/<Lens>/b/:pageId', name: '내 페이지', element: <FreePage />, captureReady: true, via: ['옆 패널', '모든 페이지'], note: '카드는 주인 페르소나의 홈과 같은 자료만 읽는다', source: `${PAGES}/free-page` },
     { id: 'free-pages', path: '<앱>/<Lens>/b', name: '모든 페이지', element: <AllFreePages />, via: ['옆 패널'], guard: '쓰는 사이트에는 페이지의 실제 이름이 보인다', source: `${PAGES}/free-page` }, // captureReady를 적지 않는다 — 갈무리 보기에서는 덮개 (docs/security/security-free-pages.md FP10)
   ],
-  pieces: { personaKeeps: ['내 페이지와 그 카드'], around: FreePagesProvider, wrap: FreePages, side: FreePagesSide, search: { pages: useFreePages }, homePages: useHomePages },
+  pieces: { personaGoes: ['내 페이지'], personaKeeps: ['내 페이지와 그 카드'], around: FreePagesProvider, wrap: FreePages, side: FreePagesSide, search: { pages: useFreePages }, homePages: useHomePages },
 } satisfies Part

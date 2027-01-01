@@ -14,6 +14,8 @@
     "@madeleine/db": "workspace:*",
     "@madeleine/gate": "workspace:*",
     "@madeleine/gliam": "workspace:*",
+    "@xterm/addon-serialize": "0.14.0",
+    "@xterm/headless": "6.0.0",
     "hono": "4.13.26",
     "node-pty": "1.1.0",
     "ws": "8.23.1"

@@ -193,6 +193,42 @@ describe('LG4 · LG5 · LG6 틀림과 쉬기', () => {
     expect('no' in (await you.login(PW))).toBe(false)
     expect([l.login.before(), await l.browser().login('틀린 비밀번호입니다')]).toEqual([11, { no: 'wrong' }]) // 맞으면 0으로
   })
+  it('비밀번호를 지우면 그 비밀번호에 틀린 수를 더 알리지 않는다: 지우기 폼에서 잘못 친 것도, 지운 뒤 새로 정한 비밀번호로 들어올 때도. 쉬기의 셈은 그대로다', async () => {
+    const l = lab()
+    const me = await l.setUp()
+    l.clock.t += 11 * 60_000 // 한 번 주소의 10분이 지났다
+    await l.browser().login('틀린 비밀번호입니다')
+    await l.browser().login(PW)
+    expect(l.login.before()).toBe(1) // 지우기 앞에 알리던 것
+    expect(await l.login.remove(me.ask(), '틀린 비밀번호입니다', false)).toEqual({ no: 'wrong' })
+    expect([await l.login.remove(me.ask(), PW, false), l.login.isSet(), l.login.before()]).toEqual([{ cut: 0 }, false, 0])
+    // 틀린 것이 남은 채 한 번 주소로 들어와 지운다
+    await l.login.set(me.ask(), undefined, PW, false)
+    for (let i = 1; i < FREE_TRIES; i++) await l.browser().login('틀린 비밀번호입니다')
+    const late = l.browser()
+    late.link()
+    expect([await l.login.remove(late.ask(), undefined, false), l.login.before()]).toEqual([{ cut: 0 }, 0])
+    await l.login.set(late.ask(), '', PW, false)
+    expect(await l.browser().login('틀린 비밀번호입니다')).toEqual({ no: 'rest', wait: 30 })
+    l.clock.t += 30_000
+    expect(['no' in (await l.browser().login(PW)), l.login.before()]).toEqual([false, 1]) // 새 비밀번호에 틀린 하나만
+  })
+  it('LG32: 바꾸기 폼에서 스스로 틀린 것은 쉬기에만 세고 알리지 않는다. 로그인 길에서 틀린 수는 바꾼 뒤에도 알린다', async () => {
+    const l = lab()
+    const me = await l.setUp()
+    const you = l.browser()
+    expect([await l.login.set(me.ask(), '틀린 비밀번호입니다', PW, false), await l.login.set(me.ask(), PW, `${PW}2`, false), l.login.before()]).toEqual([{ no: 'wrong' }, { cut: 0 }, 0])
+    await you.login('틀린 비밀번호입니다')
+    await l.login.set(me.ask(), '틀린 비밀번호입니다', PW, false)
+    expect([await l.login.set(me.ask(), `${PW}2`, PW, false), l.login.before()]).toEqual([{ cut: 0 }, 1])
+    await l.login.set(me.ask(), '틀린 비밀번호입니다', PW, false)
+    expect([await l.login.set(me.ask(), PW, PW, false), l.login.before()]).toEqual([{ cut: 0 }, 1]) // 앞에서 알리던 것도 남는다
+    for (let i = 1; i < FREE_TRIES; i++) await l.login.set(me.ask(), '틀린 비밀번호입니다', PW, false)
+    expect(await you.login('틀린 비밀번호입니다')).toEqual({ no: 'rest', wait: 30 }) // 쉬기는 함께 센다
+    l.clock.t += 30_000
+    await you.login(PW)
+    expect(l.login.before()).toBe(1) // 로그인 길에서 틀린 하나만
+  })
   it('한꺼번에 20개: 도는 것은 하나, 나머지는 세지 않고 바로 거절', async () => {
     const l = lab()
     await l.setUp()

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { filterOn, getLabels, labelParam, matchLabels, NO_FILTER, parseLabelParam, type Label, type LabelFilter } from '@/entities/label'
+import { filterOn, getLabels, labelParam, matchLabels, NO_FILTER, parseLabelParam, type Label, type LabelFilter, type LabelScope } from '@/entities/label'
 import { loremTitle, rngFor } from '@madeleine/foundry/lib'
 
 // 레이블 거르기의 상태 (docs/plan/plan-labels.md 8-3절) — 키워드 게시판 · 링크 화면이 함께 쓴다 (걸음 4에서 KeywordBoard에서 뽑음).
@@ -17,14 +17,15 @@ function writeLabelParam(f: LabelFilter) {
 }
 
 // on = 페이지 스키마에 labelIds 칸이 있다. seed = 목업 표시 (칩 · 단추의 이름만 가짜로 — 색 · 차례는 그대로)
-export function useLabelFilter(on: boolean, seed: number | null) {
+// scope = 이 화면의 줄에 붙는 레이블의 쪽 (책장은 책 레이블)
+export function useLabelFilter(on: boolean, seed: number | null, scope: LabelScope = 'words') {
   const [labels, setLabels] = useState<Label[]>([]) // 살아 있는 레이블, 설정의 차례
   const [filter, setFilter] = useState<LabelFilter>(NO_FILTER)
   const read = useRef(false)
   const wanted = useRef<string | null>(new URLSearchParams(window.location.search).get('labels')) // 레이블을 받기 전에 온 주소 값
 
   // 게시판이 읽는 길에 끼운다 (줄과 함께 한 번에)
-  const fetchLabels = useCallback(() => (on ? getLabels().catch(() => [] as Label[]) : Promise.resolve([] as Label[])), [on])
+  const fetchLabels = useCallback(() => (on ? getLabels(scope).catch(() => [] as Label[]) : Promise.resolve([] as Label[])), [on, scope])
   // 받은 레이블: 처음 받으면 주소 값으로 거르고, 그 뒤에는 휴지통으로 간 레이블만 조용히 뺀다
   const receive = useCallback((lbs: Label[]) => {
     setLabels(lbs)

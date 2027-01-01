@@ -15,8 +15,8 @@ export { gridOf, minOf, shapeOf, spanIn, type HomeBox } from '../../../schemas/h
 export { borrowedPages, drawablePages } from '../../../schemas/home-reads.ts'
 export type { HomePageSchema, HomeSection, PageSchema } from '../../../schemas/page-schema.ts'
 export { isPersona, linkIdOf } from './home-bind.ts'
-export { emptyConfirmed, type Confirmed } from './home-confirm.ts'
-export { applyOps, checkEdited, confirmCard, confirmOps, confirmShown, editProblem, fileText, HomeEditError, parseOps, revertOps, usedIds, withPlaces, type CardRaw, type HomeOp } from './home-edit.ts'
+export { emptyConfirmed, PRINT, type Confirmed, type FilePrint, type KeptPicture } from './home-confirm.ts'
+export { applyOps, checkEdited, confirmCard, confirmOps, confirmShown, drawnIn, editProblem, filePrints, fileText, HomeEditError, parseDrawn, parseOps, revertOps, unseenPart, usedIds, withPlaces, type Drawn, type CardRaw, type HomeOp } from './home-edit.ts'
 export {
   BACKUPS_DIR,
   bytesPrint,
@@ -26,12 +26,15 @@ export {
   homeDirOf,
   layer,
   NO_FILE,
+  pictureFiles,
   printAt,
   readConfirmed,
   readHomeFile,
   withMyCards,
+  withMyPictures,
   type ConfirmedFile,
   type HomeFile,
+  type LookAt,
   type MyHome,
 } from './home-file.ts'
 export { heldCounts, type Held } from './situation-held.ts'
@@ -54,6 +57,7 @@ export {
   LABEL_DESC_MAX,
   LABEL_NAME_MAX,
   LABELS_TRASH_PAGE,
+  labelTrashPage,
   labelUsage,
   normalizeName,
   orderLabels,

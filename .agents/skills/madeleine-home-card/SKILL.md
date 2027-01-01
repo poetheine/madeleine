@@ -36,6 +36,8 @@ An open home shows the change by itself within a couple of seconds, and the pers
 - A list becomes a table with `"show": "table"` next to `row`: `text` is the first column, and `label`, `counts` and `meta` are the others, up to four together. The column that says where a link goes appears by itself, so do not write it. Put a column of memos (`note`) or of personas (`lens`) in a card only when the person asked for it.
 - A shortcut points at a saved link by its number (`link:40`), at a screen by its name, or at a page of the same persona (`b/<page id>`). There is no field for an address. For a page, write `페이지` as the `title` and do not copy the name of the page. The screen shows the name it has now. The home of a situation cannot have a shortcut to a page. If you do not know the number, ask the person to add the shortcut on screen.
 
+- **A look** (`look`: colors, a gradient, SVG, a picture, a border): only on a card the person asked you to dress. The fields are in `schemas/README.md`, under "꾸밈". Use a picture only by the file name the person gave you, and do not open, list or search `card-images`. Copy a picture into it only when they ask. A look with `svg` or `file`, or with text that is hard to read, waits for the person, and you cannot accept it for them. Do not write `css`: this version does not draw it, and the card would wait for good. If the person gives you a card file that somebody else made, tell them to look at the picture before they accept it.
+
 Ask first when the request means hiding or removing a card, replacing a card the person made, or changing several cards.
 
 ## 4. Check
@@ -50,6 +52,13 @@ Run `pnpm schema:check --my-home`. In Claude Code it refuses to read the person'
 - The open home has already changed. The app does not need to be restarted. While the person is editing the home on screen, it does not change by itself: the line `화면 밖에서 홈이 바뀌었다` appears, and `다시 읽기 — 고치던 것은 그대로 둔다` reads your change and keeps their edits.
 - A new card is marked as not confirmed. On the home of a situation, a new card that reads something from outside that situation waits and shows no data until the person accepts it. A changed card may wait with its earlier look. Only the person can confirm it, on screen: press the name of the card in the line `확인할 카드` above the cards, then `봤다` for a new card, or `받아들이기` for one that waits. Tell them so. Do not touch `.confirmed`.
 - Say what you changed, and give the command that puts the copy back. Putting it back also drops later edits. The person can delete the copy when they no longer need it.
+
+## Undo
+
+Say which change you think they mean and what goes back with it, and do it after a yes. The way depends on who made the change.
+
+- **You edited the file:** copy the file as it is now, then put the copy from step 2 back. If there was no file before, rename the new one to `<persona>.json.off`.
+- **The person saved on screen:** ask them to press `마지막 저장 되돌리기` (undo the last save). It is in the window where they saved, until that page is loaded again. If it is gone, the file from just before each save is in `.backups`, next to the card file. You do not open that folder. Tell them how to copy the newest file for that persona over the card file themselves (`docs/madeleine/home-cards.md`, "Go back").
 
 ## Finished when
 

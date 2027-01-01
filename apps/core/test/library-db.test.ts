@@ -182,8 +182,9 @@ describe.each(LABS)('0021 → 0022 — $name', (lab) => {
   })
 
   it('레이블에 붙은 책의 수: 살아 있는 책만 세고, 없는 레이블은 400', async () => {
+    await db.apply(['0024_label_scope']) // 책 레이블은 그 뒤의 것
     const D = db.owner.db
-    const label = Number((await createRow(D, pages, 'portal.labels', { name: '목업 레이블' })).id)
+    const label = Number((await createRow(D, pages, 'portal.labels', { name: '목업 레이블', scope: 'books' })).id)
     const [one, two] = [await saveBook({ labelIds: [label] }), await saveBook({ labelIds: [label] })]
     expect((await labelUsage(D))[label]).toMatchObject({ keywords: 0, links: 0, library: 2 })
     await trashRow(D, 'portal.library', Number(two.id))

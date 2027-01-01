@@ -205,7 +205,7 @@ describe('GET /api/data/<표>/count — 가짜 저장소', () => {
   const asked: { table: unknown; sql: string; params: unknown[] }[] = []
   const all = [{ id: 7, name: '가마', nameKey: '가마', deletedAt: null }]
   const db = {
-    select: () => ({ from: () => Promise.resolve(all) }),
+    select: () => ({ from: () => ({ where: () => Promise.resolve(all) }) }),
     $count: async (table: unknown, where: unknown) => (asked.push({ table, ...new PgDialect().sqlToQuery(where as never) }), 12),
   }
   const app = new Hono()
@@ -420,6 +420,8 @@ describe('상황의 홈 — 섞은 선언 모두에서 상황 밖을 몰래 읽�
     ...[OPEN, 'writer', 's-bbbbbb'].flatMap((doc): Source[] => [{ kind: 'document', doc }, { kind: 'document', doc, from: 'end' }]),
     ...['/links', 'link:1', 'link:2'].map((to): Source => ({ kind: 'shortcut', to })),
     { kind: 'heading' },
+    { kind: 'calendar' },
+    { kind: 'calendar', week: 'monday', holidays: false },
     ...(['file', 'spec', 'external'] as const).map((kind): Source => ({ kind, ref: '-' })),
     ...['issue-turns', 'issue-turns-company', 'local-services'].map((table): Source => ({ kind: 'file', ref: '-', table })), // 상황에서는 검사가 거절한다
   ]
@@ -448,6 +450,7 @@ describe('상황의 홈 — 섞은 선언 모두에서 상황 밖을 몰래 읽�
     if (card.problems || s.kind === 'heading' || s.kind === 'spec' || s.kind === 'external' || s.kind === 'shortcut') return got // 바로가기는 위의 예외
     if (s.kind === 'document') return got.add(`문서:${s.doc}`)
     if (s.kind === 'file') return isFileCard(s) ? got.add(`파일:${s.table}`) : got
+    if (s.kind === 'calendar') return got // 오늘과 저장소의 공휴일 파일뿐
     if (s.kind !== 'table') throw new Error(`모르는 종류: ${String(s.kind)}`)
     const shown = s.row ? [s.row.text, s.row.label, ...(s.row.meta ?? [])].filter((k) => k !== undefined) : []
     if (Object.hasOwn(HOME_READS, s.table!)) return new Set(shown.map((k) => `${s.table}:1:${k}`)) // 페르소나의 읽는 길 — 통째로 상황 밖이다

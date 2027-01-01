@@ -8,6 +8,7 @@
 .lib-set input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .lib-set .lib-set__apart { margin-top: var(--space-2); }
 .lib-set p { margin: var(--space-2) 0 0; font-size: var(--font-sm); word-break: keep-all; }
+.lib-set a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .lib-set__lost { color: var(--error); }
 .lib-set__lost:empty { margin: 0; }
 /* 견본 한 줄. 폭에 다 들지 않는 책은 다음 줄로 넘어가 가려진다. ::before = 가장 높은 책(225mm)만 한 버팀목 */

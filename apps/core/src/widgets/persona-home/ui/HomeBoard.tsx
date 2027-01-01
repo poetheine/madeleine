@@ -1,4 +1,5 @@
 import { CARD_SHAPES, GRID_COLS, maxHIn, MEMO_ID, newCardId, shapeOf, spanIn, type HomeCard, type HomeGo, type HomeKeyword, type HomeView } from '@schemas/home-cards'
+import { filesIn, withDress, withoutPictures } from '@schemas/card-look'
 import { keywordOf, pageIdOf, type KeywordRow } from '@madeleine/db/home'
 import { CARD_TEXT_MAX, type HomeSection, type PageSchema } from '@schemas/page-schema'
 import { homeLensOf, homeReadOf } from '@schemas/home-reads'
@@ -8,10 +9,14 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type C
 import { Link } from 'react-router'
 import { homeAt, type Answer } from '../api/home'
 import { cardOf, goToOf, isRaw, tableChoices, type Lender, type RawCard } from '../model/decl'
-import { hiddenIn, inBase, opsOf, rawFor, rawIn, sameRaw, withEdited, withHidden, withRemoved, withShown, type Work } from '../model/edit'
+import { hiddenIn, inBase, opsOf, rawFor, rawIn, sameRaw, withEdited, withHidden, withRemoved, withShown, type Start, type Work } from '../model/edit'
 import { arrange, baseRows, hit, isLinks, isTall, keepIn, minOfCard, nudge, ONE_COLUMN_BELOW, place, readingOrder, roomIn, rowsFit, rowsOf, same, spotFor, tableRowsFit, taken, without, type Box, type Grid, type MinOf, type Room } from '../model/grid'
+import { isPlain, useNight, wear } from '../model/look'
+import { photos } from '../model/photos'
+import { shownPictures, useDots } from '../model/picture'
 import { coverMine } from '../model/mine'
 import { noPages, pageGo, pageLabel, withPage } from '../model/pages'
+import { printed, printsFrom, shownFor, type DrawnPicture, type Seen } from '../model/styling'
 import type { HomeRowsState } from '../model/rows'
 import { seenOf, useHomeEdit } from '../model/useHomeEdit'
 import { HOME_WORDS, PAGE_WORDS } from '../model/words'
@@ -20,12 +25,14 @@ import type { ScreenChoice } from '@madeleine/foundry/part'
 import { Button } from '@madeleine/foundry/ui'
 import { CardDialog, spotWord, type Draft, type LinkChoice } from './CardDialog'
 import { CardMenu } from './CardMenu'
-import { CardFace, isReceived, markOf, placeOf, spoken } from './CardFace'
+import { CardFace, hasStrip, isReceived, lookWhy, markOf, placeOf, spoken } from './CardFace'
 import { CheckDialog, isDrawnNew, type CheckItem } from './CheckDialog'
 import { Modal } from './Modal'
 import { choosable, useHomePieces } from './pieces'
 import { holdSpot, readingSpot } from './reading-spot'
 import { useGlide } from './useGlide'
+import { LookFace } from './LookFace'
+import './card-look.css'
 
 // 홈의 12칸 격자와 고치기 (docs/plan/plan-persona-home-next.md 새 7 · 새 9-2 ~ 새 9-10, 이슈 #56 · #57).
 // 카드는 모두 CSS 격자의 칸이다 — position: absolute · fixed 없음 (모달의 <dialog> 하나만 브라우저가 맨 위에 띄운다). 끌기 · 단추 · 키보드가 같은 계산(model/grid.ts)을 부른다.
@@ -74,6 +81,7 @@ const TIP_GAP = 120 // ms. 말풍선으로 건너갈 틈
 const maxRows = (c: HomeCard) => homeReadOf(c.source.table ?? '')?.max
 const MEMO_TITLE = '메모'
 const GONE = '이 페이지는 치웠거나 없어 저장하지 않았다. 고치던 것은 그대로다 — `모든 페이지`에서 되돌리면 이어서 저장할 수 있다'
+const SEEN_KEEP = 20 // 한 창에서 그려 보인 그림을 기억하는 수
 const BLANK_ROWS = 6 // 빈 페이지를 고칠 때 보일 빈 줄
 
 export function HomeBoard({ header, framed, children, footer, persona, personaName, view, sections, sectionsOf, pages, lenders, screens, memo, actions, focus, covered, sample = false, free, pageNote, hrefOf, renderRows, getLinks, getKeywords, reload, onDirty, discards, asked, ready, news = null, onWait, outside = false }: BoardProps) {
@@ -91,9 +99,22 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
     const told = view.sections.flatMap((s) => [s.keyword, s.pendingKeyword]).find((k) => k?.id === id)
     return told ?? { id, why: keywords ? `키워드(keyword:${id})를 찾지 못했다 — 휴지통에 있거나 없는 번호다` : '키워드를 읽지 못했다' }
   }
-  const toCard = (raw: RawCard) => cardOf(raw, { pages, goTo, keywordTo })
+  // 날것에는 그림 파일의 이름만 있다. 그릴 때는 지문으로: 꾸밈 창이 그려 보인 것(seen), 아니면 서버가 확인된 꾸밈에 준 것. 어느 쪽도 모르면 색만
+  const toCard = (raw: RawCard, seen: Seen = {}): HomeCard => {
+    const c = cardOf(raw, { pages, goTo, keywordTo })
+    if (!filesIn(c).length) return c
+    const dress = { look: c.look, ...(c.css && { css: c.css }) }
+    return withDress(c, printed(dress, printsFrom(seen, wasOf(c.id))) ?? { ...dress, look: withoutPictures(c.look!) })
+  }
+  const wasOf = (id: string) => {
+    const from = started.current
+    const raw = from ? rawIn(from, id) : undefined
+    return raw && { raw, look: from?.shown[id]?.look }
+  }
+  const started = useRef<Start | null>(null) // 고치기를 켠 때에 읽은 것
   const edit = useHomeEdit({ at: free?.at ?? homeAt(persona), words, gone: free && GONE, view, sectionsOf, toCard, maxRows, memo: hasMemo, reload })
   const { session, busy, trouble } = edit
+  started.current = session?.start ?? null
   const screenName = (to: string) => screens.find((s) => s.to === to)?.label ?? pageLabel(to, persona, myPages) ?? to
 
   const lenderOf = (id: string) => lenders?.find((l) => l.id === id)?.label ?? id
@@ -111,8 +132,9 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
   const [cell, setCell] = useState<readonly [number, number] | null>(null) // [+]가 뜬 빈 칸
   const [tip, setTip] = useState<string | null>(null)
   const [say, setSay] = useState('')
-  const [dialog, setDialog] = useState<{ mode: 'add' | 'fix'; id: string | null; at: readonly [number, number] | null; px: readonly [number, number]; opener: HTMLElement } | null>(null)
+  const [dialog, setDialog] = useState<{ mode: 'add' | 'fix'; id: string | null; at: readonly [number, number] | null; px: readonly [number, number]; gap: number; opener: HTMLElement } | null>(null)
   const [drafts, setDrafts] = useState<Record<string, Draft>>({}) // 쓰다 만 카드 ('' = 새 카드) — 모달을 닫아도 고치기를 끝낼 때까지 남는다
+  const [seens, setSeens] = useState<Record<string, Seen>>({}) // 카드마다 꾸밈 창이 그려 보인 배경 그림 ('' = 새 카드)
   const [check, setCheck] = useState<{ item: CheckItem; seen: string; opener: HTMLElement; base?: HomeSection } | null>(null) // seen = 창의 글을 읽은 파일의 지문
   const [checkError, setCheckError] = useState('')
   const [quitting, setQuitting] = useState(false) // 그만두기를 한 번 더 묻는 중
@@ -142,8 +164,19 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
   const cards = useMemo(() => new Map(sections.map((s) => [s.id, covered ? coverMine(s) : s])), [sections, covered])
   const card = (id: string): HomeCard | undefined => {
     const c = open ? edit.card(id) : cards.get(id)
-    return c && paged(named(c))
+    if (!c) return undefined
+    const { lookProblems, ...rest } = paged(named(c))
+    return lookProblems && editing ? { ...rest, lookProblems } : rest // 꾸밈의 까닭은 고치는 동안만
   }
+  // 꾸밈 (card-look.css)
+  const night = useNight()
+  const plain = isPlain()
+  const sizeOf = (id: string): [number, number] | null => {
+    const el = board.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(id)}"]`)
+    return el?.offsetWidth ? [el.offsetWidth, el.offsetHeight] : null
+  }
+  const { dotsOf, heavy } = useDots({ sizeOf })
+  const worn = (c: HomeCard) => (plain || c.problems ? null : wear(c.look, night, dotsOf, c.id))
   const titleOf = (id: string) => (id === MEMO_ID ? MEMO_TITLE : (card(id)?.title ?? id))
   const blank = !!free && ready && !view.problems && !Object.keys(grid).length
   const minOf: MinOf = (id) => {
@@ -196,7 +229,9 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
     setSay('') // 카드 이름이 든 글이 갈무리에 남지 않게 (HC33 · V2)
     setCheck(null)
     setDialog(null)
+    photos.clear()
   }, [covered])
+  useEffect(() => photos.forgive(), [view])
   useEffect(() => () => [stepTimer.current, tipTimer.current].forEach((t) => window.clearTimeout(t)), [])
   useEffect(() => {
     if (!tip) return
@@ -243,6 +278,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
     if (!covered && news.say) setSay(more ? `${words.to} 카드 ${more}개가 새로 왔다` : `${words.is} 바뀌었다`)
   })
 
+  const cellGap = () => parseFloat(getComputedStyle(board.current!).columnGap) || 0
   const cellPx = (): [number, number] => {
     const style = getComputedStyle(board.current!)
     const gap = parseFloat(style.columnGap)
@@ -425,9 +461,11 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
   }
   const draftKey = dialog?.mode === 'fix' ? dialog.id! : ''
   const setDraft = (d: Draft | null) => setDrafts(({ [draftKey]: _, ...rest }) => (d ? { ...rest, [draftKey]: d } : rest))
+  const seenNow: Seen = { ...(dialog?.mode === 'fix' ? work?.edited[dialog.id!]?.seen : undefined), ...seens[draftKey] }
+  const addSeen = (key: string, drawn: DrawnPicture) => setSeens((all) => ({ ...all, [draftKey]: Object.fromEntries([...Object.entries(all[draftKey] ?? {}).filter(([k]) => k !== key), [key, drawn] as const].slice(-SEEN_KEEP)) }))
   const openAdd = (at: readonly [number, number] | null, opener: HTMLElement) => {
     if (busy) return
-    setDialog({ mode: 'add', id: null, at, px: cellPx(), opener })
+    setDialog({ mode: 'add', id: null, at, px: cellPx(), gap: cellGap(), opener })
     setSay('')
   }
   const openFix = (id: string, opener: HTMLElement) => {
@@ -436,7 +474,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
     const raw = rawFor(session!.start, work!, id)
     if (c?.check?.state === 'waiting') return setSay('확인을 기다리는 카드다 — 위의 "확인할 카드"에서 먼저 답한다')
     if (c?.problems || !raw) return setSay('이 카드는 글이 틀려 화면에서 열지 못한다 — 파일에서 고친다')
-    setDialog({ mode: 'fix', id, at: null, px: cellPx(), opener })
+    setDialog({ mode: 'fix', id, at: null, px: cellPx(), gap: cellGap(), opener })
     setSay('')
   }
   const closeDialog = () => {
@@ -445,6 +483,11 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
     d?.opener.focus()
     if (!d || !drafts[draftKey]) return
     setSay(d.mode === 'add' ? '쓰던 카드는 남겨 두었다 — 카드 더하기를 다시 누르면 이어진다' : '고치던 것은 남겨 두었다 — 같은 카드를 다시 고치면 이어진다')
+  }
+  // 창 속의 카드가 홈에 설 때의 크기
+  const pxOf = (box: Box): [number, number] => {
+    const { px: [w, h], gap } = dialog ?? { px: [0, 0], gap: 0 } // 창을 연 때의 것 → 그 뒤에 화면이 좁아져도 카드의 크기는 그대로다
+    return [box[2] * w - gap, box[3] * h - gap]
   }
   const spot = (c: HomeCard) =>
     dialog?.mode === 'fix' && dialog.id ? fixedSpot(c, dialog.id) : spotFor(grid, c.id, c, dialog?.at ?? null, minOf, cols)
@@ -468,20 +511,21 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
     const clean = raw.title === before?.title ? raw : { ...raw, title: raw.title.normalize('NFC').trim() }
     if (dialog!.mode === 'add') {
       const made = { ...clean, id: newCardId(raw.source as HomeSection['source'], [...session!.start.read.ids, ...Object.keys(work!.edited), ...session!.past.flatMap((p) => Object.keys(p.edited))]) }
-      const c = toCard(made)
+      const c = toCard(made, seenNow)
       const s = spotFor(grid, c.id, c, dialog!.at, minOf, cols)
-      commit(withEdited(session!.start, work!, { raw: made, card: c }, s.grid))
+      commit(withEdited(session!.start, work!, { raw: made, card: c, seen: seenNow }, s.grid))
       landed(c, s, dialog!.at)
-    } else if (sameRaw(clean, before)) {
+    } else if (sameRaw(clean, before) && (!work!.edited[clean.id] || sameRaw(shownFor(clean, seenNow), shownFor(clean, work!.edited[clean.id].seen)))) {
       onCard(clean.id)
       setSay('바뀐 것이 없다')
     } else {
-      const c = toCard(clean)
-      commit(withEdited(session!.start, work!, { raw: clean, card: c }, fixedSpot(c, c.id).grid))
+      const c = toCard(clean, seenNow)
+      commit(withEdited(session!.start, work!, { raw: clean, card: c, seen: seenNow }, fixedSpot(c, c.id).grid)) // 글은 같아도 그림 파일이 바뀌어 다시 본 것이면 그 지문을 싣는다
       onCard(c.id)
       setSay(`고침: ${c.title}`)
     }
     setDraft(null)
+    setSeens(({ [draftKey]: _, ...rest }) => rest)
     setDialog(null)
   }
   const toBase = () => {
@@ -522,6 +566,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
     setPicked(null)
     setCell(null)
     setDrafts({})
+    setSeens({})
     setLive(null)
     setLift(null)
     setDialog(null)
@@ -597,7 +642,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
   // ── 확인할 카드 ──
   const itemsOf = (v: HomeView): CheckItem[] => [
     ...sectionsOf(v).map(paged).flatMap((s): CheckItem[] => (markOf(s.check) ? [{ kind: 'card', id: s.id, title: covered ? '내 카드' : s.title, card: s }] : [])),
-    ...(v.hiddenCards ?? []).filter((h) => h.waiting).map((h): CheckItem => ({ kind: 'hidden', id: h.id, title: covered ? '감춘 카드' : h.title, ...(h.check ? { check: h.check } : {}) })),
+    ...(v.hiddenCards ?? []).filter((h) => h.waiting).map((h): CheckItem => ({ kind: 'hidden', id: h.id, title: covered ? '감춘 카드' : h.title, ...(h.check ? { check: h.check } : {}), ...(h.pendingDress && { look: h.look, pendingDress: h.pendingDress }) })),
     ...(v.gone ?? []).map((g): CheckItem => ({ kind: 'gone', id: g.id, title: covered ? '없어진 카드' : g.title })),
   ]
   const items = itemsOf(view)
@@ -620,7 +665,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
   }
   const answer = async (a: Answer) => {
     const { item, seen, opener } = check!
-    const done = await edit.answer(a, item.id, seen)
+    const done = await edit.answer(a, item.id, seen, item.kind === 'gone' ? [] : shownPictures((item.kind === 'card' ? item.card : item).pendingDress ?? {}))
     if (!done) return
     if (!done.ok) {
       const why = done.reasons.join(' · ')
@@ -735,7 +780,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
     const h = baseRows(box[3], cols)
     if (Own) return <Own c={c} h={h} screenName={screenName} goes={goes(c)} to={c.activity === undefined ? undefined : hrefOf(c.activity)} still={open} sample={sample} head={head} />
     const show = (state?: HomeRowsState) => <CardFace c={c} h={h} icon={icon} state={state} sample={sample} lens={c.source.kind === 'table' && !c.problems && !sample && homeLensOf(persona, c.source.table) ? `${personaName}에게 보이는 것만` : undefined} screenName={screenName} goes={goes(c)} still={open || sample} head={head} />
-    return c.source.kind === 'table' && !c.problems ? renderRows(c, shapeOf(c) === 'table' ? tableRowsFit(h, !!markOf(c.check)) : rowsFit(h, isTall(c), !!markOf(c.check), isLinks(c)), show) : show()
+    return c.source.kind === 'table' && !c.problems ? renderRows(c, shapeOf(c) === 'table' ? tableRowsFit(h, hasStrip(c)) : rowsFit(h, isTall(c), hasStrip(c), isLinks(c)), show) : show()
   }
   const corner = (id: string) => (
     <span className="home-size" aria-hidden="true" data-size={id} onPointerDown={(e) => down(e, id, 'size')} onPointerMove={move} onPointerUp={drop} onPointerCancel={abort}>
@@ -797,8 +842,15 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
   )
   const narrowNote = '좁은 창에서는 한 줄로 보인다 — 배치는 넓은 창에서 고친다'
   const coveredNote = `갈무리 보기에서는 고치지 않는다${session ? ' — 고치던 것은 그대로 있고, 끄면 이어진다' : ''}`
+  // 읽는 차례로 입힌다 — 머리의 글이 그림을 뺀 카드를 말하므로 카드를 그리기 전에
+  const looks = new Map(order.current.flatMap((id) => {
+    const c = id === MEMO_ID || !grid[id] ? undefined : card(id)
+    return c ? [[id, worn(c)] as const] : []
+  }))
+  const heavyNote = heavy.length ? `배경 그림이 무거워 카드 ${heavy.length}장은 색만 보인다: ${heavy.slice(0, 3).map(titleOf).join(', ')}${heavy.length > 3 ? ' …' : ''}` : ''
+  const withHeavy = (text: string) => [heavyNote, text].filter(Boolean).join(' · ')
   const hint = narrow ? narrowNote : '카드를 누르면 도구가 곁에 뜬다 · 끝내기를 눌러야 저장된다'
-  const note = covered ? coveredNote : open ? hint : narrow ? narrowNote : (pageNote ?? '')
+  const note = covered ? coveredNote : withHeavy(open ? hint : narrow ? narrowNote : (pageNote ?? ''))
   const told = covered ? '' : say
   // 볼 때와 고칠 때가 같은 요소다 — 낭독기가 읽는 자리(role="status")가 끝내기 · 그만두기를 지나도 남아, 그때 생긴 글이 읽힌다
   const status = (
@@ -830,7 +882,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
           {open && (
             <div className="home-tools">
               {editTools()}
-              <small className="home-hint">{hint}</small>
+              <small className="home-hint">{note}</small>
             </div>
           )}
           {status}
@@ -917,13 +969,16 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
           const box = held?.id === id ? held.box : grid[id]
           const icon = shape === 'shortcut' && box[2] < wide && !narrow && !c.problems
           const mark = markOf(c.check)
+          const look = looks.get(id)
+          const { style, ...state } = stateAttrs(id)
           return (
             <Fragment key={id}>
-              <Card className="home-card" aria-label={c.title} data-shape={shape} data-source={c.source.kind} data-icon-only={icon || undefined} data-marked={mark ? (mark.wait ? 'wait' : 'look') : undefined} {...stateAttrs(id)} {...rest}>
+              <Card className="home-card" aria-label={c.title} data-shape={shape} data-source={c.source.kind} data-icon-only={icon || undefined} data-marked={hasStrip(c) ? (mark?.wait ? 'wait' : 'look') : undefined} {...look?.attrs} {...state} style={{ ...style, ...look?.style }} {...rest}>
+                {look && <LookFace photo={look.photo} />}
                 {face(c, box, icon, (inside) => {
                   if (!editing) return openHead(c, icon, inside)
                   const handle = (
-                    <button className="home-card__head" aria-label={`${shape === 'shortcut' ? spoken(c, screenName) : [c.title, mark?.text].filter(Boolean).join(', ')} 옮기기`} {...(shape === 'shortcut' ? tipProps(id) : {})} {...handleProps(id)}>
+                    <button className="home-card__head" aria-label={`${shape === 'shortcut' ? spoken(c, screenName) : [c.title, mark?.text, lookWhy(c)].filter(Boolean).join(', ')} 옮기기`} {...(shape === 'shortcut' ? tipProps(id) : {})} {...handleProps(id)}>
                       {inside}
                     </button>
                   )
@@ -962,16 +1017,21 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
           screens={choosable(screens, hrefOf, hide)}
           myPages={looksLikeSituation(persona) ? [] : myPages.list.filter((p) => p.owner === persona)}
           screenName={screenName}
-          cardOf={toCard}
+          cardOf={(raw) => toCard(raw, seenNow)}
           spotOf={spot}
           cols={cols}
-          face={(drawn, box) => {
+          pxOf={pxOf}
+          was={dialog?.mode === 'fix' ? wasOf(dialog.id!) : undefined}
+          seen={seenNow}
+          onSeen={addSeen}
+          face={(drawn, box, given) => {
             const c = paged(drawn)
             const icon = shapeOf(c) === 'shortcut' && box[2] < wide
-            const [w, h] = dialog!.px
-            const gap = w * cols - (board.current?.clientWidth ?? w * cols)
+            const [width, height] = pxOf(box)
+            const look = given === undefined ? worn(c) : given
             return (
-              <div className="home-card home-card--preview" data-preview data-shape={shapeOf(c)} data-icon-only={icon || undefined} style={{ width: box[2] * w - gap, height: box[3] * h - gap }}>
+              <div className="home-card home-card--preview" data-preview data-shape={shapeOf(c)} data-icon-only={icon || undefined} {...look?.attrs} style={{ width, height, ...look?.style }}>
+                {look && <LookFace photo={look.photo} />}
                 {face(c, box, icon, (inside) => (
                   <div className="home-card__head">{inside}</div>
                 ))}
@@ -982,7 +1042,7 @@ export function HomeBoard({ header, framed, children, footer, persona, personaNa
           onPlace={submit}
         />
       )}
-      <CheckDialog item={covered ? null : (check?.item ?? null)} base={check?.base} error={checkError} busy={busy} screenName={screenName} lenderOf={lenderOf} onAnswer={(a) => void answer(a)} onClose={closeCheck} />
+      <CheckDialog sizeOf={sizeOf} item={covered ? null : (check?.item ?? null)} base={check?.base} error={checkError} busy={busy} screenName={screenName} lenderOf={lenderOf} onAnswer={(a) => void answer(a)} onClose={closeCheck} />
       <Modal
         open={!!asked}
         small

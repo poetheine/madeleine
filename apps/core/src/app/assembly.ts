@@ -75,6 +75,7 @@ export type Joined = {
   homePages: Pieces['homePages'] // 하나만
   settings: Many<'settings'>
   search: Many<'search'>
+  personaGoes: Many<'personaGoes'>
   personaKeeps: Many<'personaKeeps'>
   trash: Many<'trash'>
   gearChecks: Many<'gearChecks'>
@@ -101,6 +102,7 @@ function join(all: Pieces[], problems: string[]): Joined {
     homePages: all.find((p) => p.homePages)?.homePages,
     settings: all.flatMap((p) => p.settings ?? []),
     search: Object.assign({}, ...all.map((p) => p.search ?? {})),
+    personaGoes: all.flatMap((p) => p.personaGoes ?? []),
     personaKeeps: all.flatMap((p) => p.personaKeeps ?? []),
     trash: all.flatMap((p) => p.trash ?? []),
     gearChecks: all.flatMap((p) => p.gearChecks ?? []),

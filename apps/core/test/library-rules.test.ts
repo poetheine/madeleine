@@ -23,10 +23,10 @@ describe('등록', () => {
   it('다섯 자리에 모두 있고, 상황에 담는 표가 아니다', () => {
     expect([Object.hasOwn(DATA_TABLES, T), TABLE_APPS[T], editLogOf(T) === portalEdits, typeof TABLE_RULES[T], QUIET_ERROR_TABLES.has(T), HOLDING_TABLES.has(T)]).toEqual([true, 'gliam', true, 'function', true, false])
   })
-  it('쓸 수 있는 칸은 화면의 열세 칸과, 화면의 칸이 아닌 ISBN이다. 색 · 키워드는 아직 없다', () => {
+  it('쓸 수 있는 칸은 화면의 열다섯 칸과, 화면의 칸이 아닌 ISBN이다. 키워드는 아직 없다', () => {
     const { pages, errors } = loadPages()
     expect(errors).toEqual([])
-    expect([...writableFields(pages, T)].sort()).toEqual(['author', 'exampleUrls', 'finished', 'isbn', 'labelIds', 'note', 'noteUrl', 'page', 'pages', 'place', 'publisher', 'status', 'title', 'translator'])
+    expect([...writableFields(pages, T)].sort()).toEqual(['author', 'coverColor', 'exampleUrls', 'finished', 'inkColor', 'isbn', 'labelIds', 'note', 'noteUrl', 'page', 'pages', 'place', 'publisher', 'status', 'title', 'translator'])
   })
 })
 
@@ -37,6 +37,23 @@ describe('ISBN', () => {
       expect([raw, got === 'no' ? 'no' : got.isbn]).toEqual([raw, kept])
     }
     expect(() => checkLibraryValues({ isbn: '9780000000003' }, null)).toThrow(/^(?!.*978000)/)
+  })
+})
+
+describe('색', () => {
+  it('#과 여섯 자만 소문자로. 까닭에 값이 없다', () => {
+    for (const key of ['coverColor', 'inkColor']) {
+      for (const [raw, kept] of [['', ''], [null, ''], [' #1F63E0 ', '#1f63e0'], ['#fff', 'no'], ['1f63e0', 'no'], ['red', 'no'], ['var(--x)', 'no'], ['#1f63e0;', 'no'], [['#1f63e0', 'x'], 'no']] as const) {
+        const got = put({ [key]: raw }, { coverColor: '#ffffff' })
+        expect([key, raw, got === 'no' ? 'no' : got[key]]).toEqual([key, raw, kept])
+      }
+    }
+    expect(() => checkLibraryValues({ title: '목업', coverColor: 'marker' }, null)).toThrow(/^(?!.*marker).*바탕색/)
+  })
+  it('글자색은 바탕색과 함께만. 바탕만 지우는 것도 거절하고, 색과 상관없는 고침은 그대로 된다', () => {
+    const both = { coverColor: '#ffffff', inkColor: '#000000' }
+    expect([put({ inkColor: '#000000' }, { coverColor: '', inkColor: '' }), put({ inkColor: '#000000' }, null), put({ coverColor: '' }, both)]).toEqual(['no', 'no', 'no'])
+    expect([put({ inkColor: '#1c2b5a' }, both), put({ coverColor: '', inkColor: '' }, both), put({ inkColor: '' }, both), put({ author: '서단추' }, { inkColor: '#000000', coverColor: '' })]).toEqual([{ inkColor: '#1c2b5a' }, { coverColor: '', inkColor: '' }, { inkColor: '' }, { author: '서단추' }])
   })
 })
 

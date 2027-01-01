@@ -130,6 +130,24 @@ describe('파일이 없으면 지금과 같다', () => {
   })
 })
 
+describe('파일로 만든 페르소나 (#269)', () => {
+  const badge = (box: HTMLElement) => box.querySelector<HTMLElement>('.nav__persona button')!
+  const names = (box: HTMLElement) => [...box.querySelectorAll('[role=menuitem]')].map((x) => x.textContent!).filter((t) => t.includes(MARK))
+  it('배지 메뉴를 펼 때 다시 읽어 새로 고치지 않아도 메뉴에 선다. 못 읽으면 보던 것이 그대로다', async () => {
+    answer = async () => json({ personas: [LIST[0]], problems: [] })
+    const box = await open('/cns/ceo/company')
+    await settle(() => all.some((p) => p.id === A))
+    answer = async () => json({ personas: LIST, problems: [] })
+    flushSync(() => badge(box).click())
+    await settle(() => names(box).length === 2)
+    expect([names(box).length, asked.filter((x) => x === 'GET /api/personas').length]).toEqual([2, 2])
+    broken()
+    flushSync(() => badge(box).click())
+    await settle()
+    expect([names(box).length, asked.filter((x) => x === 'GET /api/personas').length]).toEqual([2, 3])
+  })
+})
+
 describe('라우트', () => {
   const [a] = LIST.map((p) => myPersonaDef(p, false))
   const [before, after] = [screenRoutes(), screenRoutes(a)].map((r) => createRoutesFromElements(r))

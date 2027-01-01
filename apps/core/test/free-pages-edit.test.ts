@@ -11,6 +11,7 @@ import { originsOf, SITES } from '../../core-api/src/site'
 import { readFreePages } from '../../../packages/db/src/free-page-file'
 import { CAPTURE_KEY } from '../../../packages/foundry/src/shared/lib/capture'
 import { EDITION } from '../src/app/edition'
+import { has } from './assembly/parts-out'
 import { JSDOM } from '../../../packages/ligand/node_modules/jsdom/lib/api.js'
 
 // 서버의 코드는 node의 URL로 파일을 읽는다 → jsdom을 환경으로 쓰지 않고, 없는 이름만 빌린다. 화면은 그 뒤에 부른다
@@ -84,7 +85,7 @@ const place = async (title: string) => {
   await press('카드 더하기')
   await until(() => !!dialog(), '카드 창')
   // 자료 카드 넷(문서 · 서비스 · 차례 · 지금)은 고를 수 없다 (FP7)
-  expect([...dialog()!.querySelectorAll<HTMLInputElement>('input[type=radio]')].map((i) => i.value)).toEqual(['portal.keywords', 'portal.links', 'keyword', 'shortcut', 'heading'])
+  expect([...dialog()!.querySelectorAll<HTMLInputElement>('input[type=radio]')].map((i) => i.value)).toEqual(['portal.keywords', 'portal.links', 'keyword', 'shortcut', ...(has('calendar') ? ['calendar'] : []), 'heading'])
   dialog()!.querySelector<HTMLInputElement>('input[value=heading]')!.click()
   await until(() => !!dialog()!.querySelector('input[aria-label="카드 이름"]'), '이름 칸')
   type(dialog()!.querySelector('input[aria-label="카드 이름"]')!, title)

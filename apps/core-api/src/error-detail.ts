@@ -22,7 +22,7 @@ export function errorLog(e: unknown): string {
 
 // server.ts의 onError
 export function answerError(e: unknown, c: Context) {
-  if (e instanceof EditError) return c.json({ detail: e.message }, e.status as 400 | 404)
+  if (e instanceof EditError) return c.json({ ...e.more, detail: e.message }, e.status as 400 | 404)
   // 읽기 길에서 쓰려 한 것 (설정 줄이 아직 없어 만들려 할 때)
   if (isReadOnlyError(e)) return c.json({ detail: READ_ONLY_REASON }, 403)
   console.error(errorLog(e))

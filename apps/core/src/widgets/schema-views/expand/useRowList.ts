@@ -212,10 +212,10 @@ export function useRowList<T, R extends HasId>({ base, table, rows, all, visible
     if ((standing || id !== active) && openId !== null && id !== openId) ask(() => apply(true))
     else apply(false)
   }
-  // 거르기 · 찾는 말을 바꾸면 결과 첫 줄이 맨 위 · 1쪽 (#78 정한 것 9). 펼친 것은 그대로
-  const toFirst = () => {
+  // 거르기 · 찾는 말을 바꾸면 결과 첫 줄이 맨 위 · 1쪽 (#78 정한 것 9). 펼친 것은 그대로. id = 첫 줄 말고 고를 줄 (책장의 북엔드)
+  const toFirst = (id?: number) => {
     setPageNo(1)
-    setActiveId(null)
+    setActiveId(id ?? null)
     setAnchor(null)
   }
 

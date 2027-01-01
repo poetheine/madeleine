@@ -169,7 +169,9 @@ export function writeConfirmed(dir: string, persona: string, copy: Confirmed, ke
       return null
     }
   }
-  const text = textOf(copy) ?? textOf({ ...copy, cards: Object.fromEntries(Object.entries(copy.cards).filter(([id]) => keep.has(id))) })
+  // 센 색부터 뺀다: 없으면 화면이 어떤 그림에서도 읽히는 색을 쓸 뿐이다. 지문은 뺄 수 없다
+  const light = { ...copy, cards: Object.fromEntries(Object.entries(copy.cards).map(([id, e]) => [id, e.files ? { ...e, files: e.files.map(({ dots: _dots, ...f }) => f) } : e])) }
+  const text = textOf(copy) ?? textOf(light) ?? textOf({ ...light, cards: Object.fromEntries(Object.entries(light.cards).filter(([id]) => keep.has(id))) })
   return text === null ? 'write' : writeConfirmedBytes(dir, persona, text, io)
 }
 

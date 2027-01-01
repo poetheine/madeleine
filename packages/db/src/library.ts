@@ -107,6 +107,14 @@ export function checkLibraryValues(values: Values, before: Values | null): Value
     out.isbn = String(out.isbn ?? '').replace(/[\s-]/g, '')
     if (out.isbn && !isIsbn(out.isbn as string)) throw bad('ISBN은 978이나 979로 시작하는 13자리이고, 끝자리의 셈이 맞아야 한다')
   }
+  // 화면의 스타일에 들어가는 값이라 꼴 하나만. 글자색은 바탕색과 함께만 적는다 — 저절로의 바탕은 제목을 고치면 바뀐다
+  for (const [key, label] of [['coverColor', '바탕색'], ['inkColor', '글자색']]) {
+    if (!(key in out)) continue
+    out[key] = String(out[key] ?? '').trim().toLowerCase()
+    if (!/^(#[0-9a-f]{6})?$/.test(out[key] as string)) throw bad(`${label}은 #과 여섯 자로 적는다`)
+  }
+  const colors = { ...before, ...out }
+  if (('coverColor' in out || 'inkColor' in out) && colors.inkColor && !colors.coverColor) throw bad('글자색은 바탕색과 함께 적는다')
   if ('exampleUrls' in out) {
     const r = exampleUrlsOf(out.exampleUrls)
     if ('why' in r) throw bad(r.why)

@@ -18,6 +18,7 @@ export function loginGate({ gate, store, now = Date.now, hash = hashPassword, sa
   let misses = 0
   let until = 0
   let before = 0 // 마지막으로 맞기 전에 틀린 수
+  let quiet = 0 // misses 가운데 쉬기에는 세고 알리지 않을 수: 들어와 있는 자리에서 틀린 것 (LG32) · 지운 비밀번호에 틀린 것
   let running = false // 해시는 한 번에 하나 (LG5). 줄을 세우지 않는다
   const kept = () => readPassword(store.dir, store.site, store.book().epoch)
 
@@ -31,7 +32,8 @@ export function loginGate({ gate, store, now = Date.now, hash = hashPassword, sa
     }
   }
   // 맞는지 본다. 도는 중이면 세지 않고, 쉬는 중이면 맞는 것도 받지 않는다
-  async function prove(text: unknown, record: Password): Promise<No | null> {
+  // seated = 들어와 있는 자리의 바꾸기 · 지우기다. 로그인 길에서 틀린 수는 거기서 맞아도 그대로 알린다
+  async function prove(text: unknown, record: Password, seated = false): Promise<No | null> {
     const t = now()
     if (t < until) return { no: 'rest', wait: Math.ceil((until - t) / 1000) }
     // 해시를 돌리기 전에 먼저 센다
@@ -46,10 +48,11 @@ export function loginGate({ gate, store, now = Date.now, hash = hashPassword, sa
       throw e
     }
     if (ok) {
-      before = misses - 1
-      misses = until = 0
+      before = misses - 1 - quiet + (seated ? before : 0)
+      misses = until = quiet = 0
       return null
     }
+    if (seated) quiet++
     const wait = restMs(misses)
     until = wait && now() + wait
     return wait ? { no: 'rest', wait: wait / 1000 } : { no: 'wrong' }
@@ -69,7 +72,7 @@ export function loginGate({ gate, store, now = Date.now, hash = hashPassword, sa
       const opened = gate.byLink(mine)
       if (record && !opened) {
         if (typeof old !== 'string' || !old) return { no: 'ask' }
-        const no = await prove(old, record)
+        const no = await prove(old, record, true)
         if (no) return no
       }
       const made = next === null ? null : await hash(next)
@@ -81,6 +84,7 @@ export function loginGate({ gate, store, now = Date.now, hash = hashPassword, sa
         return (done = true)
       })
       if (!done || cut === null) return { no: 'gone' }
+      if (!made) [before, quiet] = [0, misses] // 지웠으면 그 비밀번호에 틀린 것을 더 알리지 않는다
       if (opened) gate.byLink(mine, true) // 한 번 쓰면 끝난다. 처음 정한 것도 그 한 번이다
       return { cut }
     })

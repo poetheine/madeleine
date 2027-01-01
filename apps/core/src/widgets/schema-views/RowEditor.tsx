@@ -1,4 +1,4 @@
-import { LigandLayout, stopAtRefused, type FormData, type LigandNode } from '@madeleine/ligand'
+import { LigandLayout, stopAtRefused, type FormData, type LigandNode, type RenderFieldMap } from '@madeleine/ligand'
 import type { PageSchema } from '@schemas/page-schema'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRow, patchRow, trashRow, type Row } from '@/entities/page-data'
@@ -22,6 +22,7 @@ export function RowEditor({
   size = 'md',
   more,
   foot,
+  renderField,
   onFailed,
 }: {
   page: PageSchema
@@ -37,6 +38,7 @@ export function RowEditor({
   size?: 'md' | 'sm' // 옆 칸 안에서는 작음
   more?: Record<string, unknown> // 새 줄에 함께 보낼 것 (칸이 아닌 것 — 담을 상황)
   foot?: ReactNode // 칸 아래
+  renderField?: RenderFieldMap // 제 모습으로 그리는 칸 (고치기에서만)
   onFailed?: (e: unknown) => void
 }) {
   const root = useRef<HTMLElement>(null)
@@ -118,7 +120,7 @@ export function RowEditor({
         <strong>{title ?? (row ? '고치기' : '새로 적기')}</strong>
       </Head>
       <Cells cells={drawn}>
-        <LigandLayout nodes={nodes} value={value} mode={mocked || !drawn ? 'view' : 'edit'} onChange={setValue} />
+        <LigandLayout nodes={nodes} value={value} mode={mocked || !drawn ? 'view' : 'edit'} renderField={mocked || !drawn ? undefined : renderField} onChange={setValue} />
       </Cells>
       {foot}
       {failed && <p className="error" role="alert">{NO_CELLS}</p>}

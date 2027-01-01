@@ -1,0 +1,78 @@
+/* 달력 카드의 속 (CalendarCard.tsx, 이슈 #63, docs/plan/plan-home-calendar.md 14절). 작아지면 다가오는 공휴일 → 격자 차례로 빠지고 큰 오늘이 남는다.
+   몸의 폭 · 높이로 가른다 — 높이 한 칸은 68px. 격자의 높이는 늘 여섯 주로 셈한다: 달을 넘겨도 아래가 움직이지 않는다 */
+.cal-in { flex: 1; min-height: 0; overflow: hidden; container: calendar / size; }
+.cal {
+  --cal-red: var(--error);
+  --cal-num: 3rem;
+  --cal-week: 24px;
+  --cal-dot: 24px;
+  height: 100%; box-sizing: border-box; padding: 0 var(--space-4); display: flex; flex-direction: column; gap: var(--space-4);
+}
+.cal__main { min-width: 0; flex: none; }
+.cal__month, .cal__coming { display: none; }
+
+.cal__today { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+.cal__num { flex: none; font-size: var(--cal-num); font-weight: 700; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.cal__side { min-width: 0; display: flex; flex-direction: column; color: var(--muted); font-size: var(--font-2xs); line-height: 14px; }
+.cal__side strong { color: var(--text); font-size: var(--font-md); font-weight: 600; line-height: 20px; }
+.cal__side > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal__line:empty { display: none; }
+
+.cal__nav { display: flex; align-items: center; gap: var(--space-1); }
+.cal__nav > span { flex: 1; min-width: 0; font-size: var(--font-sm); font-weight: 600; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal__nav [data-cal-back] svg { transform: scaleX(-1); } /* 왼쪽 갈매기 그림이 따로 없다 */
+.cal__grid { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.cal__grid :is(th, td) { box-sizing: border-box; padding: 0; text-align: center; vertical-align: middle; }
+.cal__grid th { height: 20px; color: var(--muted); font-size: var(--font-2xs); font-weight: 400; line-height: 20px; }
+.cal__grid td { height: var(--cal-week); font-size: var(--font-xs); cursor: pointer; }
+.cal__grid td > span { box-sizing: border-box; display: inline-grid; place-items: center; width: var(--cal-dot); height: var(--cal-dot); border-radius: var(--radius-pill); vertical-align: middle; }
+.cal__grid td:hover > span { background: var(--fill-hover); }
+.cal__grid td[data-red] { color: var(--cal-red); }
+.cal__grid td[data-holiday] { font-weight: 700; }
+.cal__grid td[data-holiday] > span { text-decoration: underline; text-underline-offset: 3px; } /* 색만으로 알리지 않는다. 밑줄은 안쪽 상자로 내려가지 않아 숫자에 바로 긋는다 */
+.cal__grid td[data-out] { color: var(--muted); font-size: var(--font-2xs); font-weight: 400; }
+.cal__grid td[aria-selected='true'] > span { border: 1px solid var(--accent); background: var(--fill-selected); }
+.cal__grid td[aria-current] > span { background: var(--text); color: var(--panel); font-weight: 700; }
+.cal__grid td[aria-current][aria-selected='true'] > span { border: 0; box-shadow: 0 0 0 1px var(--panel), 0 0 0 2px var(--accent); }
+.cal__grid td:focus-visible { outline: none; }
+.cal__grid td:focus-visible > span { outline: 2px solid var(--accent); outline-offset: 0; }
+
+.cal__coming { min-width: 0; font-size: var(--font-sm); }
+.cal__coming h5 { margin: 0; color: var(--muted); font-size: var(--font-2xs); font-weight: 400; line-height: 20px; }
+.cal__coming ul { list-style: none; margin: 0; padding: 0; }
+.cal__coming li { display: flex; align-items: baseline; gap: var(--space-3); line-height: 24px; white-space: nowrap; }
+.cal__coming time { flex: none; color: var(--muted); font-size: var(--font-xs); font-variant-numeric: tabular-nums; }
+.cal__coming li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cal__coming p { margin: 0; color: var(--muted); font-size: var(--font-xs); line-height: 24px; }
+
+/* 격자: 오늘 52 + 사이 + 머리 28 + 요일 20 + 여섯 주 144 */
+@container calendar (min-width: 200px) and (min-height: 256px) {
+  .cal__month { display: block; margin-top: var(--space-2); min-height: calc(var(--control-h-sm) + 20px + 6 * var(--cal-week)); }
+}
+@container calendar (min-width: 240px) and (min-height: 76px) and (max-height: 255px) { .cal { --cal-num: 4.5rem; } }
+@container calendar (min-width: 240px) and (min-height: 284px) { .cal { --cal-num: 4.5rem; } }
+@container calendar (min-width: 240px) and (((min-height: 76px) and (max-height: 255px)) or (min-height: 284px)) {
+  .cal__side { font-size: var(--font-sm); line-height: 18px; }
+  .cal__side strong { font-size: var(--font-lg); line-height: 24px; }
+  .cal__side .cal__line:not(:empty) { font-size: var(--font-2xs); line-height: 15px; white-space: normal; word-break: keep-all; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+}
+/* 다가오는 공휴일: 넓으면 옆에, 좁으면 아래에 (제목 20 + 줄 셋 72) */
+@container calendar (min-width: 200px) and (max-width: 479px) and (min-height: 390px) { .cal__coming { display: block; } }
+@container calendar (min-width: 480px) and (min-height: 256px) {
+  .cal:not([data-plain]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); }
+  .cal__coming { display: block; }
+}
+/* 높으면 주를 늘린다 */
+@container calendar (min-width: 240px) and (((min-height: 300px) and (max-height: 389px)) or (min-height: 410px)) {
+  .cal { --cal-week: 28px; }
+}
+@container calendar (min-width: 280px) and (min-height: 480px) {
+  .cal { --cal-week: 36px; --cal-dot: 28px; }
+}
+@container calendar (min-width: 480px) and (min-height: 336px) {
+  .cal { --cal-week: 32px; --cal-dot: 28px; }
+}
+@container calendar (min-width: 480px) and (min-height: 370px) {
+  .cal { --cal-week: 40px; --cal-dot: 32px; }
+  .cal__grid td { font-size: var(--font-sm); }
+}

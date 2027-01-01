@@ -6,12 +6,13 @@ import { createHash } from 'node:crypto'
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
+import { cleanDress, filesIn, swapFiles, undressed, withDress, type Dress, type FileImage } from '../../../schemas/card-look.ts'
 import { CARD_ID_RE, checkLayout, GRID_COLS, gridOf, growBox, HOME_FILE_KEYS, HOME_LIMITS, MEMO_ID, minOf, regridBox, shapeOf, UNREAD_CARDS, type CardShape, type HomeBox, type HomeCard, type HomeCheck, type HomeView } from '../../../schemas/home-cards.ts'
 import { CARD_TEXT_MAX, checkHomeSection, type HomePageSchema, type HomeSection, type PageSchema } from '../../../schemas/page-schema.ts'
 import { hint, nearest, quote, tooMany, unknownKeys } from '../../../schemas/unknown-keys.ts'
 import { userDir } from './user-dir.ts'
 import { bindContext, bindProblems, drawnContext, screenOf, textProblem, type BindContext } from './home-bind.ts'
-import { judge, parseConfirmed, printOf, type Confirmed } from './home-confirm.ts'
+import { changedLines, judge, judgeDress, keptFor, parseConfirmed, printOf, stamp, withDressCheck, type Confirmed, type ConfirmedCard, type FilePrint } from './home-confirm.ts'
 
 export const HOME_FILE_MAX = 64 * 1024
 // 사본은 따로: 내 파일의 카드 모두에 지문 · 차례와 없어진 카드까지 든다 — 내 파일이 저장되면 사본도 늘 저장되게 넉넉히
@@ -77,6 +78,10 @@ function fill(raw: unknown, ctx: BindContext): unknown {
   if (isObj(raw.source) && raw.source.kind === 'heading') {
     s.source = { ref: '내 카드 — 구분 제목', ...raw.source }
     if (s.empty === undefined) s.empty = '자료가 없는 글 한 줄'
+  }
+  if (isObj(raw.source) && raw.source.kind === 'calendar') {
+    s.source = { ref: '내 카드 — 달력', ...raw.source }
+    if (s.empty === undefined) s.empty = '이번 달과 오늘'
   }
   if (isObj(raw.source) && raw.source.kind === 'document') {
     s.source = { ref: '내 카드 — 문서', ...raw.source }
@@ -151,14 +156,28 @@ export function readConfirmed(dir: string | null, persona: string): ConfirmedFil
 }
 
 // problems = schema:check가 출력하는 까닭 모두 (카드 것은 카드 이름을 앞에). waiting = 사람의 확인을 기다리는 것 (틀린 것이 아님, HC24)
-// cardProblems = 카드 id → 까닭 (저장하기 전의 검사가 쓴다). checks = 카드 id → 확인 사본과 견준 결과 (감춘 카드까지). absent = 배치 · 감춤에 남은, 이 판에 없는 카드의 id (틀린 것이 아님). gridNotes = 격자에 대해 schema:check가 할 말 (틀린 것이 아님). goPrints = 카드 id → 확인할 때의 갈 곳의 지문. seen = 파일이 있고 읽혔을 때 무엇이 들었나
+// cardProblems = 카드 id → 카드를 못 그리는 까닭 (저장하기 전의 검사가 쓴다. 꾸밈의 까닭은 problems에만). checks = 카드 id → 확인 사본과 견준 결과 (감춘 카드까지). absent = 배치 · 감춤에 남은, 이 판에 없는 카드의 id (틀린 것이 아님). gridNotes = 격자에 대해 schema:check가 할 말 (틀린 것이 아님). goPrints = 카드 id → 확인할 때의 갈 곳의 지문. seen = 파일이 있고 읽혔을 때 무엇이 들었나
 export type MyHome = { home: HomeView; problems: string[]; waiting: string[]; cardProblems: Map<string, string[]>; checks: Map<string, HomeCheck>; goPrints: Map<string, string>; absent: string[]; gridNotes: string[]; seen?: { cards: number; hidden: number; layout: boolean } }
 
 // draws = 상황의 홈이면 그 상황이 끌어오는 페르소나 (상황 정의의 draws). 안 주면 아무도 끌어오지 않는 것으로 본다. null = 모른다
 export const withMyCards = (base: HomePageSchema, pages: PageSchema[], dir: string | null, draws?: readonly string[] | null): MyHome => layer(base, pages, readHomeFile(dir, base.persona), readConfirmed(dir, base.persona), draws)
 
+// 그림 파일까지 본다: 두 파일에 적힌 이름의 지문을 먼저 읽고 겹친다 (lookAt = apps/core-api/src/home/card-images.ts)
+export async function withMyPictures(base: HomePageSchema, pages: PageSchema[], dir: string | null, lookAt: LookAt, draws?: readonly string[] | null): Promise<MyHome> {
+  const [file, confirmed] = [readHomeFile(dir, base.persona), readConfirmed(dir, base.persona)]
+  return layer(base, pages, file, confirmed, draws, await lookAt(pictureFiles(file, confirmed)))
+}
+export type LookAt = (names: readonly string[]) => Promise<FilePrint>
+export function pictureFiles(file: HomeFile, confirmed: ConfirmedFile): string[] {
+  const cards = [...(file.state === 'ok' && Array.isArray(file.raw.cards) ? file.raw.cards.slice(0, HOME_LIMITS.cards) : []), ...(confirmed.state === 'ok' ? Object.values(confirmed.copy.cards).map((e) => e.card) : [])]
+  // 그림 파일을 적은 카드만 다듬는다 (SVG의 검사를 두 번 하지 않게)
+  const named = (l: unknown): boolean => isObj(l) && ((isObj(l.image) && l.image.file !== undefined) || named(l.dark))
+  return [...new Set(cards.filter((c) => isObj(c) && named(c.look)).flatMap((c) => filesIn(cleanDress(c).dress).map((i) => i.file)))]
+}
+
 // 겹치기 (파일을 읽지 않는다). confirmed를 안 주면 사본과 견주지 않는다 — 저장하기 전에 결과 전체를 검사할 때
-export function layer(base: HomePageSchema, pages: PageSchema[], file: HomeFile, confirmed?: ConfirmedFile, draws?: readonly string[] | null): MyHome {
+// files를 안 주면 그림 파일은 보지 않은 것이다: 이름만 견주고 그림은 싣지 않는다 (schema:check · 저장하기 전의 검사)
+export function layer(base: HomePageSchema, pages: PageSchema[], file: HomeFile, confirmed?: ConfirmedFile, draws?: readonly string[] | null, files?: FilePrint): MyHome {
   const copy = confirmed?.state === 'ok' ? confirmed.copy : undefined
   const plain: MyHome = { home: base, problems: [], waiting: [], cardProblems: new Map(), checks: new Map(), goPrints: new Map(), absent: [], gridNotes: [] }
   if (file.state === 'bad') {
@@ -191,7 +210,9 @@ export function layer(base: HomePageSchema, pages: PageSchema[], file: HomeFile,
   const shapes = new Map<string, CardShape | undefined>(base.sections.map((s) => [s.id, shapeOf(s)])) // 틀린 카드는 꼴을 모른다
   const ids = new Set<string>()
   const checked = given.map((one, i) => {
-    const s = fill(one, ctx)
+    const filled = fill(one, ctx)
+    const { dress, problems: lookProblems } = cleanDress(filled) // 꾸밈은 따로 본다: 틀린 값만 빠지고 카드는 그린다 (CS2)
+    const s = isObj(filled) ? undressed(filled) : filled
     const problems = checkHomeSection(s)
     const o = isObj(s) ? s : {}
     const id = typeof o.id === 'string' && CARD_ID_RE.test(o.id) ? o.id : undefined
@@ -205,33 +226,53 @@ export function layer(base: HomePageSchema, pages: PageSchema[], file: HomeFile,
       ids.add(id)
       shapes.set(id, problems.length ? undefined : shapeOf(s as HomeSection))
     }
-    return { s, o, key, problems, name: id ? `"${id}"` : `${i + 1}번째` }
+    return { s, o, dress, lookProblems, key, problems, name: id ? `"${id}"` : `${i + 1}번째` }
   })
 
   // ── 확인 사본과 견주기 (HC20 ~ HC22) ── 기다리는 카드는 앞 모습(사본의 카드, 없으면 같은 id의 기본 카드)을 그릴 카드로 준다
   const baseOf = new Map(base.sections.map((s) => [s.id, s]))
   const situation = ctx.situation ? base.persona : undefined
   const judged = new Map<string, HomeCard>() // 카드 id → 그릴 카드 (검사를 지난 내 카드만)
+  // 답에 싣는 꾸밈: 이름 대신 지문으로. 지금 파일이 그 지문이 아니면 그림을 뺀다 (CS12 · CS18)
+  const worn = (d: Dress, e?: ConfirmedCard): Dress =>
+    swapFiles(d, (i) => {
+      const [kept, print] = [keptFor(e?.files, i), files?.(i.file)]
+      return !print || (e && kept?.print !== print) ? null : { print, ...(i.fit && { fit: i.fit }), ...(kept?.dots && { dots: kept.dots }) }
+    })
+  const nowPrint = (i: FileImage, e?: ConfirmedCard) => (files ? files(i.file) : e?.files?.find((f) => f.file === i.file)?.print) ?? (files ? '' : 'unread')
   if (confirmed)
     for (const c of checked) {
       if (c.problems.length) continue
       const now = c.s as HomeSection
       const entry = copy && Object.hasOwn(copy.cards, c.key) ? copy.cards[c.key] : undefined
       const baseCard = baseOf.get(c.key)
-      const old = entry ? (fill(entry.card, ctx) as HomeSection) : baseCard
+      const before = cleanDress(entry ? entry.card : baseCard).dress // 확인된 꾸밈. 없으면 꾸미지 않은 모습
+      const old = entry ? undressed(fill(entry.card, ctx) as HomeSection) : baseCard && undressed(baseCard)
+      const dressed = judgeDress(stamp(before, (i) => keptFor(entry?.files, i)?.print ?? 'none'), stamp(c.dress, (i) => nowPrint(i, entry)))
+      const drawn = dressed?.wait ? worn(before, entry ?? NO_ENTRY) : worn(c.dress, entry)
+      const more = dressed?.wait ? { pendingDress: worn(c.dress) } : {}
+      const lost = !!files && !!dressed?.wait && filesIn(before).some((i) => files(i.file) !== keptFor(entry?.files, i)?.print)
+      const masked = (d: Dress) => swapFiles(d, (i) => ({ ...i, file: '…' }))
+      const withLook = (check: HomeCheck | null) => {
+        const all = withDressCheck(check, dressed, dressed ? changedLines(masked(before), masked(c.dress), true) : [], !old)
+        return all && lost ? { ...all, lookLost: true as const } : all
+      }
       const oldWhy = entry ? cardProblemsOf(old, c.key, ctx) : []
       if (oldWhy.length) {
         // 견줄 앞 모습이 이제 검사를 못 지난다 → 자리와 까닭만. 새 카드를 대신 그리지 않는다
-        judged.set(c.key, { ...stub(c.key, now.title, now.weight, ['확인해 둔 앞 모습을 이제 그릴 수 없다 — 지금 파일의 카드를 확인하면 그려진다']), check: { state: 'waiting', changes: ['앞 모습과 견줄 수 없음'], lines: [] }, pending: now })
+        judged.set(c.key, { ...stub(c.key, now.title, now.weight, ['확인해 둔 앞 모습을 이제 그릴 수 없다 — 지금 파일의 카드를 확인하면 그려진다']), check: withLook({ state: 'waiting', changes: ['앞 모습과 견줄 수 없음'], lines: [] })!, pending: now, ...more })
         continue
       }
-      const check = judge(old, now, !!entry, !!entry && entry.base !== (baseCard ? printOf(baseCard) : null), situation)
+      const data = judge(old, now, !!entry, !!entry && entry.base !== (baseCard ? printOf(baseCard) : null), situation)
+      const check = withLook(data)
       // 이 상황 밖의 자료를 읽는 새 카드는 그릴 앞 모습이 없다 → 자리와 까닭만, 자료를 읽지 않는다 (docs/security/security-situations.md SI18 · security-home-live.md HL7)
-      if (check?.fresh) {
-        judged.set(c.key, { ...stub(c.key, now.title, now.weight), empty: `${check.changes[0]}다. 확인하면 자료를 읽는다`, check, pending: now })
+      if (data?.fresh) {
+        judged.set(c.key, { ...stub(c.key, now.title, now.weight), empty: `${data.changes[0]}다. 확인하면 자료를 읽는다`, check: check!, pending: now, ...more })
         continue
       }
-      judged.set(c.key, check?.state === 'waiting' && old ? { ...old, ...(entry ? { mine: true as const } : {}), check, pending: now } : { ...now, mine: true, ...(check ? { check } : {}) })
+      // 꾸밈만 기다리면 자료는 지금 카드의 것이다 — 새 선언(pending)을 싣지 않는다
+      const card: HomeCard = data?.state === 'waiting' && old ? { ...old, ...(entry ? { mine: true as const } : {}), check: check!, pending: now } : { ...now, mine: true, ...(check ? { check } : {}) }
+      judged.set(c.key, { ...withDress(card, drawn), ...more })
     }
 
   // 기본 카드를 좁혀 확인해 둔 것이 화면 밖에서 빠짐 → 기본 카드로 돌아가면 넓어지는지 같은 판정으로 (G2). 넓어지면 확인한 카드를 그리고 기다린다
@@ -239,12 +280,12 @@ export function layer(base: HomePageSchema, pages: PageSchema[], file: HomeFile,
   for (const [id, e] of Object.entries(copy?.cards ?? {})) {
     const baseCard = baseOf.get(id)
     if (!baseCard || ids.has(id)) continue
-    const old = fill(e.card, ctx) as HomeSection
+    const old = undressed(fill(e.card, ctx) as HomeSection)
     const broken = cardProblemsOf(old, id, ctx).length > 0
-    const check: HomeCheck | null = broken ? { state: 'waiting', changes: ['앞 모습과 견줄 수 없음'], lines: [] } : judge(old, baseCard, true, false, situation)
+    const check: HomeCheck | null = broken ? { state: 'waiting', changes: ['앞 모습과 견줄 수 없음'], lines: [] } : judge(old, undressed(baseCard), true, false, situation)
     if (check?.state !== 'waiting') continue
     const said = { ...check, changes: ['내 카드가 화면 밖에서 없어져 기본 카드로 돌아감', ...check.changes] }
-    const card = broken ? stub(id, baseCard.title, baseCard.weight, ['확인해 둔 앞 모습을 이제 그릴 수 없다']) : { ...old, mine: true as const }
+    const card = broken ? stub(id, baseCard.title, baseCard.weight, ['확인해 둔 앞 모습을 이제 그릴 수 없다']) : withDress({ ...old, mine: true as const }, worn(cleanDress(e.card).dress, e))
     restored.set(id, { ...card, check: said, pending: baseCard })
     judged.set(id, restored.get(id)!)
   }
@@ -297,11 +338,13 @@ export function layer(base: HomePageSchema, pages: PageSchema[], file: HomeFile,
   }
   const shownWhole = cut(whole)
   const cards = new Map<string, HomeCard>()
-  checked.forEach(({ s, o, key, problems }, i) => {
-    if (!problems.length) return cards.set(key, judged.get(key) ?? { ...(s as HomeSection), mine: true })
+  checked.forEach(({ s, o, dress, key, problems }, i) => {
+    if (!problems.length) return cards.set(key, judged.get(key) ?? { ...withDress(s as HomeSection, worn(dress)), mine: true })
     const title = typeof o.title === 'string' && o.title.trim() && !textProblem(o.title, CARD_TEXT_MAX.title) ? o.title : `카드 ${i + 1}`
     cards.set(key, stub(key, title, o.weight, cut(problems)))
   })
+  // 꾸밈의 까닭은 카드의 까닭을 모두 실은 뒤에
+  for (const { key, problems, lookProblems } of checked) if (!problems.length && lookProblems.length) cards.set(key, { ...cards.get(key)!, lookProblems: cut(lookProblems) })
 
   // 같은 id면 그 자리에 내 것이 통째로. 새로 만든 카드는 기본 카드보다 앞에 — 새 판에 더해진 기본 카드가 그 아래에 선다
   const sections = [
@@ -309,6 +352,8 @@ export function layer(base: HomePageSchema, pages: PageSchema[], file: HomeFile,
     ...base.sections.map((s): HomeCard => cards.get(s.id) ?? restored.get(s.id) ?? (lead && s.weight === 'lead' ? { ...s, weight: 'normal' } : s)),
   ].filter((s) => !hidden.has(s.id))
 
+  // 감춘 사이 바뀌어 기다리는 카드: 다시 보이면 이것까지 받아들인다 → 창이 꾸밈을 그려 보일 수 있게 함께 준다
+  const held = (c: HomeCard | undefined) => (c?.check?.state === 'waiting' ? { check: c.check, ...(c.pendingDress && { ...(c.look && { look: c.look }), pendingDress: c.pendingDress }) } : {})
   const titleOf = (id: string) => cards.get(id)?.title ?? restored.get(id)?.title ?? baseOf.get(id)?.title ?? id
   // 배치는 파일의 꼴로 맞는지 보고, 그리는 카드의 최소로 키워 준다 — 기다리는 동안 그리는 앞 모습이 더 클 수 있다
   // 내 카드의 자리가 하나라도 있으면 내 배치다: 저장소의 처음 자리는 그 사이에 끼우지 않고 카드에 달아 보낸다 (start). 없으면 처음 자리 위에 내 것(메모의 크기)만
@@ -327,7 +372,7 @@ export function layer(base: HomePageSchema, pages: PageSchema[], file: HomeFile,
   })
   const notes = [
     ...grid.notes,
-    ...(confirmed && confirmed.state !== 'ok' && given.length ? ['견줄 확인 기록이 없다 — 내 카드를 확인 안 한 것으로 표시한다'] : []),
+    ...(confirmed && confirmed.state !== 'ok' && given.length ? [confirmed.state === 'none' ? '내 카드를 아직 확인하지 않았다. “확인할 카드”에서 하나를 눌러 보고 “봤다”를 고르면 이 글이 없어진다' : '앞서 확인한 기록을 읽지 못했다. 내 카드를 모두 “확인 안 함”으로 표시한다'] : []),
     ...[...unhidden].map((id) => `감춘 카드 "${titleOf(id)}"이 화면 밖에서 풀렸다. 확인할 때까지 감춰 둔다`),
     ...gone.slice(0, HOME_LIMITS.problems).map((g) => `"${g.title}" 카드가 화면 밖에서 없어졌다`),
   ]
@@ -344,11 +389,11 @@ export function layer(base: HomePageSchema, pages: PageSchema[], file: HomeFile,
       ...(confirmed ? { seen: file.state === 'ok' ? file.print : NO_FILE } : {}),
       ...(grid.drawn !== GRID_COLS ? { cols: grid.drawn } : {}),
       ...(Object.keys(layout).length ? { layout } : {}),
-      ...(hidden.size ? { hiddenCards: [...hidden].map((id) => ({ id, title: titleOf(id), ...(unhidden.has(id) ? { waiting: true as const } : {}), ...(cards.get(id)?.problems ? { broken: true as const } : {}), ...(judged.get(id)?.check?.state === 'waiting' ? { check: judged.get(id)!.check! } : {}) })) } : {}),
+      ...(hidden.size ? { hiddenCards: [...hidden].map((id) => ({ id, title: titleOf(id), ...(unhidden.has(id) ? { waiting: true as const } : {}), ...(cards.get(id)?.problems ? { broken: true as const } : {}), ...held(judged.get(id)) })) } : {}),
       ...(gone.length ? { gone } : {}),
       ...(notes.length ? { notes } : {}),
     },
-    problems: [...whole, ...checked.flatMap((c) => c.problems.map((m) => `카드 ${c.name} › ${m}`))],
+    problems: [...whole, ...checked.flatMap((c) => [...c.problems, ...c.lookProblems].map((m) => `카드 ${c.name} › ${m}`))],
     waiting: [...waiting, ...[...unhidden].map((id) => `카드 "${id}" — 감춘 것이 풀림`)],
     cardProblems: new Map(checked.map((c) => [c.key, c.problems])),
     checks: new Map([...judged].flatMap(([id, c]) => (c.check ? [[id, c.check] as const] : []))),
@@ -359,6 +404,7 @@ export function layer(base: HomePageSchema, pages: PageSchema[], file: HomeFile,
   }
 }
 
+const NO_ENTRY: ConfirmedCard = { card: null, base: null }
 // 못 그리는 카드: 자리만 지킨다. 틀린 선언을 화면에 넘기지 않는다 (화면이 자료를 읽지 않게 kind는 file)
 const stub = (id: string, title: string, weight: unknown, problems?: string[]): HomeCard => ({ id, title, weight: weight === 'aside' ? 'aside' : 'normal', source: { kind: 'file', ref: '내 카드 파일' }, empty: '', mine: true, ...(problems && { problems }) })
 

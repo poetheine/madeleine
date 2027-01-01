@@ -2,11 +2,14 @@ import type { Label } from '@/entities/label'
 import { stateText, type Book } from '../libraryRows'
 
 // 책을 선반에 세우는 셈 (docs/plan/plan-bookshelf.md 3-3 · 4-2절의 "세팅이 없으면"): 레이블마다 선반 하나, 책이 많은 레이블부터.
-// 레이블이 여럿인 책은 위에서부터 처음 맞는 선반에만 선다 → 한 책은 한 자리에만. 선반의 규칙을 짜는 세팅은 걸음 4에서
+// 한 책은 한 자리에만: 붙인 레이블 가운데 살아 있는 첫째의 선반에 선다 (16절). 다른 책을 더해도 건드리지 않은 책은 옮겨 가지 않는다. 선반의 규칙을 짜는 세팅은 걸음 4에서
 
 export type Row = { label: Label | null; books: Book[] } // label null = 아직 자리 없음 (살아 있는 레이블이 없는 책)
 
 export const NO_ROW = '아직 자리 없음'
+
+// 붙은 살아 있는 레이블, 붙인 차례대로 (키워드 · 링크의 labelsOfRow는 설정의 차례). 첫째가 꽂을 선반이다
+export const labelsInOrder = (ids: readonly number[], labels: readonly Label[]): Label[] => ids.flatMap((id) => labels.find((l) => l.id === id) ?? [])
 
 // books = 제목 차례로 선 모든 책, labels = 살아 있는 레이블
 export function rowsOf(books: readonly Book[], labels: readonly Label[]): Row[] {
@@ -14,9 +17,8 @@ export function rowsOf(books: readonly Book[], labels: readonly Label[]): Row[] 
   for (const id of books.flatMap((b) => b.labelIds)) many.set(id, (many.get(id) ?? 0) + 1)
   const count = (l: Label) => many.get(l.id) ?? 0
   const order = [...labels].sort((a, b) => count(b) - count(a) || a.name.localeCompare(b.name, 'ko', { numeric: true }) || a.id - b.id)
-  const rowOf = (b: Book) => order.find((l) => b.labelIds.includes(l.id)) ?? null
   const at = new Map<Label | null, Book[]>([...order, null].map((l) => [l, []]))
-  for (const b of books) at.get(rowOf(b))!.push(b)
+  for (const b of books) at.get(labelsInOrder(b.labelIds, labels)[0] ?? null)!.push(b)
   // 읽는 중인 책은 선반의 끝에 기대어
   return [...at].flatMap(([label, on]) => (on.length ? [{ label, books: [...on.filter((b) => !b.reading), ...on.filter((b) => b.reading)] }] : []))
 }

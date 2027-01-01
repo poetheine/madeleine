@@ -103,7 +103,7 @@ export const ALWAYS = {
   },
   // docs/spec/spec-persona-admin.md
   personas: {
-    screens: [{ id: 'personas', path: '<앱>/<Lens>/personas', name: '페르소나 관리', element: ({ pieces }) => <PersonaAdminPage folders={EDITION.sessionFolders} keeps={pieces.personaKeeps} />, gear: { icon: 'users', order: 20 }, source: `${PAGES}/personas` }],
+    screens: [{ id: 'personas', path: '<앱>/<Lens>/personas', name: '페르소나 관리', element: ({ pieces }) => <PersonaAdminPage folders={EDITION.sessionFolders} goes={pieces.personaGoes} keeps={pieces.personaKeeps} />, gear: { icon: 'users', order: 20 }, source: `${PAGES}/personas` }],
   },
   // docs/plan/plan-labels.md 7절, 이슈 #89 — 첫 칸은 레이블. 이름은 #76 정할 것 1의 답에 맞춰 바꾼다
   settings: {

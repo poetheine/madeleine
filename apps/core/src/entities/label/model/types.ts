@@ -20,7 +20,11 @@ export const LABEL_COLOR_NAMES: Record<LabelColor, string> = {
   pink: '분홍',
 }
 
+// 쓰는 곳: words = 키워드 · 링크, books = 책. 서로 보이지 않는 두 목록이다 (docs/plan/plan-bookshelf.md 15절)
+export type LabelScope = 'words' | 'books'
+
 export const LABEL_NAME_MAX = 50
+export const LABEL_IDS_MAX = 20 // 줄 하나에 붙는 수
 export const LABEL_DESC_MAX = 200
 export const LABEL_FILTER_MAX = 12 // 거르기 줄에 펼쳐 두는 단추 수 (넘으면 걸음 4의 고르기 상자, 정한 것 6)
 export const CHIP_MAX = 2 // 줄에 보이는 칩 수 (나머지는 "+N", 8-1절)

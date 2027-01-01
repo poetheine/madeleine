@@ -364,9 +364,9 @@ describe('창의 목록 (순수 함수)', () => {
   it.runIf(carried('writer'))('페르소나의 홈에서는 전과 같고, 상황에서는 묶음이 하나 는다. 링크 · 키워드 · 책장은 페르소나의 자료에 없다', async () => {
     const { drawable } = await pagesOf()
     const lenders = PERSONAS.map(({ id, label }: Any) => ({ id, label }))
-    expect(kindChoices('parent', drawable).map((g: Any) => g.name)).toEqual(['자료', '열기', '꾸밈'])
+    expect(kindChoices('parent', drawable).map((g: Any) => g.name)).toEqual(['자료', '열기', '나누기'])
     const groups = kindChoices(OPEN, drawable, lenders)
-    expect(groups.map((g: Any) => g.name)).toEqual(['담을 수 있는 자료', '페르소나의 자료', '열기', '꾸밈'])
+    expect(groups.map((g: Any) => g.name)).toEqual(['담을 수 있는 자료', '페르소나의 자료', '열기', '나누기'])
     const keys = groups[1].items.map((k: Any) => k.key)
     expect(keys.slice(0, 3)).toEqual(['writer:writer.books', 'writer:writer.edits', 'writer:writer.posts'])
     expect(keys.filter((k: string) => /portal\.(links|keywords|library)|settings/.test(k))).toEqual([])

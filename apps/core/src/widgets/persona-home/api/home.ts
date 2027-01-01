@@ -1,3 +1,4 @@
+import type { PrintImage } from '@schemas/card-look'
 import type { HomeRead, Op } from '../model/edit'
 
 // 카드를 저장하는 길 — POST <at>/<동작> (docs/security/security-home-cards.md). at = 홈이면 homeAt(페르소나), 자유 페이지면 그 페이지의 길 (docs/security/security-free-pages.md FP12). 실패도 까닭을 그대로 돌려준다.
@@ -25,4 +26,5 @@ export const saveHome = (at: string, seen: string, ops: readonly Op[]) => post<S
 export const undoHome = (at: string, seen: string) => post<Saved>(at, 'undo', { seen })
 // 카드 하나의 확인: accept = 기다리는 새 모습을 받아들임 · revert = 앞 모습으로 · seen = 봤다
 export type Answer = 'accept' | 'revert' | 'seen'
-export const answerHome = (at: string, answer: Answer, seen: string, id: string) => post<Saved>(at, answer, { seen, id })
+// pictures = 창이 그려 보인 그림 파일의 지문과 센 색. 받아들이기에만
+export const answerHome = (at: string, answer: Answer, seen: string, id: string, pictures: readonly PrintImage[] = []) => post<Saved>(at, answer, { seen, id, ...(answer === 'accept' && pictures.length > 0 && { pictures }) })

@@ -8,7 +8,7 @@ import { isAbsolute, join, resolve } from 'node:path'
 import { byOrder, checkFreePage, FREE_PAGE_LIMITS, freePageBoard, toFreePage, type FreePageDef } from '../../../schemas/free-page-schema.ts'
 import { isFreePageId } from '../../../schemas/my-persona-schema.ts'
 import type { PageSchema } from '../../../schemas/page-schema.ts'
-import { CONFIRMED_DIR, layer, withMyCards, type MyHome } from './home-file.ts'
+import { CONFIRMED_DIR, layer, withMyCards, withMyPictures, type LookAt, type MyHome } from './home-file.ts'
 import { lookFolder, readJson } from './json-folder.ts'
 import { userDir } from './user-dir.ts'
 
@@ -80,6 +80,11 @@ export function freePageCards(dir: string, def: Pick<FreePageDef, 'id' | 'owner'
   const { at, is } = freePageFolder(dir, def.id)
   if (is === 'bad') return layer(board, pages, { state: 'bad', why: BAD_FOLDER })
   return withMyCards(board, pages, is === 'none' ? null : at)
+}
+// 그림 파일까지 본 것 (home-file.ts)
+export async function freePagePictures(dir: string, def: Pick<FreePageDef, 'id' | 'owner'>, pages: PageSchema[], lookAt: LookAt): Promise<MyHome> {
+  const { at, is } = freePageFolder(dir, def.id)
+  return is === 'folder' ? withMyPictures(freePageBoard(def), pages, at, lookAt) : freePageCards(dir, def, pages)
 }
 
 function kindAt(at: string): 'none' | 'folder' | 'other' {

@@ -27,7 +27,7 @@ Madeleine points at your things where they are, so you can find them again, inst
 
 | | |
 |---|---|
-| [Home cards](./home-cards.md) | Put cards on your home, and tick to-dos on them |
+| [Home cards](./home-cards.md) | Put cards on your home, give them a look, and tick to-dos on them |
 | [My pages](./pages.md) | More boards of cards inside a persona, each with a name |
 | [Gliam](./gliam.md) | The writing room: books, posts, sets and choices |
 | [Mixing UI libraries](./mixing-ui-libraries.md) | Draw parts of the screens with another library |

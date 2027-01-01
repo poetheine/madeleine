@@ -290,6 +290,7 @@ describe('이 상황 밖의 자료를 읽는 새 카드 (HL7)', () => {
     ['담긴 키워드', table('o-words', { filter: [IN] }, 'portal.keywords')],
     ['바로가기', go('o-go')],
     ['구분 제목', { id: 'o-head', title: MARK, source: { kind: 'heading' } }],
+    ['달력', { id: 'o-cal', title: MARK, source: { kind: 'calendar', week: 'monday' } }],
     ['안내 카드', { id: 'o-note', title: MARK, empty: '글', source: { kind: 'external', ref: '-' } }],
   ]
   const idOf = (c: object) => (c as { id: string }).id

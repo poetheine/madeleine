@@ -87,10 +87,29 @@ describe('책 아래의 표시와 범례', () => {
   it('책 아래에는 글이 없고, %는 단추의 이름에 있다', () => {
     const both = book(1, { status: 'reading', page: 43, pages: 100, note: '글' })
     const none = () => undefined
-    act(() => root.render(h(Spines, { base: 'x', rows: [{ label: null, books: [both] }], hits: new Set([1]), marked: false, openId: null, stop: 1, onPick: none, onMove: none })))
+    act(() => root.render(h(Spines, { base: 'x', rows: [{ label: null, books: [both] }], hits: new Set([1]), marked: false, openId: null, stop: 1, lit: undefined, onPick: none, onLight: none, onMove: none })))
     const place = box.querySelector('.bs-place')!
     expect([place.querySelectorAll('.bs-reading').length, place.querySelectorAll('.bs-ribbon').length, place.textContent]).toEqual([1, 1, '지어낸 책 1'])
     expect(place.querySelector('button')!.getAttribute('aria-label')).toBe('지어낸 책 1, 읽는 중 43%, 남긴 기록 있음')
+  })
+})
+
+describe('북엔드', () => {
+  const [a, b] = ['의자', '바다'].map((name, i) => ({ id: i + 1, name, color: 'blue' as const, description: '', position: i }))
+  const book = (id: number, labelIds: number[]) => toBook({ id, title: `지어낸 책 ${id}`, author: '', status: 'read' }, labelIds)
+  it('단추 하나씩이고, 다른 선반의 책까지 센 권수와 눌림을 글로 알린다. 화살표는 북엔드끼리, Tab은 한 곳에만', () => {
+    const lights: unknown[] = []
+    const none = () => undefined
+    const rows = [{ label: a, books: [book(1, [1]), book(2, [1, 2])] }, { label: b, books: [book(3, [2])] }, { label: null, books: [book(4, [])] }]
+    act(() => root.render(h(Spines, { base: 'x', rows, hits: new Set([2, 3]), marked: true, openId: null, stop: 3, lit: 2, onPick: none, onLight: (r) => lights.push(r.label?.id ?? null), onMove: none })))
+    const ends = [...box.querySelectorAll<HTMLButtonElement>('h3 > button.bs-end')]
+    expect(ends.map((e) => [e.getAttribute('aria-label'), e.getAttribute('aria-pressed'), e.tabIndex])).toEqual([['의자, 2권', 'false', -1], ['바다, 2권', 'true', 0], ['아직 자리 없음, 1권', 'false', -1]])
+    ends[1].focus()
+    const press = (key: string) => (act(() => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))), ends.indexOf(document.activeElement as HTMLButtonElement))
+    expect(['ArrowRight', 'ArrowRight', 'Home', 'ArrowLeft', 'End'].map(press)).toEqual([2, 2, 0, 0, 2])
+    act(() => ends[2].click())
+    act(() => ends[0].click())
+    expect(lights).toEqual([null, 1])
   })
 })
 

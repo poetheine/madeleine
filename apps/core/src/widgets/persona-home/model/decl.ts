@@ -1,6 +1,7 @@
 import guide from '@schemas/home-cards.schema.json'
 import { HOME_READS, homeReadOf, LENS_TABLES } from '@schemas/home-reads'
 import { CARD_ID_RE, isLocalServices, isNow, MEMO_ID, turnsRepoOf, type HomeCard, type HomeGo, type HomeKeyword } from '@schemas/home-cards'
+import { cleanDress, withDress } from '@schemas/card-look'
 import { CARD_TEXT_MAX, checkHomeSection, type HomeFilter, type HomeSource, type PageSchema } from '@schemas/page-schema'
 import { situationHome } from '@schemas/situation-home'
 import { keywordIdOf, linkIdOf, textProblem } from '@madeleine/db/home'
@@ -68,14 +69,16 @@ export const parseKey = (key: string): { of?: string; table: string } => {
 const drawnKinds = (lenders: readonly Lender[], pages: readonly PageSchema[]): Kind[] =>
   lenders.flatMap(({ id, label }) => tableChoices(id, pages).filter((t) => !LENS_TABLES.includes(t.table)).map((t) => ({ key: drawnKey(id, t.table), name: t.name, about: [label, t.about].filter(Boolean).join(' · ') })))
 // lenders = 상황의 홈에서만
-export function kindChoices(persona: string, pages: readonly PageSchema[], lenders?: readonly Lender[]): { name: string; items: Kind[] }[] {
+// calendar = 이 판이 달력 카드를 그리는가 (app/parts/calendar.tsx)
+export function kindChoices(persona: string, pages: readonly PageSchema[], lenders?: readonly Lender[], calendar = false): { name: string; items: Kind[] }[] {
   const tables = tableChoices(persona, pages)
   const both = ['portal.links', 'portal.keywords'].every((t) => tables.some((x) => x.table === t))
   return [
     { name: lenders ? '담을 수 있는 자료' : '자료', items: [...tables.map(({ table, ...t }) => ({ key: table, ...t })), ...(both ? [{ key: KEYWORD_KIND, name: '키워드 하나와 그 링크', about: '고른 키워드에 붙은 링크' }] : [])] },
     ...(lenders?.length ? [{ name: '페르소나의 자료', items: drawnKinds(lenders, pages) }] : []),
     { name: '열기', items: [{ key: 'shortcut', name: '바로가기', about: '누르면 한 곳을 연다' }] },
-    { name: '꾸밈', items: [{ key: 'heading', name: '구분 제목', about: '카드 무리 위의 글 한 줄' }] },
+    ...(calendar ? [{ name: '날짜', items: [{ key: 'calendar', name: '달력', about: '오늘과 이번 달, 공휴일' }] }] : []),
+    { name: '나누기', items: [{ key: 'heading', name: '구분 제목', about: '카드 무리 위의 글 한 줄' }] },
   ]
 }
 export const kindOf = (s: RawCard['source']): string | undefined => (s.kind !== 'table' ? s.kind : keywordOnly(s) ? KEYWORD_KIND : s.of ? drawnKey(s.of, s.table ?? '') : s.table)
@@ -92,6 +95,7 @@ export const startKeyword = (ref: string): HomeSource & Record<string, unknown> 
 // 화면이 채우는 이름. 못 찾은 키워드 · 구분 제목은 빈 이름 — 사람이 적는다
 export function autoTitle(s: RawCard['source'], o: { keywordTo: (id: number) => HomeKeyword; linkName: (to: string) => string }): string {
   if (s.kind === 'shortcut') return o.linkName(s.to ?? '')
+  if (s.kind === 'calendar') return '달력'
   if (s.kind !== 'table') return ''
   const only = keywordOnly(s)
   if (!only) return startTitle(s.table ?? '')
@@ -175,21 +179,34 @@ export function orderChoices(table: string, now?: string): { key: string; name: 
 type Row = NonNullable<HomeSource['row']>
 export type Look = 'list' | 'table' | 'count'
 export const lookOf = (s: RawCard['source']): Look => (s.show === 'count' || s.show === 'table' ? s.show : 'list')
-export type KeptRow = Pick<RawCard['source'], 'row' | 'order'> // 세기로 바꾸기 전의 줄 모양
+export type KeptRow = Pick<RawCard['source'], 'row' | 'order'> & { list?: Row } // 세기로 바꾸기 전의 줄 모양 · list = 표로 바꾸기 전의 줄 모양
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+const wideOf = (table: string, start: Row): Row => ({ ...start, ...(TABLE_META[table] ? { meta: TABLE_META[table] } : {}) })
+// 목록의 row를 표로. 표에서 주소 칸은 그려지지 않는다 (갈 곳 열이 대신한다). 목록도 갈 곳을 보일 때 건너뛰던 칸이다
+const toTable = (table: string, start: Row, row: Row): Row =>
+  sameJson(row, start) ? wideOf(table, start) : table === 'portal.links' && row.meta?.includes('url') ? patch(row, { meta: row.meta.filter((k) => k !== 'url') }) : row
+// 표의 row를 목록으로: 표가 저절로 더한 열만 거둔다. 사람이 더하고 뺀 것은 남는다. was = 표로 바꾸기 전의 목록. 모르면(저장한 표를 다시 연 때) 처음 모습에서 온 표만 거둔다
+function toList(table: string, start: Row, row: Row, was?: Row): Row {
+  const wide = wideOf(table, start)
+  if (!was && !sameJson(row.meta?.filter((k) => wide.meta?.includes(k)), wide.meta)) return row
+  const list = was ?? start
+  const auto = (toTable(table, start, list).meta ?? []).filter((k) => !list.meta?.includes(k))
+  if (sameJson(row, toTable(table, start, list))) return list
+  const meta = row.meta?.filter((k) => !auto.includes(k))
+  return meta?.length ? { ...row, meta } : row
+}
 // 목록 ↔ 표 ↔ 세기. 목록과 표는 같은 row를 쓴다: 고른 것이 그대로 건너가고, 손대지 않은 처음 모습만 저마다의 처음 모습으로 바뀐다.
 // 열이 한도를 넘으면 말없이 빼지 않는다 — 넘은 채로 보이고 사람이 뺄 것을 고른다 (HC52)
 export function withLook(s: RawCard['source'], look: Look, kept?: KeptRow): { source: RawCard['source']; kept?: KeptRow } {
   const table = s.table ?? ''
   const start = startSource(table)
-  if (look === 'count') return { source: patch(s, { row: undefined, order: undefined, show: 'count' }), kept: { row: s.row, order: s.order } }
-  const back = lookOf(s) === 'count'
+  const now = lookOf(s)
+  const list = now === 'list' ? undefined : kept?.list // 목록에서는 앞서 다녀온 표의 것을 쓰지 않는다
+  if (look === 'count') return { source: patch(s, { row: undefined, order: undefined, show: 'count' }), kept: { row: s.row, order: s.order, list } }
+  const back = now === 'count'
   const row = (back ? kept?.row : s.row) ?? start.row!
-  const wide: Row = { ...start.row!, ...(TABLE_META[table] ? { meta: TABLE_META[table] } : {}) }
-  // 표에서 주소 칸은 그려지지 않는다 (갈 곳 열이 대신한다). 목록도 갈 곳을 보일 때 건너뛰던 칸이다
-  const plain = table === 'portal.links' && row.meta?.includes('url') ? patch(row, { meta: row.meta.filter((k) => k !== 'url') }) : row
-  const next = look === 'table' ? (sameJson(row, start.row) ? wide : plain) : sameJson(row, wide) ? start.row : row
-  return { source: patch(s, { show: look === 'table' ? 'table' : undefined, row: structuredClone(next), ...(back && !isOwnRead(table) ? { order: kept?.order ?? start.order } : {}) }) }
+  const next = look === 'table' ? toTable(table, start.row!, row) : now === 'list' ? row : toList(table, start.row!, row, list)
+  return { source: patch(s, { show: look === 'table' ? 'table' : undefined, row: structuredClone(next), ...(back && !isOwnRead(table) ? { order: kept?.order ?? start.order } : {}) }), ...(look === 'table' && { kept: { list: list ?? (now === 'table' ? undefined : row) } }) }
 }
 
 // 표의 열 — 첫 열과 갈 곳은 늘 그 자리라 뺀다. 화면에 서는 차례 그대로
@@ -229,7 +246,7 @@ export const metaChoices = (table: string, text: string | undefined) =>
   (toldOf(table)?.oneOf ?? []).filter((f) => f.const !== 'id' && f.const !== text && f.const !== 'lens').map((f) => ({ key: f.const, name: f.description.split(' (')[0] }))
 
 // ── 손잡이가 없는 것: 읽어서 보이고 그대로 둔다 ──
-const KEPT: [string, string][] = [['empty', '빈 때의 글'], ['activity', '누르면 가는 화면'], ['area', '맡는 영역'], ['weight', '배치에 없을 때의 자리'], ['note', '나에게 남기는 메모']]
+const KEPT: [string, string][] = [['empty', '빈 때의 글'], ['activity', '누르면 가는 화면'], ['area', '맡는 영역'], ['weight', '배치에 없을 때의 자리'], ['note', '나에게 남기는 메모'], ['css', '손으로 적은 스타일']]
 export function fileOnly(raw: RawCard, pages: readonly PageSchema[]): string[] {
   const s = raw.source
   const table = typeof s.table === 'string' ? s.table : ''
@@ -257,29 +274,41 @@ export function filterWord(table: string, f: HomeFilter, keyword?: HomeKeyword):
 }
 // 표의 열을 화면에 서는 차례로 — 폭이 좁아 숨은 열까지 모두 (HC57)
 const columnWords = (table: string, row: HomeSource['row']) => (!row ? [] : [fieldName(table, row.text), ...(table === 'portal.links' ? ['갈 곳'] : []), ...columnsAt(table, row).filter((c) => table !== 'portal.links' || c.key !== 'url').map((c) => c.name)])
+// 목록의 링크 줄에도 갈 곳이 늘 선다. 곁글에 적은 주소 칸은 그 자리에 다시 그려지지 않는다
+const listWords = (table: string, row: HomeSource['row']) => {
+  const links = table === 'portal.links'
+  return [
+    ...[row?.label, row?.text].flatMap((k) => (k ? [fieldName(table, k)] : [])),
+    ...(links ? ['갈 곳(사이트 주소)'] : []),
+    ...(row?.meta ?? []).filter((k) => !links || k !== 'url').map((k) => fieldName(table, k)),
+    ...(row?.counts ?? []).map((x) => x.label),
+  ]
+}
 export function describeCard(c: Pick<HomeCard, 'title' | 'source' | 'keyword'>): { what: string; text: string }[] {
   const { table = '', filter = [], order = [], row, show, kind, to } = c.source
-  if (kind !== 'table') return [{ what: '이름', text: c.title }, { what: '무엇을', text: kind === 'shortcut' ? `바로가기 ${to ?? ''}` : kind === 'heading' ? '구분 제목' : kind === 'document' ? `문서 ${c.source.doc ?? ''}${c.source.from === 'end' ? ' · 끝에서부터' : ''}` : turnsRepoOf(c.source) ? `답이나 확인을 기다리는 이슈 · ${turnsRepoOf(c.source) === 'company' ? '회사' : '제품'}` : isNow(c.source) ? '에이전트가 적어 둔 지금' : isLocalServices(c.source) ? '내 로컬 서비스의 켜짐 · 꺼짐' : '안내 카드' }]
+  if (kind !== 'table') return [{ what: '이름', text: c.title }, { what: '무엇을', text: kind === 'shortcut' ? `바로가기 ${to ?? ''}` : kind === 'heading' ? '구분 제목' : kind === 'calendar' ? `달력 · ${c.source.week === 'monday' ? '월요일' : '일요일'}부터 · 공휴일 ${c.source.holidays === false ? '안 보임' : '보임'}` : kind === 'document' ? `문서 ${c.source.doc ?? ''}${c.source.from === 'end' ? ' · 끝에서부터' : ''}` : turnsRepoOf(c.source) ? `답이나 확인을 기다리는 이슈 · ${turnsRepoOf(c.source) === 'company' ? '회사' : '제품'}` : isNow(c.source) ? '에이전트가 적어 둔 지금' : isLocalServices(c.source) ? '내 로컬 서비스의 켜짐 · 꺼짐' : '안내 카드' }]
   return [
     { what: '이름', text: c.title },
     { what: '무엇을', text: tableName(table) },
     { what: '어떤 것만', text: filter.map((f) => filterWord(table, f, c.keyword)).join(' · ') || '모두' },
     { what: '차례', text: order.map((o) => orderChoices(table, o).find((x) => x.key === o)!.name).join(' · ') || '정해진 차례' },
-    { what: '보이는 꼴', text: show === 'count' ? '세기' : show === 'table' ? `표 — ${columnWords(table, row).join(' · ')}` : `목록 — ${[row?.label, row?.text, ...(row?.meta ?? [])].flatMap((k) => (k ? [fieldName(table, k)] : [])).concat((row?.counts ?? []).map((x) => x.label)).join(' · ')}` },
+    { what: '보이는 꼴', text: show === 'count' ? '세기' : show === 'table' ? `표 — ${columnWords(table, row).join(' · ')}` : `목록 — ${listWords(table, row).join(' · ')}` },
   ]
 }
 
 // ── 날것 → 그릴 카드 ── 안 적어도 되는 칸을 서버와 같은 뜻으로 채운다 (home-file.ts fill). 저장할 때는 날것을 보낸다
 export function cardOf(raw: RawCard, o: { pages: readonly PageSchema[]; goTo: (to: string | undefined) => HomeGo; keywordTo?: (id: number) => HomeKeyword }): HomeCard {
   const { kind, table } = raw.source
+  const { dress, problems } = cleanDress(raw)
   const keyword = kind === 'table' ? keywordIdOf({ filter: filtersOf(raw.source) }) : null
   const activity = kind === 'table' && raw.activity === undefined ? (homeReadOf(table ?? '')?.pages[0] ?? o.pages.find((p) => p.source.table === table && (!raw.source.of || p.persona === raw.source.of))?.route) : raw.activity
   return {
     weight: 'normal',
-    empty: kind === 'shortcut' ? '갈 곳이 없다' : kind === 'heading' ? '자료가 없는 글 한 줄' : kind === 'document' ? '문서를 쓰면 여기에 보인다' : '맞는 줄이 생기면 여기에 온다',
-    ...raw,
+    empty: kind === 'shortcut' ? '갈 곳이 없다' : kind === 'heading' ? '자료가 없는 글 한 줄' : kind === 'calendar' ? '이번 달과 오늘' : kind === 'document' ? '문서를 쓰면 여기에 보인다' : '맞는 줄이 생기면 여기에 온다',
+    ...withDress(raw, dress), // 꾸밈은 검사를 지난 것만 (서버와 같은 함수)
+    ...(problems.length > 0 && { lookProblems: problems }),
     ...(activity === undefined ? {} : { activity }),
-    source: { ref: kind === 'shortcut' ? '내 카드 — 바로가기' : kind === 'heading' ? '내 카드 — 구분 제목' : kind === 'document' ? '내 카드 — 문서' : `내 카드 — ${table}`, ...raw.source },
+    source: { ref: kind === 'shortcut' ? '내 카드 — 바로가기' : kind === 'heading' ? '내 카드 — 구분 제목' : kind === 'calendar' ? '내 카드 — 달력' : kind === 'document' ? '내 카드 — 문서' : `내 카드 — ${table}`, ...raw.source },
     mine: true,
     ...(kind === 'shortcut' ? { go: o.goTo(raw.source.to) } : {}),
     ...(keyword !== null && o.keywordTo ? { keyword: o.keywordTo(keyword) } : {}),
@@ -293,7 +322,7 @@ export const goToOf = (linkGo: (id: number) => HomeGo, pageGo?: (to: string | un
 // 놓기 전에 화면에서 아는 까닭 — 서버가 끝내기 때 다시 본다
 // before = 고치기 전의 글. 처음부터 가리키던 키워드가 휴지통에 있는 것은 막지 않는다 — 이름은 바꿀 수 있게 (까닭은 2단계에 보인다)
 export function draftProblems(card: HomeCard, before?: RawCard): string[] {
-  const { mine: _m, go, keyword, min: _n, ...section } = card
+  const { mine: _m, go, keyword, min: _n, lookProblems: _l, ...section } = card // 꾸밈에서 뺀 값은 막지 않는다: 카드는 그리고, 까닭은 꾸밈 자리가 말한다
   if (!card.title.trim()) return ['이름이 비었다 — 이름을 적으면 놓을 수 있다']
   const text = (what: string, v: string, max: number) => {
     const why = textProblem(v, max)

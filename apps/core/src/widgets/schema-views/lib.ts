@@ -43,7 +43,8 @@ export function useCellsRead(page: PageSchema, seed: number | null, again = 0): 
           failed ??= failedRead(e, asked)
           return []
         }) // order 없으면 id 차례
-        const options = rows.map((r) => ({
+        const only = Object.entries(from.only ?? {})
+        const options = rows.filter((r) => only.every(([k, v]) => (r[k] ?? v) === v)).map((r) => ({
           value: String(r[from.value]),
           label: seed !== null ? loremTitle(rngFor(seed, from.from, r.id), 1, 1) : String(r[from.label] ?? ''),
         }))

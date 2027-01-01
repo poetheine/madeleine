@@ -234,7 +234,7 @@
             "type": "object",
             "required": ["kind", "ref"],
             "properties": {
-              "kind": { "enum": ["table", "file", "spec", "external", "shortcut", "heading", "document"], "description": "table = 이 PC의 표 · file = 이 PC의 파일 (table에 issue-turns · issue-turns-company를 적으면 답 · 확인을 기다리는 이슈, now를 적으면 에이전트가 적어 둔 지금, local-services를 적으면 내 로컬 서비스의 켜짐 · 꺼짐) · spec = 명세에만 (표 없음) · external = 바깥 (누를 때만) · shortcut = 바로가기 · heading = 구분 제목 · document = 자료 폴더의 문서 하나" },
+              "kind": { "enum": ["table", "file", "spec", "external", "shortcut", "heading", "document", "calendar"], "description": "table = 이 PC의 표 · file = 이 PC의 파일 (table에 issue-turns · issue-turns-company를 적으면 답 · 확인을 기다리는 이슈, now를 적으면 에이전트가 적어 둔 지금, local-services를 적으면 내 로컬 서비스의 켜짐 · 꺼짐) · spec = 명세에만 (표 없음) · external = 바깥 (누를 때만) · shortcut = 바로가기 · heading = 구분 제목 · document = 자료 폴더의 문서 하나 · calendar = 이번 달과 오늘" },
               "ref": { "type": "string", "description": "사람이 읽는 출처 글" },
               "table": { "type": "string" },
               "order": { "type": "array", "items": { "type": "string" } },
@@ -250,6 +250,8 @@
               "to": { "type": "string", "description": "shortcut: 저장된 링크의 번호(link:40) 또는 화면 이름" },
               "doc": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$", "description": "document: 문서의 이름" },
               "from": { "const": "end", "description": "document: 끝에서부터 보인다" },
+              "week": { "enum": ["sunday", "monday"], "description": "calendar: 한 주의 첫날. 안 적으면 일요일" },
+              "holidays": { "type": "boolean", "description": "calendar: 공휴일을 보인다. 안 적으면 보인다" },
               "show": { "const": "count", "description": "table: 줄 대신 수 하나 (row와 둘 중 하나)" },
               "row": {
                 "type": "object",
@@ -295,7 +297,9 @@
           "empty": { "type": "string", "description": "빈 상태 한 줄 — 무엇이 생기면 여기에 오나" },
           "activity": { "type": "string", "description": "누르면 가는 활동 화면 (깊이 2 아래 route, 코드 정의 페르소나는 '/'로 시작하는 주소)" },
           "area": { "type": "string", "description": "부모: 맡는 영역 값 — 맡지 않으면 섹션 대신 맨 아래 한 줄" },
-          "note": { "type": "string", "description": "선언에 남기는 메모 (화면에 안 보임)" }
+          "note": { "type": "string", "description": "선언에 남기는 메모 (화면에 안 보임)" },
+          "look": { "type": "object", "description": "꾸밈. 칸은 home-cards.schema.json의 카드와 같다 (schemas/card-look.ts)" },
+          "css": { "type": "object", "description": "손으로 적는 스타일. 받는 속성은 home-cards.schema.json의 카드와 같다" }
         },
         "additionalProperties": false
       }

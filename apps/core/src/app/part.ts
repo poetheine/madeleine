@@ -34,6 +34,7 @@ export type Pieces = {
   homePages?: HomePieces['usePages'] // 바로가기가 여는 자유 페이지의 목록 (widgets/persona-home) — 하나만
   settings?: SettingsSection[] // 설정의 칸 (pages/settings)
   search?: SearchSources // 전역 검색의 묶음 (widgets/global-search)
+  personaGoes?: string[] // 페르소나를 지우면 화면에서 함께 사라지는 것 — 지우기 전 글의 줄 (pages/personas)
   personaKeeps?: string[] // 페르소나를 지워도 파일이 남는 것 — 지우기 전 글의 줄 (pages/personas)
   trash?: TrashKind[] // 데이터 길 밖의 표가 휴지통에 보탠 줄을 되살리는 길 (API 쪽 보태는 줄은 core-api parts의 trash)
   gearChecks?: GearCheck[] // 톱니 메뉴의 켜고 끄는 항목

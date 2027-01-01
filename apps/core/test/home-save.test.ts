@@ -228,7 +228,7 @@ describe('무엇을 쓰나', () => {
     expect(t.raw()).toEqual({ persona: 'ceo', cards: [card()] })
     const shown = await t.show('kiln')
     const filled = await t.save({ op: 'card-save', card: shown })
-    expect([filled.status, filled.body.reasons.join()]).toEqual([400, '카드 "kiln" › 모르는 칸 "mine" — 쓸 수 있는 것: id · title · weight · source · icon · color · empty · activity · area · note'])
+    expect([filled.status, filled.body.reasons.join()]).toEqual([400, '카드 "kiln" › 모르는 칸 "mine" — 쓸 수 있는 것: id · title · weight · source · icon · color · empty · activity · area · note · look · css'])
   })
   it('메모의 크기를 배치에 저장하고, 카드로는 만들지 못한다. read는 기본 카드를 함께 준다', async () => {
     const t = setup()
@@ -515,7 +515,7 @@ describe('확인 사본', () => {
       const list = () => readdirSync(t.dir, { recursive: true }).map(String).sort().map((n) => [n, statSync(join(t.dir, n)).mtimeMs])
       const before = list()
       const home = await t.home()
-      expect([home.notes!.join().includes('견줄 확인 기록이 없다'), home.sections.find((s) => s.id === 'a')!.check!.state, home.sections.length]).toEqual([true, 'new', base.sections.length + 1])
+      expect([home.notes!.join().includes(confirmed === undefined ? '내 카드를 아직 확인하지 않았다' : '앞서 확인한 기록을 읽지 못했다'), home.sections.find((s) => s.id === 'a')!.check!.state, home.sections.length]).toEqual([true, 'new', base.sections.length + 1])
       expect(list()).toEqual(before)
     }
     const t = setup({ file: { persona: 'ceo', cards: [card('a')] }, confirmed: '{}' })

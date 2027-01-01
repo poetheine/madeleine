@@ -12,6 +12,7 @@ import {
   isMissingRelation,
   LABEL_COLORS as SERVER_COLORS,
   LABEL_DESC_MAX as SERVER_DESC_MAX,
+  LABEL_IDS_MAX as SERVER_IDS_MAX,
   LABEL_NAME_MAX as SERVER_NAME_MAX,
   labelClashMessage,
   labelIdsRule,
@@ -30,6 +31,7 @@ import {
   LABEL_COLORS,
   LABEL_FILTER_MAX,
   LABEL_DESC_MAX,
+  LABEL_IDS_MAX,
   LABEL_NAME_MAX,
   labelIdsOf,
   labelParam,
@@ -112,7 +114,7 @@ describe('같게 보는 규칙 — 화면 · 서버 · 키워드가 같다', () 
   it('색 열 개 · 길이 상수가 화면과 서버에서 같다', () => {
     expect([...LABEL_COLORS]).toEqual([...SERVER_COLORS])
     expect(LABEL_COLORS.length).toBe(10)
-    expect([LABEL_NAME_MAX, LABEL_DESC_MAX]).toEqual([SERVER_NAME_MAX, SERVER_DESC_MAX])
+    expect([LABEL_NAME_MAX, LABEL_DESC_MAX, LABEL_IDS_MAX]).toEqual([SERVER_NAME_MAX, SERVER_DESC_MAX, SERVER_IDS_MAX])
   })
   it('새 색: 안 쓴 색 가운데 팔레트 차례 첫째, 다 쓰였으면 회색 (화면 = 서버)', () => {
     expect(serverNextColor([])).toBe('gray')
@@ -170,6 +172,7 @@ describe('labelRules — 이름 · 색 · 설명 (checkLabelValues)', () => {
 describe('labelIdsRule — 키워드 · 링크의 labelIds', () => {
   it('글자로 와도 수로 · 겹침 빼고 작은 수부터', () => {
     expect(parseLabelIds(['3', 1, '3', 2])).toEqual([1, 2, 3])
+    expect(parseLabelIds(['3', 1, '3', 2], true)).toEqual([3, 1, 2]) // 책은 붙인 차례대로
     expect(parseLabelIds([])).toEqual([])
     expect(parseLabelIds('')).toEqual([])
   })
@@ -203,11 +206,11 @@ describe('labelIdsRule — 키워드 · 링크의 labelIds', () => {
   })
   it('키워드 규칙에 이어 붙어 있다 (TABLE_RULES — 고치기 PATCH { labelIds })', async () => {
     const { tx } = fakeTx([
-      { id: 1, deletedAt: null },
-      { id: 2, deletedAt: '2026-11-27T00:00:00Z' },
+      { id: 1, scope: 'words', deletedAt: null },
+      { id: 2, scope: 'words', deletedAt: '2026-11-27T00:00:00Z' },
     ])
     expect(await TABLE_RULES['portal.keywords'](tx, { labelIds: ['2', '1'] }, { id: 9, term: 'DMN', labelIds: [2] })).toEqual({ labelIds: [1, 2] })
-    const { tx: tx2 } = fakeTx([{ id: 2, deletedAt: '2026-11-27T00:00:00Z' }])
+    const { tx: tx2 } = fakeTx([{ id: 2, scope: 'words', deletedAt: '2026-11-27T00:00:00Z' }])
     expect(await statusOfAsync(TABLE_RULES['portal.links'](tx2, { labelIds: [2] }, { id: 3, labelIds: [] }))).toBe(400)
   })
   it('레이블 표에도 규칙 · 고친 기록은 portal.edits · 데이터 길의 표', () => {
@@ -247,8 +250,8 @@ describe('usage — 붙은 수 (countUsage)', () => {
 describe('데이터 길 · 휴지통에 레이블을 태움', () => {
   it('쓸 수 있는 칸 = 페이지 스키마 칸 + CODE_FIELDS (position은 order 끝점만)', () => {
     const { pages } = loadPages()
-    expect([...writableFields(pages, 'portal.labels')].sort()).toEqual(['color', 'description', 'name'])
-    expect(CODE_FIELDS['portal.labels']).toEqual(['name', 'color', 'description'])
+    expect([...writableFields(pages, 'portal.labels')].sort()).toEqual(['color', 'description', 'name', 'scope'])
+    expect(CODE_FIELDS['portal.labels']).toEqual(['name', 'color', 'description', 'scope'])
     expect(writableFields(pages, 'portal.keywords').has('labelIds')).toBe(true)
   })
   it('휴지통 페이지 모양이 페이지 스키마 검사를 지나고, 페르소나는 비어 휴지통 화면이 페르소나 글을 건너뛴다', () => {
@@ -269,13 +272,19 @@ describe('페이지 스키마 — 키워드의 레이블 칸 · options.order', 
     const { pages, errors } = loadPages()
     expect(errors).toEqual([])
     const cell = pages.find((p) => p.id === 'ceo.keywords')!.cells.find((c) => c.key === 'labelIds')
-    expect(cell).toEqual({ key: 'labelIds', label: '레이블', type: 'checkbox-group', options: { from: 'portal.labels', value: 'id', label: 'name', order: ['position'] } })
+    expect(cell).toEqual({ key: 'labelIds', label: '레이블', type: 'checkbox-group', options: { from: 'portal.labels', value: 'id', label: 'name', order: ['position'], only: { scope: 'words' } } })
+    const book = pages.find((p) => p.id === 'writer.library')!.cells.find((c) => c.key === 'labelIds')
+    expect([book!.label, (book!.options as { only?: unknown }).only]).toEqual(['책 레이블', { scope: 'books' }])
   })
   it('options.order가 글자 목록이 아니면 거절', () => {
     const page = (order: unknown) => ({ id: 'x', persona: 'ceo', route: 'x', title: 'x', view: 'list', source: { table: 'portal.keywords' }, cells: [{ key: 'labelIds', label: 'L', type: 'checkbox-group', options: { from: 'portal.labels', value: 'id', label: 'name', order } }] })
     expect(checkPageSchema(page(['position']), 'x')).toEqual([])
     expect(checkPageSchema(page('position'), 'x').length).toBe(1)
     expect(checkPageSchema(page([1]), 'x').length).toBe(1)
+  })
+  it('options.only가 { 필드: 글 }이 아니면 거절', () => {
+    const page = (only: unknown) => ({ id: 'x', persona: 'ceo', route: 'x', title: 'x', view: 'list', source: { table: 'portal.keywords' }, cells: [{ key: 'labelIds', label: 'L', type: 'checkbox-group', options: { from: 'portal.labels', value: 'id', label: 'name', only } }] })
+    expect([{ scope: 'words' }, 'words', ['words'], { scope: 1 }].map((only) => checkPageSchema(page(only), 'x').length)).toEqual([0, 1, 1, 1])
   })
   it('링크 화면(걸음 4)에도 키워드와 같은 레이블 칸 — 이름 칸 label과 따로, 쓸 수 있는 칸에 labelIds', () => {
     const { pages } = loadPages()

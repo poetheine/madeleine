@@ -36,7 +36,7 @@ Once you set a password, a new browser shows a sign-in form here instead, and yo
 You do not have to. A password lets you sign in from another browser without the terminal.
 
 1. In a browser that is already open to the app, press the gear at the bottom of the bar on the left, and choose `로그인 설정` (sign-in settings). The first browser you open also asks once: `비밀번호를 정해 둘까요?` (set a password?).
-2. Press `비밀번호 정하기` (set a password), type at least 10 characters, and press `정하기` (set).
+2. Press `비밀번호 정하기` (set a password), type at least 10 characters, type the same again in the second box, and press `정하기` (set).
 
 From then on:
 
@@ -63,6 +63,8 @@ Write this in `~/.madeleine/config.json` and start again. Create the file if it 
 ```
 
 The API uses the next number (`19141`). The address changes, so unfinished text that was only in the browser does not follow.
+
+**Two data folders in one browser.** If you start the app with [another data folder](./your-data.md#use-another-place) on the same port, signing in there signs this browser out of the first folder. To keep both signed in, write a different port in the `config.json` of the other folder, or open it in another browser profile.
 
 ### The install warns about `@esbuild-kit`
 
@@ -155,7 +157,7 @@ git diff --stat HEAD...origin/main -- packages/db/migrations
 ```
 
 - Nothing appears: the shape of the database stays the same.
-- File names appear, such as `0023_library_fields.sql`: this version changes the database. It does so by itself at the first start, and after that an older version cannot open the data.
+- File names appear, such as `0024_label_scope.sql`: this version changes the database. It does so by itself at the first start, and after that an older version cannot open the data.
 
 **4. Stop the app and copy your whole data folder.** Press `Ctrl+C` in the terminal where the app runs. Then follow [Back up](./your-data.md#back-up), with a new name for each copy. Do this even when the database does not change.
 
@@ -177,7 +179,7 @@ Your data carries over.
 
 ### Does an update change the database?
 
-Some versions change the shape of the database. **Two have so far: the one that brought [situations](./situations.md) and the [bookshelf](./bookshelf.md), and the one that brought [my pages](./pages.md), the password and more fields for books.** It changes by itself the first time you start the new version, and there is nothing for you to do.
+Some versions change the shape of the database. **Three have so far: the one that brought [situations](./situations.md) and the [bookshelf](./bookshelf.md), the one that brought [my pages](./pages.md), the password and more fields for books, and the one that gave books [labels of their own](./bookshelf.md#labels-and-shelves).** It changes by itself the first time you start the new version, and there is nothing for you to do.
 
 - The database from just before the change is saved first, in `db-backups/` in your data folder. The terminal shows a line with `먼저 백업했다` (backed up first) and the place of the file. If the backup cannot be made, nothing is changed and the app does not start.
 - **Once changed, the data does not open in an older version.** An older version stops without touching it. To go back to an older version, take the data back too, as shown below.

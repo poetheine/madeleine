@@ -191,7 +191,7 @@ a.home-card__head:hover .home-card__arrow { color: var(--accent); }
 .home-dialog h4 { margin: 0; font-size: var(--font-sm); }
 .home-dialog small { color: var(--muted); }
 .home-dialog pre { margin: var(--space-2) 0 0; font-size: var(--font-2xs); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
-.home-dialog__body { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--space-5) var(--space-4); font-size: var(--font-sm); }
+.home-dialog__body { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 0 var(--space-5) var(--space-4); font-size: var(--font-sm); }
 .home-dialog__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-5) var(--space-5); border-top: 1px solid var(--line); }
 .home-dialog__left { display: flex; gap: var(--space-2); margin-right: auto; }
 .home-make__hidden { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-4); }
@@ -199,10 +199,10 @@ a.home-card__head:hover .home-card__arrow { color: var(--accent); }
 :is(.home-make__hidden, .home-checks, .home-trouble) .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; } /* 이름이 길다 */
 .home-make { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
 .home-make__steps { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
-.home-make fieldset { margin: 0; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-box); padding: var(--space-3) var(--space-5) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
-.home-make legend { font-weight: 600; padding: 0 var(--space-2); }
+.home-make fieldset:not(.cpick) { margin: 0; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-box); padding: var(--space-3) var(--space-5) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.home-make :not(.cpick) > legend { font-weight: 600; padding: 0 var(--space-2); }
 .home-make :is(input[type='text'], input[type='search'], select) { font: inherit; max-width: 100%; }
-.home-make input:is([type='text']:not(.home-make__letter), [type='search']) { box-sizing: border-box; width: 100%; padding: var(--space-1) var(--space-2); }
+.home-make input:is([type='text']:not(.home-make__letter, .cpick *), [type='search']) { box-sizing: border-box; width: 100%; padding: var(--space-1) var(--space-2); }
 .home-make__group { display: flex; flex-direction: column; gap: var(--space-3); }
 .home-make__line { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
 .home-make__columns { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -219,7 +219,7 @@ a.home-card__head:hover .home-card__arrow { color: var(--accent); }
 .home-make__why { margin: 0; padding-left: var(--space-5); }
 .home-card--preview { max-width: 100%; border-radius: var(--radius-box); background: var(--panel); }
 .home-check { display: flex; flex-direction: column; gap: var(--space-3); }
-.home-check :is(p, ul) { margin: 0; overflow-wrap: anywhere; }
+.home-check :is(p, ul):not(.home-looks__room *) { margin: 0; overflow-wrap: anywhere; } /* 견줌 그림 속의 카드는 홈의 간격 그대로 */
 .home-check :is(th, td) { text-align: left; font-weight: 400; padding: var(--space-1) var(--space-4) var(--space-1) 0; vertical-align: top; overflow-wrap: anywhere; }
 .home-check th { color: var(--muted); }
 

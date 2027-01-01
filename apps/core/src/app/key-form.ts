@@ -2,6 +2,7 @@
 // 리액트 없이 DOM으로 그린다 — 판(key-boot.ts)과 같은 까닭. 짜임은 안내 쪽(notice.css)이고 칸의 모양만 key-boot.css에 있다.
 // 비밀번호는 입력 칸에만 있다: 보낼 때 꺼내고 답을 받으면 비운다. 저장소 · 주소 · 기록에 적지 않는다. 칸에 name을 두지 않고 method는 post다 — 스크립트가 멎은 채 눌려도 주소에 붙지 않게
 import type { LoginAnswer } from '@madeleine/foundry/api'
+import { watchCapture } from '@madeleine/foundry/lib'
 import type { NoticeLang } from '@madeleine/shell'
 import { OPEN_COMMAND, START_COMMAND } from '@/shared/config/notice'
 
@@ -22,7 +23,7 @@ type Words = {
   restDone: string
   seconds: (n: number) => string
   ask: { why: string; stay: string; reload: string }
-  first: { title: string; why: string; field: string; door: string; set: string; setting: string; later: string; failed: string }
+  first: { title: string; why: string; field: string; again: string; blank: string; differ: string; door: string; set: string; setting: string; later: string; failed: string }
 }
 export const FORM_WORDS: Record<NoticeLang, Words> = {
   ko: {
@@ -51,6 +52,9 @@ export const FORM_WORDS: Record<NoticeLang, Words> = {
       title: '비밀번호를 정해 둘까요?',
       why: '다른 브라우저에서 터미널 없이 로그인할 수 있습니다. 나중에 톱니 메뉴의 로그인 설정에서도 정합니다.',
       field: '새 비밀번호 (10자 이상)',
+      again: '새 비밀번호 한 번 더',
+      blank: '새 비밀번호를 한 번 더 칩니다.',
+      differ: '두 비밀번호가 다릅니다. 다시 칩니다.',
       door: '비밀번호는 앱을 여는 문입니다. 자료 파일은 잠그지 않습니다. 이 컴퓨터의 내 계정으로 도는 프로그램은 파일을 바로 읽을 수 있습니다. 다른 곳에서 쓰는 비밀번호는 쓰지 마세요.',
       set: '정하기',
       setting: '정하는 중',
@@ -84,6 +88,9 @@ export const FORM_WORDS: Record<NoticeLang, Words> = {
       title: 'Set a password?',
       why: 'You can then sign in from another browser without the terminal. You can also set it later from 로그인 설정 in the gear menu.',
       field: 'New password (10 characters or more)',
+      again: 'New password again',
+      blank: 'Type the new password again.',
+      differ: 'The two passwords do not match. Type them again.',
       door: 'The password opens the app. It does not lock your data files. Programs running under your own user account can read the files directly. Do not reuse a password from somewhere else.',
       set: 'Set password',
       setting: 'Setting',
@@ -110,8 +117,8 @@ const line = (...nodes: Node[]) => {
   return row
 }
 
-// 폼의 틀: 비밀번호 관리자가 쓸 이름(보이지 않음) · 이름표 · 칸 · 보기 단추 · 알리는 자리
-function frame(w: Words, label: string, autocomplete: 'current-password' | 'new-password') {
+// 폼의 틀: 비밀번호 관리자가 쓸 이름(보이지 않음) · 이름표 · 칸 · 보기 단추 · 알리는 자리. again = 한 번 더 치는 칸의 이름표
+function frame(w: Words, label: string, autocomplete: 'current-password' | 'new-password', again?: string) {
   const form = el('form', 'key-form')
   form.method = 'post'
   form.noValidate = true
@@ -122,21 +129,32 @@ function frame(w: Words, label: string, autocomplete: 'current-password' | 'new-
   who.tabIndex = -1
   who.readOnly = true
   who.setAttribute('aria-hidden', 'true')
-  const name = el('label', 'key-form__label', label)
-  name.htmlFor = 'key-password'
-  const field = el('input', 'key-form__field')
-  field.id = 'key-password'
-  field.type = 'password'
-  field.autocomplete = autocomplete
-  field.spellcheck = false
-  field.setAttribute('autocapitalize', 'off')
-  field.setAttribute('aria-describedby', 'key-said')
+  const input = (id: string, text: string) => {
+    const name = el('label', 'key-form__label', text)
+    name.htmlFor = id
+    const field = el('input', 'key-form__field')
+    field.id = id
+    field.type = 'password'
+    field.autocomplete = autocomplete
+    field.spellcheck = false
+    field.setAttribute('autocapitalize', 'off')
+    field.setAttribute('aria-describedby', 'key-said')
+    return { name, field }
+  }
+  const { name, field } = input('key-password', label)
+  const more = again ? input('key-again', again) : null
+  const fields = more ? [field, more.field] : [field]
   const eye = button(w.show, false)
   const show = (on: boolean) => {
-    field.type = on ? 'text' : 'password'
+    for (const one of fields) one.type = on ? 'text' : 'password'
     eye.textContent = on ? w.hide : w.show
   }
-  eye.setAttribute('aria-controls', field.id)
+  // 갈무리 보기를 켜면 보이던 비밀번호를 가린다 (LG31). 판이 내려갔으면 그만 본다
+  const stop = watchCapture(() => {
+    show(false)
+    if (!form.isConnected) stop()
+  })
+  eye.setAttribute('aria-controls', fields.map((one) => one.id).join(' '))
   eye.addEventListener('click', () => show(field.type === 'password'))
   const row = el('div', 'key-form__row')
   row.append(field, eye)
@@ -144,17 +162,17 @@ function frame(w: Words, label: string, autocomplete: 'current-password' | 'new-
   const said = el('p', 'key-form__said')
   said.id = 'key-said'
   said.setAttribute('role', 'alert')
-  const say = (text: string) => {
+  const say = (text: string, at = field) => {
     said.textContent = text
-    field.setAttribute('aria-invalid', String(Boolean(text)))
+    for (const one of fields) one.setAttribute('aria-invalid', String(Boolean(text) && one === at))
   }
-  form.append(who, name, row, said)
+  form.append(who, name, row, ...(more ? [more.name, more.field] : []), said)
   // 보낼 글을 꺼내고 가린다
   const take = () => {
     show(false)
     return field.value
   }
-  return { form, field, said, say, take }
+  return { form, field, again: more?.field, said, say, take }
 }
 
 export type LoginForm = { nodes: Node[]; field: HTMLInputElement }
@@ -236,7 +254,7 @@ export function loginForm(lang: NoticeLang, to: LoginDo): LoginForm {
 // 첫 브라우저에서 한 번: 비밀번호를 정해 둘까요 (plan-login.md A5). set이 던지는 글은 서버의 까닭이다
 export function firstForm(lang: NoticeLang, to: { set: (password: string) => Promise<void>; close: () => void }): LoginForm {
   const w = FORM_WORDS[lang]
-  const { form, field, say, take } = frame(w, w.first.field, 'new-password')
+  const { form, field, again, say, take } = frame(w, w.first.field, 'new-password', w.first.again)
   const door = el('p', 'key-form__note', w.first.door)
   const go = button(w.first.set, true, 'submit')
   const later = button(w.first.later, false)
@@ -251,12 +269,17 @@ export function firstForm(lang: NoticeLang, to: { set: (password: string) => Pro
       say(w.empty)
       return field.focus()
     }
+    // 다르게 쳤으면 보내지 않는다. 친 것은 두어 보기로 견줄 수 있다
+    if (again!.value !== password) {
+      say(again!.value ? w.first.differ : w.first.blank, again)
+      return again!.focus()
+    }
     busy = true
     say('')
     go.textContent = w.first.setting
     void to.set(password).then(
       () => {
-        field.value = ''
+        field.value = again!.value = ''
         to.close()
       },
       (e: unknown) => {

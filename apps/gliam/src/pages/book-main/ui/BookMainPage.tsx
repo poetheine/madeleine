@@ -71,10 +71,10 @@ function BookMain({ bookId }: { bookId: string }) {
   if (books.state.status === 'ready') last.current = books.state.data
   const closed = last.current?.closed
   const known = last.current?.books.find((b) => b.id === bookId)
-  const bring = useBringIn(known ? [known] : [], reload, closed)
+  const bring = useBringIn(known ? [known] : [], reload, closed, () => back.hush())
   const hidesSets = useHidesSets(known && !!known.noSet, sets.state, bookId)
   const title = useRef<HTMLHeadingElement>(null)
-  const back = useWriteBack(bookId, closed, reload, title)
+  const back = useWriteBack(bookId, closed, reload, title, bring.clear)
   const made = madeOf(useLocation().state)
   const navigate = useNavigate()
   // 만들 때 못 들인 책을 그 뒤에 들였으면 "들이지 못했다"를 거둔다

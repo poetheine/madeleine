@@ -455,8 +455,8 @@ describe('layout — 모양만 본다', () => {
 describe('카드 꼴의 칸 (새 9-2)', () => {
   it('최소 · 처음 크기', () => {
     const at = (k: 'min' | 'start') => Object.values(CARD_SHAPES).map((s) => `${s[k].w}×${s[k].h}`)
-    expect(at('min')).toEqual(['1×1', '2×2', '3×2', '3×3', '3×2', '3×2', '3×2', '3×2', '2×1', '3×2', '3×6'])
-    expect(at('start')).toEqual(['2×1', '3×2', '6×3', '8×5', '6×7', '6×8', '6×5', '6×4', '12×1', '3×2', '6×6'])
+    expect(at('min')).toEqual(['1×1', '2×2', '3×2', '3×3', '3×2', '3×2', '3×2', '3×2', '2×2', '2×1', '3×2', '3×6'])
+    expect(at('start')).toEqual(['2×1', '3×2', '6×3', '8×5', '6×7', '6×8', '6×5', '6×4', '6×7', '12×1', '3×2', '6×6'])
     expect(schema.$defs.box.description).toContain(`폭은 ${GRID_COLS}까지, 높이는 ${MAX_H}까지`)
   })
 })
@@ -555,6 +555,7 @@ function valid(s: Schema | boolean, v: any): boolean { // eslint-disable-line @t
       case 'minItems': return v.length >= x
       case 'maxItems': return v.length <= x
       case 'minimum': return v >= x
+      case 'maximum': return v <= x
       case 'maxProperties': return !obj || Object.keys(v).length <= x
       case 'required': return !obj || x.every((p: string) => p in v)
       case 'properties': return !obj || Object.keys(x).every((p) => !(p in v) || valid(x[p], v[p]))
@@ -607,8 +608,9 @@ describe('home-cards.schema.json — 코드와 어긋나면 깨진다', () => {
     expect([defs.source.properties.order.maxItems, defs.source.properties.filter.maxItems, defs.row.properties.meta.maxItems, defs.row.properties.counts.maxItems]).toEqual([CARD_LIMITS.order, CARD_LIMITS.filter, CARD_LIMITS.meta, CARD_LIMITS.counts])
     for (const o of [schema, defs.card, defs.source, defs.row, defs.count, defs.filter]) for (const p of Object.values<Schema>(o.properties)) expect(!!(p.description ?? defs[p.$ref?.split('/').at(-1)]?.description)).toBe(true)
   })
-  it('안내의 예 열하나와 격자의 예가 실제 검사와 JSON Schema를 지난다. 하나는 최근 저장한 링크', () => {
-    expect(examples.length).toBe(12)
+  it('안내의 예 열하나와 격자 · 달력 · 꾸밈의 예가 실제 검사와 JSON Schema를 지난다. 하나는 최근 저장한 링크', () => {
+    expect(examples.length).toBe(14)
+    expect(examples[12].cards[0].source).toEqual({ kind: 'calendar', week: 'monday' })
     expect([examples[11].grid, merge(examples[11], 'ceo').home.layout!['heading-k7w3ta']]).toEqual([{ cols: 24 }, [0, 12, 24, 2]])
     expect([examples[7].cards[0].source.filter[0].is, examples[8].cards[0].source.kind, examples[9].persona, examples[10].cards[0].source]).toEqual(['keyword', 'heading', 'writer', { kind: 'document', doc: 'my-context' }])
     expect([examples[3].cards[0].source.filter[0].is, examples[4].cards[0].source.show, examples[5].cards[0].source.show]).toEqual(['label', 'count', 'table'])
@@ -635,6 +637,9 @@ describe('home-cards.schema.json — 코드와 어긋나면 깨진다', () => {
     expect([held({}), held({ value: 's-aaaaaa' }), held({ field: 'lens' })]).toEqual([false, false, false]) // 페르소나의 홈의 안내다 — 상황 거름은 실제 검사와 같이 틀린 것
     const part = (over: object, s: object = {}) => valid(schema, mine({ id: 'a', title: 'a', source: { kind: 'heading', ...s }, ...over }))
     expect([part({}), part({ activity: 'keywords' }), part({}, { row: { text: 'label' } }), part({}, { table: 'portal.links' }), part({}, { to: 'keywords' })]).toEqual([true, false, false, false, false])
+    const cal = (s: object, over: object = {}) => mine({ id: 'a', title: 'a', source: { kind: 'calendar', ...s }, ...over })
+    for (const ok of [cal({}), cal({ week: 'monday', holidays: false })]) expect([valid(schema, ok), merge(ok).problems]).toEqual([true, []])
+    for (const bad of [cal({ week: 'friday' }), cal({ holidays: 'yes' }), cal({ style: 'big' }), cal({ table: 'portal.links' }), cal({ order: [] }), cal({}, { activity: 'links' }), mine({ id: 'a', title: 'a', source: { kind: 'heading', week: 'monday' } })]) expect([JSON.stringify(bad), valid(schema, bad), merge(bad).problems.length > 0]).toEqual([JSON.stringify(bad), false, true])
     const doc = (s: object, over: object = {}) => valid(schema, mine({ id: 'a', title: 'a', source: { kind: 'document', doc: 'my-context', ...s }, ...over }))
     expect([doc({}), doc({ from: 'end' }), doc({ doc: undefined }), doc({ doc: '../x' }), doc({ from: 'start' }), doc({ table: 'portal.links' }), doc({}, { activity: 'links' }), part({}, { doc: 'my-context' })]).toEqual([true, true, false, false, false, false, false, false])
   })

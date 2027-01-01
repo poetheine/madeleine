@@ -23,7 +23,7 @@ import { hint, quote } from '../../../schemas/unknown-keys.ts'
 import { loadPages, SCHEMAS_ROOT } from '../src/data.ts'
 import { bindContext, bindProblems } from '../src/home-bind.ts'
 import { readEnv } from '../src/env.ts'
-import { BACKUPS_DIR, CONFIRMED_DIR, homeDirOf, withMyCards } from '../src/home-file.ts'
+import { BACKUPS_DIR, CONFIRMED_DIR, homeDirOf, pictureFiles, readHomeFile, withMyCards } from '../src/home-file.ts'
 import { personasDirOf, readPersonas } from '../src/persona-file.ts'
 import { readSituations, situationsDirOf } from '../src/situation-file.ts'
 import { DATA_TABLES } from '../src/tables/index.ts'
@@ -75,7 +75,7 @@ for (const p of pages) {
     if (typeof c.options === 'object' && !Array.isArray(c.options)) {
       const from = columnsOf(c.options.from)
       if (!from) bad(`칸 "${c.key}": options.from "${c.options.from}"는 없는 표`)
-      else for (const k of [c.options.value, c.options.label, ...(c.options.order ?? []).map((o) => o.replace(/^-/, ''))]) if (!from[k]) bad(`칸 "${c.key}": ${c.options.from}에 "${k}" 필드가 없다`)
+      else for (const k of [c.options.value, c.options.label, ...(c.options.order ?? []).map((o) => o.replace(/^-/, '')), ...Object.keys(c.options.only ?? {})]) if (!from[k]) bad(`칸 "${c.key}": ${c.options.from}에 "${k}" 필드가 없다`)
     }
   }
   for (const k of p.source.order ?? []) has(k.replace(/^-/, ''), 'source.order') // '-필드' = 큰 것부터
@@ -172,9 +172,10 @@ const drawsOf = (id: string) => mySituations?.situations.find((s) => s.id === id
 for (const h of [...homes, ...ofMade.sort().map(myPersonaHome), ...ofSituations.sort().map(situationHome)]) {
   const { problems, waiting, absent, gridNotes, seen } = withMyCards(h, pages, myDir, looksLikeSituation(h.persona) ? drawsOf(h.persona) : undefined)
   // 틀린 것이 아니다 (HC24): 화면에는 앞 모습이 보이고 있다. 받아들이는 것은 사람이 화면에서
-  if (waiting.length) myNotes.push(`내 카드 ${h.persona}.json: 사람의 확인을 기다리는 카드 ${waiting.length} — 읽는 자료가 넓어져 화면에는 앞 모습이나 까닭만 보인다. 사용자에게 알린다`, ...waiting.map((m) => `  · ${m}`))
+  if (waiting.length) myNotes.push(`내 카드 ${h.persona}.json: 사람의 확인을 기다리는 카드 ${waiting.length} — 읽는 자료가 넓어지거나 꾸밈이 바뀌어 화면에는 앞 모습이나 까닭만 보인다. 사용자에게 알린다`, ...waiting.map((m) => `  · ${m}`))
   if (absent.length) myNotes.push(`내 카드 ${h.persona}.json: 배치 · 감춤에 이 판에 없는 카드의 줄이 있다 (넘긴다) — ${absent.map(quote).join(' · ')}`)
   myNotes.push(...gridNotes.map((m) => `내 카드 ${h.persona}.json: ${m}`))
+  if (pictureFiles(readHomeFile(myDir, h.persona), { state: 'none' }).length) myNotes.push(`내 카드 ${h.persona}.json: 배경에 그림 파일을 적은 카드가 있다. 이 명령은 그림 폴더를 보지 않는다 — 파일이 있는지와 받을 것인지는 홈의 확인 창이 말한다`)
   errors.push(...problems.map((m) => `내 카드 ${h.persona}.json: ${m}`))
   if (seen) myFiles.push(`${h.persona}.json  카드 ${seen.cards} · 감춤 ${seen.hidden}${seen.layout ? ' · 배치 있음' : ''}`)
 }

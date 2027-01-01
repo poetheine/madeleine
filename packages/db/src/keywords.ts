@@ -8,7 +8,7 @@ import { APP_HREF_MAX, classifyLink, DEFAULT_APP_LINKS, hasBadChar } from './app
 import type { Exec } from './client.ts'
 import { cleanCueText, cleanLens, CUE_NOTE_MAX } from './cue.ts'
 import { EditError } from './edit-error.ts'
-import { labelIdsRule, labelRules } from './labels.ts'
+import { labelIdsRule, labelRules, type LabelScope } from './labels.ts'
 import { libraryRules } from './library.ts'
 import { editLogOf } from './tables/index.ts'
 import { keywordLinks } from './tables/portal/keyword-links.ts'
@@ -195,9 +195,9 @@ type Rule = (tx: Exec, values: Values, before: Values | null) => Promise<Values>
 
 // 레이블 칸(labelIds)이 있는 표: 표 규칙 앞에 labelIdsRule (labels.ts — plan-labels.md 6절 4)
 const withLabelIds =
-  (rule: Rule): Rule =>
+  (rule: Rule, scope: LabelScope = 'words'): Rule =>
   async (tx, values, before) =>
-    rule(tx, await labelIdsRule(tx, values, before), before)
+    rule(tx, await labelIdsRule(tx, values, before, scope), before)
 
 // 표 → 규칙 (없으면 데이터 길 그대로)
 export const TABLE_RULES: Record<string, Rule> = {
@@ -206,14 +206,14 @@ export const TABLE_RULES: Record<string, Rule> = {
   'portal.labels': labelRules,
   'portal.shortcuts': withLabelIds(shortcutRules), // 단축키 Cue (#116 덩이 2, shortcuts.ts)
   'portal.place_notes': withLabelIds(placeNoteRules), // 자리 메모 Cue (#116 덩이 2, place-notes.ts)
-  'portal.library': withLabelIds(libraryRules), // 책장 (#211, library.ts)
+  'portal.library': withLabelIds(libraryRules, 'books'), // 책장 (#211, library.ts)
 }
 
 // 유일 색인에 걸렸을 때 (규칙이 먼저 보지만, 동시에 두 번 보낸 경우 등): 색인 이름 → 까닭 글
 const UNIQUE_MESSAGES: Record<string, string> = {
   keywords_term_key_unique: '같은 키워드가 이미 있다 (대소문자 · 빈칸 · 전각 차이는 같게 본다)',
   links_url_unique: '같은 주소의 링크가 이미 있다',
-  labels_name_key_unique: '같은 이름의 레이블이 이미 있다 (대소문자 · 빈칸 · 전각 차이는 같게 본다)',
+  labels_scope_name_key_unique: '같은 이름의 레이블이 이미 있다 (대소문자 · 빈칸 · 전각 차이는 같게 본다)',
   shortcuts_app_os_keys_unique: '같은 단축키가 이미 있다 (같은 앱 · 같은 운영체제 · 같은 키)',
 }
 

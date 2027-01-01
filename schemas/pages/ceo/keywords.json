@@ -18,7 +18,7 @@
       "type": "checkbox-group",
       "options": "personas"
     },
-    { "key": "labelIds", "label": "레이블", "type": "checkbox-group", "options": { "from": "portal.labels", "value": "id", "label": "name", "order": ["position"] } },
+    { "key": "labelIds", "label": "레이블", "type": "checkbox-group", "options": { "from": "portal.labels", "value": "id", "label": "name", "order": ["position"], "only": { "scope": "words" } } },
     { "key": "aliases", "label": "변형 (줄마다 하나)", "type": "textarea", "rows": 3, "placeholder": "예: 디엠엔 — 대소문자 · 빈칸 · 전각 차이는 넣지 않아도 같게 본다" },
     { "key": "note", "label": "메모", "type": "textarea", "rows": 2 }
   ],

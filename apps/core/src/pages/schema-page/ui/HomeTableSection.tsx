@@ -105,8 +105,8 @@ export function HomeTableSection({ section, page, today, fit, show: draw }: Prop
     const { rows, counted, count, at } = state.data
     const options = Object.fromEntries(used.flatMap((c) => (Array.isArray(c.options) ? [[c.key, c.options.map((o) => o.value)]] : [])))
     const isLinks = source.table === 'portal.links'
-    // 상황의 홈의 키워드 줄: 그 키워드를 펼친 그 상황의 키워드 화면으로 (글로벌 검색과 같은 ?open=, #248). 갈무리 보기에는 고리가 없다
-    const board = persona.situation && source.table === 'portal.keywords' && seed === null ? commonTo(persona.base, 'keywords') : null
+    // 키워드의 줄: 그 키워드를 펼친 이 홈의 키워드 화면으로 (글로벌 검색과 같은 ?open=, #248 · #269). 갈무리 보기에는 고리가 없다
+    const board = source.table === 'portal.keywords' && seed === null ? commonTo(persona.base, 'keywords') : null
     const text = (row: Row, key: string) => {
       const cell = cells.find((c) => c.key === key)
       const v = row[key]

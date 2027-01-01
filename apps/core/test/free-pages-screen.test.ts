@@ -17,7 +17,7 @@ const EMPTY = 'b-eeeeeee1'
 const page = (id: string, owner: string, order: number, label = `${MARK} ${id.slice(2)}`) => ({ id, owner, label, order })
 const TEN = Array.from({ length: 10 }, (_, i) => page(`b-ccccccc${i}`, 'ceo', i))
 const table = (id: string, name: string, more: object = {}) => ({ id, title: `카드 ${id}`, source: { kind: 'table', table: name, row: { text: name === 'portal.links' ? 'label' : 'term' }, ...more }, mine: true, check: { state: 'new' }, activity: name === 'portal.links' ? 'links' : 'keywords' })
-const homeOf = (id: string, owner: string, sections: object[]) => ({ id, persona: owner, route: '', title: '페이지', view: 'home', sections, seen: '0'.repeat(64), notes: ['견줄 확인 기록이 없다 — 내 카드를 확인 안 한 것으로 표시한다'] })
+const homeOf = (id: string, owner: string, sections: object[]) => ({ id, persona: owner, route: '', title: '페이지', view: 'home', sections, seen: '0'.repeat(64), notes: ['내 카드를 아직 확인하지 않았다'] })
 const CARDS = [table('links', 'portal.links'), table('words', 'portal.keywords'), table('count', 'portal.links', { show: 'count' })]
 
 let asked: string[] = []
@@ -228,6 +228,7 @@ describe('페르소나를 지울 때 (FP17)', () => {
     button('지우기…')!.click()
     await until(() => !!box.querySelector('.persona-detail__ask'), '지우기 전 글')
     expect([...box.querySelectorAll('.persona-detail__ask li')].map((l) => l.textContent)).toContain('내 페이지와 그 카드')
+    expect(box.querySelector('.persona-detail__ask dd')!.textContent).toBe('이 페르소나와 그 홈 · 내 페이지') // 화면에서 사라지는 것 (#269)
   })
 })
 

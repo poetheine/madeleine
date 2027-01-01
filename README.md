@@ -9,7 +9,7 @@
 - **A home for each role you play.** Change persona, and the cards, the menu and the memos change. You can [make your own](docs/madeleine/personas.md), and add [pages](docs/madeleine/pages.md) of cards to any of them.
 - **Only what one piece of work needs.** Make a situation, put links and keywords in it, and put it away when you are done.
 - **Gliam, a place to write a book.** See the list of posts next to your characters, places and scenes, straight from your own files.
-- **Screens are JSON files.** Drag a card or edit the file by hand: the same file changes.
+- **Screens are JSON files.** Drag a card or edit the file by hand: the same file changes. Each card can have [a look of its own](docs/madeleine/home-cards.md#give-a-card-a-look), with your colors or your picture.
 
 **This is an early version.** The screens are in Korean only for now. It is checked mainly on macOS. On Windows we have checked that it installs, starts, and keeps your data after a restart. Linux is untested.
 
@@ -84,6 +84,7 @@ Everything is in a hidden folder in your home folder, **`~/.madeleine`**. **Dele
 | `home/` | the home cards you changed |
 | `free-pages/` | the [pages](docs/madeleine/pages.md) you made, and their cards |
 | `personas/` | the names, badges and colors of the personas you made |
+| `card-images/` | pictures for the [background of cards](docs/madeleine/home-cards.md#use-your-own-picture), if you made this folder |
 | `situations/` | the names and badges of the situations you made |
 | `keys/` | which browsers are signed in, the agent key, and the password as a hash |
 | `config.json` | settings, optional |
@@ -206,4 +207,4 @@ Madeleine is named after the small cake in Marcel Proust's novel *In Search of L
 
 ## License
 
-[MIT](LICENSE). It covers the code, not the names and logos of Madeleine and Gliam.
+[MIT](LICENSE). It covers the code, not the names and logos of Madeleine and Gliam. The public holidays on the calendar card (`holidays.json`) are from the Korea AeroSpace Administration and the Korean government, under the Korea Open Government License (KOGL) Type 1, which asks you to name the source.

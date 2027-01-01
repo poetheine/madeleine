@@ -37,6 +37,7 @@ type Props = {
   onMove: (to: number) => void
   busy: boolean
   withFolders: boolean
+  goes: readonly string[]
   keeps: readonly string[]
   heading: Ref<HTMLHeadingElement>
   asking: boolean // 지우기 전 글을 편 때
@@ -46,7 +47,7 @@ type Props = {
   onDelete: () => void
 }
 
-export function PersonaDetail({ row, saved, mine, edit, now, at, count, onMove, busy, withFolders, keeps, heading, asking, onAsk, onEdit, onSave, onDelete }: Props) {
+export function PersonaDetail({ row, saved, mine, edit, now, at, count, onMove, busy, withFolders, goes, keeps, heading, asking, onAsk, onEdit, onSave, onDelete }: Props) {
   const terms = useTerms()
   const switchTo = usePersonaNavigate()
   const p = row.persona
@@ -90,7 +91,7 @@ export function PersonaDetail({ row, saved, mine, edit, now, at, count, onMove, 
         <>
           <EditForm of={mine} edit={edit} busy={busy} onEdit={onEdit} onSave={onSave} />
           {asking && off ? (
-            <BeforeDelete id={mine.id} busy={busy} withFolders={withFolders} keeps={keeps} onStop={() => onAsk(false)} onDelete={onDelete} />
+            <BeforeDelete id={mine.id} busy={busy} withFolders={withFolders} goes={goes} keeps={keeps} onStop={() => onAsk(false)} onDelete={onDelete} />
           ) : off ? (
             <p>
               <Button label="지우기…" size="sm" kind="danger" disabled={busy} data-delete onClick={() => onAsk(true)} />
@@ -175,7 +176,7 @@ const onEsc = (stop: () => void) => (e: KeyboardEvent) => {
 }
 
 // 지우기 전에: 사라지는 것 · 남는 것 (docs/security/security-persona-create.md PC23)
-function BeforeDelete({ id, busy, withFolders, keeps, onStop, onDelete }: { id: string; busy: boolean; withFolders: boolean; keeps: readonly string[]; onStop: () => void; onDelete: () => void }) {
+function BeforeDelete({ id, busy, withFolders, goes, keeps, onStop, onDelete }: { id: string; busy: boolean; withFolders: boolean; goes: readonly string[]; keeps: readonly string[]; onStop: () => void; onDelete: () => void }) {
   const { memos, folders, keywords, links } = useLeft(id, withFolders)
   const stay = useRef<HTMLElement>(null)
   useEffect(() => stay.current?.focus(), [])
@@ -184,7 +185,7 @@ function BeforeDelete({ id, busy, withFolders, keeps, onStop, onDelete }: { id: 
     <div className="sit-ask persona-detail__ask" role="group" aria-label="지우기 전에" onKeyDown={onEsc(onStop)}>
       <dl>
         <dt>화면에서 사라지는 것</dt>
-        <dd>이 페르소나와 그 홈</dd>
+        <dd>{['이 페르소나와 그 홈', ...goes].join(' · ')}</dd>
         <dt>남는 것</dt>
         <dd>
           <ul>
@@ -193,7 +194,7 @@ function BeforeDelete({ id, busy, withFolders, keeps, onStop, onDelete }: { id: 
               <li key={k}>{k}</li>
             ))}
             <li>메모{n(memos)}</li>
-            {withFolders && <li>이은 세션 폴더{n(folders)}</li>}
+            {withFolders && folders !== 'none' && <li>이은 세션 폴더{n(folders)}</li>}
             <li>이 페르소나에만 보이는 키워드{n(keywords)} · 링크{n(links)}</li>
           </ul>
         </dd>

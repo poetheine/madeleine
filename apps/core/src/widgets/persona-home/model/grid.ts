@@ -124,7 +124,7 @@ const SHOWN_ROWS = 5
 const START_MAX_H = 10 // 저절로 정하는 처음 크기는 여기까지. 더 크게는 사람이 늘린다 (MAX_H)
 export function startSize(c: HomeCard, max = SHOWN_ROWS): Span {
   const shape = shapeOf(c)
-  if (shape === 'count' || shape === 'shortcut' || shape === 'turns' || shape === 'now' || shape === 'services') return CARD_SHAPES[shape].start
+  if (shape === 'count' || shape === 'shortcut' || shape === 'turns' || shape === 'now' || shape === 'services' || shape === 'calendar') return CARD_SHAPES[shape].start
   if (shape === 'table') return { w: HALF, h: CARD_SHAPES.table.start.h }
   if (shape === 'heading') return { w: HALF, h: 1 } // 제 쪽의 폭까지만
   if (shape === 'notice') return { w: HALF, h: CARD_SHAPES.notice.start.h }

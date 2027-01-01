@@ -1,9 +1,11 @@
 // 고치기를 거절한 까닭과 HTTP 상태. 표마다의 고치기가 함께 쓴다
 export class EditError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  more: Record<string, unknown> // 까닭과 함께 화면에 주는 것
+  constructor(status: number, message: string, more: Record<string, unknown> = {}) {
     super(message)
     this.status = status
+    this.more = more
   }
 }
 

@@ -1,6 +1,7 @@
 // 내 카드 파일(자료 폴더의 home/<페르소나>.json)의 모양 (docs/plan/plan-persona-home-next.md 새 3 · 새 7 · 새 9-1).
 // 화면 · API · schema:check가 같이 쓰는 순수 TS. 파일을 읽어 저장소의 home.json 위에 겹치는 일은 packages/db/src/home-file.ts,
 // 사람 · 에이전트가 읽는 설명은 schemas/home-cards.schema.json과 schemas/README.md
+import type { Dress } from './card-look.ts'
 import type { HomePageSchema, HomeSection } from './page-schema.ts'
 import { hint, quote, tooMany, unknownKeys } from './unknown-keys.ts'
 
@@ -17,6 +18,7 @@ export const CARD_SHAPES = {
   now: { name: '지금', min: { w: 3, h: 2 }, start: { w: 6, h: 8 } }, // source.kind: "file" + table: NOW. 칸 셋이 가득 차도(5 · 5 · 3) 셋째 칸까지 보이는 높이 (이슈 #243, docs/spec/spec-now-card.md)
   services: { name: '내 로컬 서비스', min: { w: 3, h: 2 }, start: { w: 6, h: 5 } }, // source.kind: "file" + table: LOCAL_SERVICES (이슈 #151)
   document: { name: '문서', min: { w: 3, h: 2 }, start: { w: 6, h: 4 } }, // source.kind: "document". 자료 폴더의 마크다운 문서 하나를 읽기만 (docs/spec/spec-document-card.md)
+  calendar: { name: '달력', min: { w: 2, h: 2 }, start: { w: 6, h: 7 } }, // source.kind: "calendar". 작으면 다가오는 공휴일 → 격자 차례로 빠지고 오늘이 남는다 (docs/plan/plan-home-calendar.md 14절)
   heading: { name: '구분 제목', min: { w: 2, h: 1 }, start: { w: 12, h: 1 } }, // source.kind: "heading". 자료도 갈 곳도 없는 글 한 줄 (새 9-10)
   notice: { name: '안내', min: { w: 3, h: 2 }, start: { w: 3, h: 2 } },
   memo: { name: '메모', min: { w: 3, h: 6 }, start: { w: 6, h: 6 } }, // 왼쪽 맨 위 고정 — 카드로 선언하지 않고, 크기만 layout에 MEMO_ID로 적는다
@@ -63,7 +65,7 @@ export const MEMO_ID = 'memo' // layout에서만 쓰는 이름 — 카드의 id�
 
 // 꼴은 선언에서 저절로 나온다. 카드에 사람이 적지 않는다
 export function shapeOf({ source: s }: Pick<HomeSection, 'source'>): CardShape {
-  if (s.kind === 'shortcut' || s.kind === 'heading' || s.kind === 'document') return s.kind
+  if (s.kind === 'shortcut' || s.kind === 'heading' || s.kind === 'document' || s.kind === 'calendar') return s.kind
   if (s.kind === 'table') return s.show === 'count' || s.show === 'table' ? s.show : 'rows'
   return turnsRepoOf(s) ? 'turns' : isNow(s) ? 'now' : isLocalServices(s) ? 'services' : 'notice'
 }
@@ -175,14 +177,20 @@ export type HomeCheck = {
   fresh?: true // 앞 모습이 없는 새 카드가 기다림 (상황의 홈에서만) — 자리와 까닭만 그리고, 되돌리면 지워진다
   goChanged?: true // 바로가기: 카드는 그대로인데 링크 화면에서 주소가 다른 사이트 · 앱으로 바뀌었다 (정할 것 7 (나) — 새 곳을 열되 알린다)
   baseChanged?: true // 확인한 뒤 저장소의 기본 카드가 바뀌었다
+  lookOnly?: true // 꾸밈만 기다린다: 자료는 지금 카드의 것이고 꾸밈만 확인된 것이다 (docs/security/security-card-style.md CS9)
+  lookOff?: true // 기다리는 꾸밈을 이 판이 그리지 못한다: 받아들일 수 없고 되돌리기만 된다 (card-look.ts DRAWN_PARTS)
+  lookGone?: true // 기다리는 꾸밈의 그림 파일이 없거나 받지 못할 것이다: 받아들일 수 없고 되돌리기만 된다
+  lookLost?: true // 확인해 둔 그림의 파일이 바뀌었거나 없다: 앞 그림을 보일 수 없고, 되돌리면 그림 없이 색만 남는다 (docs/security/security-card-style.md CS12)
 }
 //   min = 꼴의 최소보다 커야 할 때만 (받은 링크) · start = 내 배치에 없는 기본 카드의 처음 자리. 내 배치와 어울리는 자리는 화면이 고른다 (model/grid.ts arrange)
 //   mine = 내 파일에서 온 카드 (글이 사용자의 것이라 갈무리 보기에서 가린다) · problems = 이 카드를 못 그리는 까닭 (자리만 지킨다)
-export type HomeCard = HomeSection & { mine?: true; problems?: string[]; start?: HomeBox; check?: HomeCheck; pending?: HomeSection; go?: HomeGo; pendingGo?: HomePendingGo; keyword?: HomeKeyword; pendingKeyword?: HomeKeyword; min?: Span }
+//   look · css = 그릴 꾸밈: 검사를 지났고 확인된 것만. 파일 그림은 이름 대신 지문으로 · pendingDress = 기다리는 꾸밈 · lookProblems = 꾸밈에서 뺀 값의 까닭 (카드는 그린다)
+export type HomeCard = HomeSection & { pendingDress?: Dress; lookProblems?: string[]; mine?: true; problems?: string[]; start?: HomeBox; check?: HomeCheck; pending?: HomeSection; go?: HomeGo; pendingGo?: HomePendingGo; keyword?: HomeKeyword; pendingKeyword?: HomeKeyword; min?: Span }
 export type HomeBox = [x: number, y: number, w: number, h: number]
 // title은 다듬은 글이다 (화면은 파일의 날것 이름을 그리지 않는다 — V3)
 //   waiting = 화면 밖에서 풀려 기다림 · broken = 글이 틀려 그릴 수 없음 · check = 감춘 사이 넓어져 이 카드의 선언도 확인을 기다림
-export type HiddenCard = { id: string; title: string; waiting?: true; broken?: true; check?: HomeCheck }
+//   look · pendingDress = 그때 꾸밈도 기다리면 확인된 것과 새것 (확인 창이 나란히 그린다)
+export type HiddenCard = { id: string; title: string; waiting?: true; broken?: true; check?: HomeCheck; look?: Dress['look']; pendingDress?: Dress }
 export type HomeView = Omit<HomePageSchema, 'sections'> & {
   sections: HomeCard[]
   problems?: string[] // 파일 전체 · 감춤 · 배치의 까닭

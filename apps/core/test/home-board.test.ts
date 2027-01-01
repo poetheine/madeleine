@@ -18,7 +18,7 @@ declare const beforeEach: (fn: () => void) => void
 declare const afterEach: (fn: () => void) => void
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any
-declare const expect: (v: unknown) => Any
+declare const expect: ((v: unknown) => Any) & Any
 
 // 시험은 node로 돌리고(파일 길을 쓰는 API 코드가 함께 있다) 화면의 전역만 jsdom에서 빌린다. React가 이것을 보고 켜지므로 먼저 놓고 부른다
 const G = globalThis as Any
@@ -545,5 +545,150 @@ describe('이름이 새지 않는다', () => {
     const t = await open()
     expect([t.$('[data-card="a"] [data-problems]').textContent!.includes('상황의 홈에서만'), t.read.filter((r) => r.startsWith('a ')), t.read.some((r) => r.startsWith('b '))]).toEqual([true, [], true])
     expect(asked.filter((u) => u.includes('/api/data/'))).toEqual([])
+  })
+})
+
+describe('꾸밈 창 (이슈 #264 단위 4)', () => {
+  const looked = async (over: object = {}) => {
+    write({ cards: [links('a', over)] })
+    const first = await open()
+    await first.click('[data-check="a"]')
+    await first.click('[data-answer="seen"]')
+    await waitFor(() => expect(!!first.$('[data-check="a"]')).toBe(false))
+    cleanup()
+    const t = await open()
+    await begin(t)
+    await act(async () => t.$('[data-handle="a"]').focus())
+    await t.click('[data-fix]')
+    const folded = [!!t.$('.look-edit'), !!t.$('[data-look-sides]')]
+    await act(async () => {
+      const box = t.$('[data-look-edit]') as HTMLDetailsElement
+      box.open = true
+      fireEvent(box, new window.Event('toggle'))
+    })
+    return { t, folded }
+  }
+  const text = (t: Any) => t.$('dialog[open]').textContent as string
+  const place = async (t: Any) => act(async () => void fireEvent.submit(t.$('dialog[open] form')))
+  it('접힌 채 열린다. 벌을 고르면 두 화면과 대비가 따라오고, 끝낼 때까지 파일은 그대로다. 저장하면 기다리지 않는다. 꾸미지 않음은 꾸밈을 비운다. 손으로 적은 스타일이 없으면 모두 초기화도 없다', async () => {
+    const { t, folded } = await looked()
+    expect(folded).toEqual([false, false])
+    const before = JSON.stringify(file())
+    await t.click('[data-look-set="tint"]')
+    expect([...t.ui.container.querySelectorAll('[data-reads]')].map((e: Any) => /^대비: 제목 \d+\.\d · 본문 \d+\.\d$/.test(e.textContent))).toEqual([true, true])
+    await place(t)
+    expect([!!t.$('dialog[open]'), JSON.stringify(file()) === before]).toEqual([false, true])
+    await finish(t)
+    expect([file().cards[0].look.background, (await pagesNow()).homes[0].sections.find((s: Any) => s.id === 'a').check]).toEqual(['#e2f3e4', undefined])
+    await begin(t)
+    await act(async () => t.$('[data-handle="a"]').focus())
+    await t.click('[data-fix]')
+    await act(async () => {
+      const box = t.$('[data-look-edit]') as HTMLDetailsElement
+      box.open = true
+      fireEvent(box, new window.Event('toggle'))
+    })
+    expect([!!t.$('[data-look-reset]'), text(t).includes('모두 초기화')]).toEqual([false, false])
+    await t.click('[data-look-set="none"]')
+    expect(text(t)).toContain('지금의 색 그대로다')
+    await place(t)
+    await finish(t)
+    expect('look' in file().cards[0]).toBe(false)
+  })
+  it('그려 보이지 못한 그림은 놓지 못하고 까닭을 말한다. 갈무리 보기를 켜면 창이 없고 그림 목록도 읽지 않는다', async () => {
+    G.matchMedia = window.matchMedia = ((q: string) => ({ matches: !q.includes('forced-colors'), addEventListener() {}, removeEventListener() {} })) as Any
+    const { t } = await looked() // jsdom은 그림을 그리지 못한다
+    await t.click('[data-look-set="paper"]')
+    await waitFor(() => expect(text(t)).toMatch(/그리지 못해 저장하지 않는다|1초 안에 그리지 못했다/), { timeout: 3000 })
+    await place(t)
+    expect([!!t.$('dialog[open]'), asked.some((u) => u.startsWith('/api/card-images'))]).toEqual([true, false])
+    await act(async () => t.put.covered!(true))
+    expect([!!t.$('dialog[open]'), t.ui.container.innerHTML.includes('data:image/svg+xml'), asked.some((u) => u.startsWith('/api/card-images'))]).toEqual([false, false, false])
+  })
+  const unfold = async (t: Any) => act(async () => {
+    const box = t.$('[data-look-edit]') as HTMLDetailsElement
+    box.open = true
+    fireEvent(box, new window.Event('toggle'))
+  })
+  const press = async (t: Any, label: string) => act(async () => void fireEvent.click([...t.ui.container.querySelectorAll('dialog[open] button')].find((b: Any) => b.textContent === label)))
+  const range = (t: Any) => t.$('.look-edit__range input') as HTMLInputElement
+  it('손으로 적은 스타일이 있으면 모두 초기화가 보인다. 누르면 둘 다 비고 초점은 꾸미지 않음으로, 파일은 끝낼 때까지 그대로다', async () => {
+    const { t } = await looked({ look: { background: '#112233' }, css: { position: 'fixed' } }) // 받지 않는 줄뿐이면 기다리지 않아 창이 열린다
+    const before = JSON.stringify(file())
+    const button = t.$('[data-look-reset]')
+    expect([button.textContent, t.ui.container.querySelector(`[id="${button.getAttribute('aria-describedby')}"]`).textContent]).toEqual(['모두 초기화', expect.stringMatching(/^손으로 적은 스타일 1줄.*함께 비운다$/)])
+    await t.click('[data-look-reset]')
+    expect([!!t.$('[data-look-reset]'), !!t.$('[data-css-count]'), document.activeElement === t.$('[data-look-set="none"]'), JSON.stringify(file()) === before]).toEqual([false, false, true, true])
+    await place(t)
+    await finish(t)
+    expect(['look', 'css'].map((k) => k in file().cards[0])).toEqual([false, false])
+  })
+  it('받는 줄이 든 css는 카드가 기다려 고치기 창이 열리지 않는다', async () => {
+    write({ cards: [links('a', { css: { 'text-transform': 'uppercase' } })] })
+    const t = await open()
+    await begin(t)
+    await act(async () => t.$('[data-handle="a"]').focus())
+    await t.click('[data-fix]')
+    expect([!!t.$('dialog[open]'), t.$('.home-say').textContent]).toEqual([false, expect.stringContaining('확인을 기다리는 카드다')])
+  })
+  it('투명은 저절로 옆에 이름이 보이는 하나다. 적는 칸에 옮기지 않고, 색을 고르면 다시 찬다. 막대로는 5까지', async () => {
+    const { t } = await looked({ look: { background: '#112233' } })
+    const named = [...t.ui.container.querySelectorAll('.look-edit fieldset:nth-of-type(2) .cpick__one')].map((e: Any) => e.textContent).filter(Boolean)
+    expect([named, text(t).split('투명').length - 1, range(t).min]).toEqual([['저절로', '투명'], 1, '5'])
+    await act(async () => void fireEvent.change(range(t), { target: { value: '0' } }))
+    expect(range(t).value).toBe('5')
+    await t.click('.look-edit [aria-label="투명"]')
+    expect([(t.$('.look-edit .cpick [type=text]') as HTMLInputElement).value, range(t).disabled]).toEqual(['', true])
+    await t.click('.look-edit [aria-label="흰색"]')
+    await place(t)
+    await finish(t)
+    expect(file().cards[0].look).toEqual({ background: '#ffffff' })
+  })
+  it('파일에 적힌 5보다 작은 진하기는 그대로 보이고, 창을 열고 이름만 바꿔도 바뀌지 않는다. 뺀 값이 있어도 저장된다', async () => {
+    const look = { background: '#112233', opacity: 3, later: 1 }
+    const { t } = await looked({ look })
+    expect([range(t).value, range(t).min]).toEqual(['3', '3'])
+    await act(async () => void fireEvent.change(t.$('[aria-label="카드 이름"]'), { target: { value: '여름 화단' } }))
+    await place(t)
+    await finish(t)
+    expect([file().cards[0].title, file().cards[0].look]).toEqual(['여름 화단', look])
+  })
+  it('고른 벌의 견본은 고른 색을 따라가고, 직접 고친 뒤에는 마지막에 고른 색이다', async () => {
+    const { t } = await looked()
+    const thumb = () => (t.$('[data-look-set="tint"]').parentElement!.querySelector('.look-sets__thumb') as HTMLElement).style.backgroundColor
+    await t.click('[data-look-set="tint"]')
+    const first = thumb()
+    await act(async () => void fireEvent.click(t.ui.container.querySelectorAll('[data-look-tones] button')[2]))
+    const third = thumb()
+    await act(async () => void fireEvent.change(range(t), { target: { value: '60' } }))
+    expect([first !== third, thumb()]).toEqual([true, third])
+  })
+  it('더하기 창을 닫았다 다시 열면 꾸밈이 접혀 있고, 다시 펴면 그림 목록을 새로 읽는다. 닫힌 동안에는 읽지 않는다', async () => {
+    const t = await open()
+    await begin(t)
+    const lists = () => asked.filter((u) => u.startsWith('/api/card-images')).length
+    await t.click('[data-add]')
+    await t.click('dialog[open] input[value="heading"]')
+    await unfold(t)
+    await t.click('.look-edit input[value="file"]')
+    const one = lists()
+    await press(t, '닫기')
+    expect([!!t.$('dialog[open]'), lists()]).toEqual([false, one])
+    await t.click('[data-add]')
+    expect([(t.$('[data-look-edit]') as HTMLDetailsElement).open, !!t.$('.look-edit'), lists()]).toEqual([false, false, one])
+    await unfold(t)
+    expect([one, lists()]).toEqual([1, 2])
+  })
+  it('카드의 도구가 사라진 뒤에 크기 재기가 한 번 더 불려도 오류가 없다', async () => {
+    const calls: (() => void)[] = []
+    G.ResizeObserver = G.window.ResizeObserver = class { constructor(f: () => void) { calls.push(f) } observe() {} disconnect() {} }
+    const t = await open()
+    await begin(t)
+    const from = calls.length
+    await t.pick('team')
+    expect(!!t.$('[data-menu]')).toBe(true)
+    await t.click('[data-cancel]')
+    expect([!!t.$('[data-menu]'), calls.length > from]).toEqual([false, true])
+    await act(async () => calls.slice(from).forEach((f) => f()))
   })
 })

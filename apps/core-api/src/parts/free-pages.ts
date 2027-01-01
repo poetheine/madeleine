@@ -5,6 +5,7 @@ import type { OpenPart, Part, ReadDoor, WriteDoor } from '@madeleine/gate'
 import { FREE_PAGE_ACTIONS, freePageStoreOf } from '../free-page-store.ts'
 import { freePageDenyReason, freePageWriteDenyReason, isFreePageAction, isFreePageCards, isFreePageCreate, isFreePageRoute, isFreePagesRoute, mountFreePages, myFreePagesDir } from '../free-pages.ts'
 import { ORIGINS } from '../gate/origin.ts'
+import { siteCardImages } from '../home/card-images.ts'
 
 export default {
   prefixes: ['/free-pages'],
@@ -30,7 +31,7 @@ export default {
         'POST /free-pages/:id/cards/:action': { ...pressed, shape: isFreePageCards },
         ...Object.fromEntries(FREE_PAGE_ACTIONS.map((a) => [`POST /free-pages/:id/${a}`, act])),
       },
-      mount: (road) => mountFreePages(road, { dirOf, own, store: freePageStoreOf(dirOf, writable, own, livePersona), livePersona, readLinks: readLinksOf(db), readKeywords: readKeywordsOf(db) }),
+      mount: (road) => mountFreePages(road, { dirOf, own, store: freePageStoreOf(dirOf, writable, own, livePersona), livePersona, readLinks: readLinksOf(db), readKeywords: readKeywordsOf(db), images: siteCardImages(site) }),
       homePages: dirOf,
     }
   },

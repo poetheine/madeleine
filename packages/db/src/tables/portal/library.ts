@@ -17,14 +17,14 @@ export const library = portal.table(
     finished: text('finished').notNull().default(''), // 2026 · 2026-05 · 2026-05-16 가운데 아는 만큼
     note: text('note').notNull().default(''), // 메모
     noteUrl: text('note_url').notNull().default(''), // 노트의 주소
-    labelIds: integer('label_ids').array().notNull().default([]), // 붙은 레이블 id (portal.labels)
+    labelIds: integer('label_ids').array().notNull().default([]), // 붙은 책 레이블 id (portal.labels), 붙인 차례대로. 살아 있는 첫째가 꽂을 선반
     situationIds: text('situation_ids').array().notNull().default([]), // 담긴 상황 id. 아직 쓰는 곳이 없고 화면의 칸이 아니다 (security-situations.md SI3)
     translator: text('translator').notNull().default(''), // 번역가. 여럿이면 쉼표로
     publisher: text('publisher').notNull().default(''), // 출판사
     exampleUrls: text('example_urls').array().notNull().default([]), // 예제 파일의 주소, 다섯까지. 서버는 읽지 않는다
     keywordIds: integer('keyword_ids').array().notNull().default([]), // 붙인 키워드 id, 스물까지. 아직 쓰는 곳이 없다
-    coverColor: text('cover_color').notNull().default(''), // 바탕색 '#rrggbb' 소문자. '' = 제목에서 저절로. 아직 쓰는 곳이 없다
-    inkColor: text('ink_color').notNull().default(''), // 글자색. '' = 바탕에 맞춰 저절로. 아직 쓰는 곳이 없다
+    coverColor: text('cover_color').notNull().default(''), // 바탕색 '#rrggbb' 소문자. '' = 제목에서 저절로
+    inkColor: text('ink_color').notNull().default(''), // 글자색. '' = 바탕에 맞춰 저절로. 바탕색과 함께만 적는다
     isbn: text('isbn').notNull().default(''), // 978 · 979로 시작하는 13자리. 화면의 칸이 아니다
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

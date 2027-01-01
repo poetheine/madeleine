@@ -31,14 +31,101 @@ The memo box always stays at the top left. Only its size can change.
 | Shortcut | Opens one saved link, one screen of the app, or one of [your pages](./pages.md) |
 | Heading | One line of text above a group of cards |
 | Document | One of your documents. For now it can be added only in the file |
+| Calendar | Today, the month and the next public holidays of South Korea. See [below](#the-calendar-card) |
+
+Any of them can have [a look of its own](#give-a-card-a-look).
 
 ## Show a list as a table
 
 When you add a data card, choose `목록` (list), `표` (table) or `세기` (count) under how it looks. For a card you already have, press `고치기` on the home, select the card and change it there. A table shows the same rows in columns.
 
-- **Up to five columns, with the first one.** Add, remove and move them with the buttons. A card of links also has a column for where each link goes. You do not add it, and it does not count.
+- **Up to five columns, with the first one.** Add, remove and move them with the buttons. A card of links also has a column for where each link goes. You do not add it, and it does not count, so a card of links can show six.
 - When the card is narrow, the last columns are hidden first. Their names appear at the bottom of the card after `넓히면` (if you widen it).
 - The card does not scroll. It shows as many rows as fit. Make it taller to see more.
+
+## The calendar card
+
+Press `카드 더하기`, and choose `달력` (calendar) under `날짜` (date). It shows today and the month. On a larger card, the next three public holidays follow.
+
+- `한 주의 첫날` (first day of the week): `일요일` (Sunday) or `월요일` (Monday).
+- `공휴일 보이기` (show public holidays): turn it off for a calendar without them.
+- **The public holidays are those of South Korea, for 2026 and 2027 only.** They are in a file that comes with the app, and the app does not ask any service for them. In another year the card says `2028년의 공휴일은 아직 없다` (no public holidays for 2028 yet).
+- A small card shows only the day. The month appears from 3 columns wide and 5 rows high.
+- It has no appointments. It does not read a calendar you keep somewhere else.
+
+In the file, it looks like this. Leave `week` out to start on Sunday, and `holidays` out to show them.
+
+```json
+{
+  "id": "calendar-7qk2mx",
+  "title": "Calendar",
+  "source": { "kind": "calendar", "week": "monday", "holidays": false }
+}
+```
+
+## Give a card a look
+
+Each card can have its own background, border and text colors.
+
+1. Press `고치기` on the home and open the card. When you add a new card, it is in the same window.
+2. Open `꾸밈` (look) and choose. The preview shows the card on a light screen and on a dark one.
+3. Press `이렇게 고치기` (change it like this), or the button that places a new card. Then press `끝내기` on the home to save.
+
+`준비된 꾸밈` (ready-made looks) has four sets with three colors each. They are a good place to start, and you can change any part of one:
+
+| Set | What it is |
+|---|---|
+| `물들임` (tinted) | one soft color |
+| `모눈종이` (grid paper) | small dots on near white |
+| `새벽` (dawn) | a dark gradient |
+| `색종이` (colored paper) | one strong color. It stays the same on a dark screen |
+
+| To change | Choose |
+|---|---|
+| `배경색` (background color) | A color, or `투명` (clear). `진하기` sets how strong it is |
+| `배경 이미지` (background image) | `그라디언트` (gradient), `SVG 코드` (SVG code) or `이미지 파일` (image file). `그림 가라앉히기` puts a thin layer over the picture, so that the text stays readable |
+| `테두리` (border) | How thick it is and its color, or none |
+| `제목의 색` (title color), `본문의 색` (text color) | `저절로` (automatic) picks a color that reads well on the background |
+| `어두운 화면에서` (on a dark screen) | `자동 조절` (adjust by itself) or `유지` (keep it as it is) |
+
+If the text is hard to read, the window says so and still lets you save. To take a look off, choose `꾸미지 않음` (no look). SVG code can be up to 8 KB and may hold only shapes and colors. Text, scripts and movement are not accepted.
+
+We have checked looks in Chromium, the base of Chrome and Edge. Safari and Firefox are not checked yet.
+
+### Use your own picture
+
+1. Make a folder named `card-images` in your [data folder](./your-data.md): `~/.madeleine/card-images`. The app does not make it for you.
+2. Put a picture right in it, not in a folder inside. JPG, PNG and WebP work, up to 3 MB and 4096 pixels on each side. Moving pictures do not.
+3. In `꾸밈`, choose `이미지 파일` and then the name of the picture. If you added it just now, press `목록 다시 읽기` (read the list again).
+
+**The picture stays on this computer.** The app shows it from that folder and does not send it anywhere. But **whoever sees your screen sees it too.** Think of that before you share a screen, or send a screenshot, with a photo behind a card.
+
+The app remembers the picture you chose, not only its name. If you put another picture in its place under the same name, the card shows only its color and [waits for you](#cards-that-wait-for-you) again.
+
+### A look in the file
+
+A card with a `look` inside `cards`. Write only what you want to change.
+
+```json
+{
+  "id": "links-4tq8vn",
+  "title": "Saved lately",
+  "source": { "kind": "table", "table": "portal.links", "order": ["-createdAt"], "row": { "text": "label" } },
+  "look": {
+    "background": "#0f3d3e",
+    "image": { "file": "harbor.jpg" },
+    "borderWidth": 0,
+    "title": "#ffffff",
+    "text": "#e6f1f0"
+  }
+}
+```
+
+- A color is `#` and six digits. For a picture, write only the name of the file, with the same capital and small letters. Addresses and paths are not accepted.
+- `css` in a card is checked but not drawn yet. A card with it waits, and cannot be accepted.
+- **If a card file comes from somebody else, look at the picture in the window of `확인할 카드` before you accept it.** A picture can hold words that look like part of the app.
+- To open the home with every look off, add `?plain` to the end of its address. New looks cannot be accepted there.
+- **Versions before this one cannot draw a card that has a look, or a calendar.** They show why in its place, and draw the rest of the home.
 
 ## Tick to-dos on a document card
 
@@ -105,7 +192,7 @@ Add `"show": "table"` to a card that shows a list. This one goes in `cards`.
 }
 ```
 
-`text` is the first column. The others are `label`, `counts` and `meta`, up to four together. Versions before this one leave such a card out and say why. The rest of the home is drawn.
+`text` is the first column. The others are `label`, `counts` and `meta`, up to four together. Versions from before tables leave such a card out and say why. The rest of the home is drawn.
 
 ### A shortcut to a page
 
@@ -143,10 +230,12 @@ It names the card and the field that are wrong, and the names you can use. The o
 
 The app notices when the file is changed outside of it. A new card shows at once, marked as not confirmed. One exception: on the home of a situation, a new card that reads something from outside that situation waits, and reads nothing until you accept it. If a card you had now **shows more data or opens another place**, the earlier version stays until you confirm.
 
+[A look](#give-a-card-a-look) changed in the file shows at once when it has only colors, a gradient and a border, and its text reads well on light and dark screens. Otherwise only the look waits: the card keeps its earlier look and shows its data as usual. A look with SVG code or a picture always waits.
+
 The mark does not go away by itself. Above the cards on the home there is a line named `확인할 카드` (cards to check). Press the name of a card there to see what changed.
 
 - **A new card:** if it is what you asked for, press `봤다` (seen). The mark goes away.
-- **A card waiting with its earlier look:** press `받아들이기` (accept) if the change is yours, or `앞 모습으로` (back to the earlier look) if you do not know it.
+- **A card waiting with its earlier look:** press `받아들이기` (accept) if the change is yours, or `앞 모습으로` (back to the earlier look) if you do not know it. If only the look waits, the button says `꾸밈 되돌리기` (undo the look), and the window draws both looks side by side.
 
 This is also where you see what changed when you let an agent edit your cards.
 

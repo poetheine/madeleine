@@ -17,7 +17,7 @@ import {
   hasStarted,
   isAppPersona,
   isMissingRelation,
-  LABELS_TRASH_PAGE,
+  labelTrashPage,
   labelUsage,
   listCues,
   listPersonaPrefs,
@@ -55,6 +55,7 @@ import { AGENT_BROWSER_REASON, KEY_HEADER, KEYLESS, LEFT_HEADER, TICKET_PATHS } 
 import { KEY_GATE, LOGIN, WANTS } from './gate/key-site.ts'
 import { DB_READ_ONLY, hostDenyReason, ORIGINS, readOnlyDenyReason, SITE, writeDenyReason } from './gate/origin.ts'
 import { strictDenyReason } from './gate/same-screen.ts'
+import { imageDoor, mountCardImages, myCardImagesDir, siteCardImages } from './home/card-images.ts'
 import { homeDenyReason, homeWritePlace, isHomeWrite, myHomeDir } from './home/gate.ts'
 import { keyPart, noKeyBody } from './gate/key-routes.ts'
 import { homeLive, streamDoor } from './home/live.ts'
@@ -133,6 +134,8 @@ app.use('*', async (c, next) => {
 const myHome = () => myHomeDir(SITE, readEnv(process.env, 'HOME_DIR'))
 const homePlace = () => homeWritePlace(SITE, readEnv(process.env, 'HOME_DIR')) // 저장하는 자리는 더 좁다 (home/gate.ts)
 myHome() // 잘못 적은 값(상대 경로)이면 뜨지 않게
+myCardImagesDir(SITE, readEnv(process.env, 'CARD_IMAGES_DIR'))
+const cardPictures = siteCardImages(SITE)
 // 홈 카드 저장(#57 조각 3, POST /api/home/<페르소나>/<동작> — home/gate.ts isHomeWrite의 정확한 길 모양만)은 DB에 쓰지 않는다 → DB 읽기 전용 막이 대신
 // 엄한 판정 + 저장하는 자리(개발 사이트는 MADELEINE_HOME_DIR를 따로 줄 때만, MADELEINE_DB_WRITE로 열리지 않음 — security-home-cards.md HC1 ~ HC3). 길 안에서 한 번 더
 const homeWrite: WriteDoor = { kind: 'pressed', shape: isHomeWrite, deny: ({ secFetchSite, origin }) => homeDenyReason(homePlace(), secFetchSite, origin, ORIGINS), team: 'HOME_DIR' }
@@ -157,13 +160,15 @@ const PART_SITE: PartSite = Object.freeze({
 })
 
 const COMMON: Part = {
-  prefixes: ['/pages', '/home', '/data', '/cues', '/portal', '/nutrition', '/trash'],
+  prefixes: ['/pages', '/home', '/card-images', '/data', '/cues', '/portal', '/nutrition', '/trash'],
   env: COMMON_ENV,
   open: () => ({
     routes: {
       'GET /pages': READ,
       'GET /home/stream': streamDoor,
       'POST /home/:persona/:action': homeWrite,
+      'GET /card-images': imageDoor,
+      'GET /card-images/:print': imageDoor,
       'GET /data/:table/single': READ,
       'GET /data/portal.labels/usage': READ,
       'POST /data/portal.labels/order': WRITE,
@@ -193,8 +198,9 @@ const COMMON: Part = {
 function mountCommon(road: Road) {
   // ── 페이지 스키마 · 데이터 (부모 페르소나부터, spec-parent-data.md 6절) ──
   // GET /pages와 페이지 스키마 읽기는 pages.ts
-  mountPages(road, myHome, readLinksOf(db), readKeywordsOf(db), situationDraws)
-  mountHome(road, { placeOf: homePlace, origins: ORIGINS, readLinks: readLinksOf(db), personas: personasNow, situations: situationsNow, draws: situationDraws })
+  mountPages(road, myHome, readLinksOf(db), readKeywordsOf(db), situationDraws, cardPictures)
+  mountHome(road, { placeOf: homePlace, origins: ORIGINS, readLinks: readLinksOf(db), personas: personasNow, situations: situationsNow, draws: situationDraws, images: cardPictures })
+  mountCardImages(road, cardPictures)
   live.mount(road)
 
   road.get('/data/:table/single', async (c) => c.json(await singleRow(db, c.req.param('table'))))
@@ -265,7 +271,7 @@ function mountCommon(road: Road) {
   // ── 휴지통 (앱마다 — docs/plan/plan-route-rule.md 5-6절). 지운 줄은 각 표에 그대로 있고 deleted_at만 적힌다 ──
   // 줄마다 app = 그 줄이 보이는 앱 (표 → 앱은 packages/db tables/index.ts TABLE_APPS, '*' = 공통 표 — 모든 앱). 거르기는 화면이 지금 주소의 앱으로
   // 줄마다 그 표를 그리는 페이지 스키마(제목 · 칸)를 붙여 보낸다: 휴지통 화면은 표 이름을 몰라도 줄을 보여 줄 수 있다
-  // 레이블(portal.labels)은 페이지 스키마가 없어 코드로 짠 모양(LABELS_TRASH_PAGE)을 붙이고, 어느 페르소나에서나 보이게 (docs/plan/plan-labels.md 6절 5)
+  // 레이블(portal.labels)은 페이지 스키마가 없어 코드로 짠 모양(labelTrashPage)을 붙이고, 어느 페르소나에서나 보이게 (docs/plan/plan-labels.md 6절 5)
   // 묶음이 보태는 줄(받은 것)은 그 묶음이 따로 읽고, 누구에게 줄지도 그 묶음이 본다 (@madeleine/gate OpenPart.trash)
   road.get('/trash', async (c) => {
     const { pages } = pagesNow()
@@ -273,7 +279,7 @@ function mountCommon(road: Road) {
     const everyone = [...new Set(pages.map((p) => p.persona))]
     const listed = items.map(({ table, row }) => {
       const app = appOfTable(table) ?? '*'
-      if (table === 'portal.labels') return { table, row, page: LABELS_TRASH_PAGE, personas: everyone, app }
+      if (table === 'portal.labels') return { table, row, page: labelTrashPage(row), personas: everyone, app }
       const page = pages.find((p) => p.source.table === table && p.view !== 'form')
       return { table, row, page: page ?? null, personas: [...new Set(pages.filter((p) => p.source.table === table).map((p) => p.persona))], app }
     })

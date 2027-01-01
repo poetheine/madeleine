@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { LoginNo } from '@/entities/login'
 import { Button } from '@madeleine/foundry/ui'
 
-// 비밀번호 칸 하나 또는 둘. 친 글은 화면의 상태에 두지 않는다 — 보낼 때 꺼내고, 답을 받으면 비운다 (security-login.md LG14 · LG16)
+// 비밀번호 칸: 지금 것 · 새것 · 새것 한 번 더. 두 새것이 다르면 보내지 않는다. 친 글은 화면의 상태에 두지 않는다 — 보낼 때 꺼내고, 답을 받으면 비운다 (security-login.md LG14 · LG16)
 export function PasswordForm({ old, fresh, go, doing, danger, busy, onGo, onAskOld, onCancel, children }: {
   old: boolean // 지금 비밀번호를 묻는다
   fresh: boolean // 새 비밀번호를 받는다
@@ -19,8 +19,9 @@ export function PasswordForm({ old, fresh, go, doing, danger, busy, onGo, onAskO
   const form = useRef<HTMLFormElement>(null)
   const was = useRef<HTMLInputElement>(null)
   const next = useRef<HTMLInputElement>(null)
+  const twice = useRef<HTMLInputElement>(null)
   const [seen, setSeen] = useState(false)
-  const [said, setSaid] = useState<{ text: string; at: 'old' | 'fresh' | 'go' } | null>(null)
+  const [said, setSaid] = useState<{ text: string; at: 'old' | 'fresh' | 'again' | 'go' } | null>(null)
   const [wait, setWait] = useState(0)
   const mounted = useRef(false)
   useEffect(() => {
@@ -48,6 +49,8 @@ export function PasswordForm({ old, fresh, go, doing, danger, busy, onGo, onAskO
     setSeen(false)
     if (old && !a) return setSaid({ text: '지금 비밀번호를 칩니다.', at: 'old' }), was.current?.focus()
     if (fresh && !b) return setSaid({ text: '새 비밀번호를 칩니다.', at: 'fresh' }), next.current?.focus()
+    const c = twice.current?.value
+    if (fresh && c !== b) return setSaid({ text: c ? '두 비밀번호가 다릅니다. 다시 칩니다.' : '새 비밀번호를 한 번 더 칩니다.', at: 'again' }), twice.current?.focus()
     setSaid(null)
     try {
       await onGo(a, b)
@@ -71,10 +74,10 @@ export function PasswordForm({ old, fresh, go, doing, danger, busy, onGo, onAskO
       }
     }
   }
-  const field = (which: 'old' | 'fresh', label: string) => (
+  const field = (which: 'old' | 'fresh' | 'again', label: string) => (
     <div className="login__field">
       <label htmlFor={`${id}-${which}`}>{label}</label>
-      <input ref={which === 'old' ? was : next} id={`${id}-${which}`} type={seen ? 'text' : 'password'} autoComplete={which === 'old' ? 'current-password' : 'new-password'} autoCapitalize="off" spellCheck={false} aria-invalid={said?.at === which || undefined} aria-describedby={`${id}-said`} />
+      <input ref={{ old: was, fresh: next, again: twice }[which]} id={`${id}-${which}`} type={seen ? 'text' : 'password'} autoComplete={which === 'old' ? 'current-password' : 'new-password'} autoCapitalize="off" spellCheck={false} aria-invalid={said?.at === which || undefined} aria-describedby={`${id}-said`} />
     </div>
   )
   return (
@@ -82,15 +85,16 @@ export function PasswordForm({ old, fresh, go, doing, danger, busy, onGo, onAskO
       <input className="login__who" type="text" autoComplete="username" value="madeleine" readOnly tabIndex={-1} aria-hidden="true" />
       {old && field('old', '지금 비밀번호')}
       {fresh && field('fresh', '새 비밀번호 (10자 이상)')}
+      {fresh && field('again', '새 비밀번호 한 번 더')}
+      <p id={`${id}-said`} className="login__bad" role="alert">
+        {said?.text}
+      </p>
       {children}
       <div className="login__acts">
         <Button label={busy ? doing : go} kind={danger ? 'danger' : 'primary'} submit disabled={busy || wait > 0} />
         {(old || fresh) && <Button label={seen ? '비밀번호 가리기' : '비밀번호 보기'} kind="ghost" onClick={() => setSeen(!seen)} />}
         {onCancel && <Button label="취소" disabled={busy} onClick={onCancel} />}
       </div>
-      <p id={`${id}-said`} className="login__bad" role="alert">
-        {said?.text}
-      </p>
       {wait > 0 && <p className="login__note">{wait >= 60 ? `${Math.floor(wait / 60)}분 ${wait % 60}초` : `${wait}초`} 남았습니다. 들어와 있는 브라우저는 그대로 쓸 수 있습니다.</p>}
     </form>
   )

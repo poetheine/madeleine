@@ -126,7 +126,7 @@ export function BooksPage() {
                         {p.name === 'given' && ` (${data.from ? `${GIVEN_FROM[data.from]} · ` : ''}새 파일을 만들지 않는다)`} ·{' '}
                       </span>
                     ))}
-                    매니페스트: DB <code>{data.source}</code>의 사본
+                    글 목록은 파일에서 들여온 사본이다
                   </p>
                   <ExampleButton closed={data.closed} there={data.example} />
                   <FileGuide list={data} />

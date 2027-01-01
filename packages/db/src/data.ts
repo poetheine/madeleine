@@ -16,7 +16,7 @@ import type { Exec } from './client.ts'
 import { EditError } from './edit-error.ts'
 import { TABLE_RULES, uniqueViolation } from './keywords.ts'
 import { HOLDING_TABLES, mustBeOpen, parseSituationIds, type SituationStates } from './situation-into.ts'
-import { CODE_FIELDS, isMissingRelation, labelClash, LABEL_NAME_MAX } from './labels.ts'
+import { CODE_FIELDS, isMissingRelation, isWordLabel, labelClash, LABEL_NAME_MAX } from './labels.ts'
 import { keywordOf, keywordRefId } from './home-pure.ts'
 import { filterWhere, LABEL_FIELD, lensWhere, parseFilters, type LabelLook } from './row-filter.ts'
 import { keywords } from './tables/portal/keywords.ts'
@@ -153,13 +153,13 @@ async function liveWhere(db: Exec, table: string, { filter: raw = [], today, len
   const seen = lensWhere(table, lens)
   let look: LabelLook | undefined
   if (filters.some((f) => f.is === 'label' || (f.is === 'empty' && f.field === LABEL_FIELD))) {
-    const all = await db
-      .select({ id: labels.id, name: labels.name, nameKey: labels.nameKey, deletedAt: labels.deletedAt })
-      .from(labels)
-      .catch((e: unknown) => {
-        if (isMissingRelation(e)) return [] // 마이그레이션 전
-        throw e
-      })
+    const read = (where?: SQL) => db.select({ id: labels.id, name: labels.name, nameKey: labels.nameKey, deletedAt: labels.deletedAt }).from(labels).where(where)
+    const missing = <T>(then: () => T) => (e: unknown) => {
+      if (isMissingRelation(e)) return then() // 마이그레이션 전
+      throw e
+    }
+    // 책 레이블은 보지 않는다. 쓰는 곳의 칸이 아직 없으면 온 레이블, 표가 없으면 빈 목록
+    const all = await read(isWordLabel).catch(missing(() => read().catch(missing(() => []))))
     look = { find: labelFinder(all), alive: all.filter((l) => !l.deletedAt).map((l) => l.id) }
   }
   const where = filterWhere(columns, filters, today, look)

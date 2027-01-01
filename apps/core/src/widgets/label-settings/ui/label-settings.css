@@ -8,7 +8,10 @@
 
 .ls-sec { min-width: 0; }
 .ls-sec__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.ls-sec__head h3 { margin: 0; font-size: var(--font-md); }
+.ls-sec > h3 { margin: 0 0 var(--space-3); font-size: var(--font-md); }
+.ls-sec__head h4 { margin: 0; font-size: var(--font-sm); }
+.ls-group + .ls-group { margin-top: var(--space-6); }
+.ls-group { scroll-margin-top: calc(var(--app-top) + var(--space-3)); }
 .ls-sec__note { margin: var(--space-2) 0; color: var(--muted); font-size: var(--font-xs); }
 .ls-status { min-height: 1.5em; margin: 0 0 var(--space-2); font-size: var(--font-xs); }
 .ls-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }

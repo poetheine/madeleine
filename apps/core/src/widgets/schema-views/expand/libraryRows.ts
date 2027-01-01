@@ -19,11 +19,19 @@ export type Book = {
   note: string
   noteUrl: string
   exampleUrls: string[]
+  coverColor: string // '#rrggbb'. '' = 저절로
+  inkColor: string // 바탕색을 고른 책에만 있다
   isbn: string // 화면의 칸이 아니다. 책 정보의 조각이 고친다
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 const num = (v: unknown) => (typeof v === 'number' ? v : null)
+
+// 화면의 스타일에 들어가는 값이라 꼴이 다르면 저절로의 색으로 본다. 글자색은 함께 고른 바탕 위에서만 뜻이 있다
+export function colorsIn(r: Record<string, unknown>): Pick<Book, 'coverColor' | 'inkColor'> {
+  const [coverColor, inkColor] = [r.coverColor, r.inkColor].map((v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/.test(v) ? v : ''))
+  return { coverColor, inkColor: coverColor && inkColor }
+}
 
 export const toBook = (r: Row, labelIds: number[]): Book => ({
   id: r.id,
@@ -40,6 +48,7 @@ export const toBook = (r: Row, labelIds: number[]): Book => ({
   note: str(r.note),
   noteUrl: str(r.noteUrl),
   exampleUrls: Array.isArray(r.exampleUrls) ? r.exampleUrls.filter((u) => typeof u === 'string') : [],
+  ...colorsIn(r),
   isbn: str(r.isbn),
 })
 

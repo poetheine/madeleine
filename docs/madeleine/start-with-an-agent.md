@@ -53,9 +53,10 @@ The originals are in `.agents/` and are not tied to the tool of one company. `.c
 - It changes only the one thing you asked for, copies a card file before editing it, and tells you how to undo it.
 - It asks before deleting, hiding, overwriting, changing several things at once, installing, or sending anything outside.
 - It does not open the database folder.
-- It reads your documents and memos only when you ask.
+- It reads your documents only when you ask.
+- It has no way to read or write your memos. If it needs one, paste the text into the conversation.
 
-**These are requests to the agent, not a lock.** For Claude Code there is also a setting that stops its file tools from opening the database folder in `~/.madeleine`. Scripts and some terminal commands can still reach it, and it does not cover a data folder you moved elsewhere. [Back up](./your-data.md#back-up) before you hand over something important.
+**These are requests to the agent, not a lock.** For Claude Code there is also a setting that stops its file tools from opening the database folder in `~/.madeleine`, and from reading the pictures in `card-images`. Scripts and some terminal commands can still reach it, and it does not cover a data folder you moved elsewhere. [Back up](./your-data.md#back-up) before you hand over something important.
 
 ## Good to know
 

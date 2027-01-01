@@ -1,11 +1,12 @@
 // GET /api/pages — 페이지 스키마와 페르소나 홈 (spec-parent-data.md 6절 · docs/plan/plan-persona-home.md 13-3절).
 // 홈에는 저장소 밖의 내 카드 파일을 겹친다 (plan-persona-home-next.md 새 3). 이 길은 읽기만 한다 — 폴더도 파일도 만들지 않는다
-import { borrowedPages, countRows, drawablePages, loadPages, NO_DRAWS, withGoes, withKeywords, withMyCards, type Exec, type ReadKeywords, type ReadLinks, type SituationDraws } from '@madeleine/db'
+import { borrowedPages, countRows, drawablePages, loadPages, NO_DRAWS, withGoes, withKeywords, withMyPictures, type Exec, type ReadKeywords, type ReadLinks, type SituationDraws } from '@madeleine/db'
 import type { Road } from '@madeleine/gate'
 import { myPersonaHome } from '../../../schemas/my-persona-home.ts'
 import { isMyPersonaId } from '../../../schemas/my-persona-schema.ts'
 import { looksLikeSituation } from '../../../schemas/situation-schema.ts'
 import { situationHome } from '../../../schemas/situation-home.ts'
+import { NO_IMAGES, type CardImages } from './home/card-images.ts'
 
 export { myHomeDir } from './home/gate.ts'
 
@@ -24,7 +25,7 @@ export function pagesNow() {
 // 사용자가 만든 페르소나의 id도 같다 (이슈 #21): 꼴만 보고 기본 홈에 카드 파일을 겹친다. 있는지 없는지에 따라 답이 달라지지 않고, persona를 안 적은 답에는 없다 (docs/security/security-persona-create.md PC12)
 // 상황에는 drawable도 준다: 페르소나에서 끌어올 수 있는 화면의 선언(칸의 이름과 종류). 자료의 줄은 어디에도 없다 — 카드를 고른 뒤에 화면이 읽는다
 // dirOf는 요청마다 부른다 — 켠 뒤에 만든 폴더 · 바꾼 링크도 사용자의 폴더와 견주게
-export function mountPages(app: Road, dirOf: () => string | null, readLinks: ReadLinks = async () => [], readKeywords: ReadKeywords = async () => [], draws: SituationDraws = NO_DRAWS) {
+export function mountPages(app: Road, dirOf: () => string | null, readLinks: ReadLinks = async () => [], readKeywords: ReadKeywords = async () => [], draws: SituationDraws = NO_DRAWS, images: Pick<CardImages, 'look'> = NO_IMAGES) {
   app.get('/pages', async (c) => {
     const persona = c.req.query('persona')
     const { pages, homes, errors } = pagesNow()
@@ -32,7 +33,7 @@ export function mountPages(app: Road, dirOf: () => string | null, readLinks: Rea
     const situation = persona !== undefined && looksLikeSituation(persona)
     const dir = dirOf()
     const drawn = situation ? drawsOf(draws, persona) : undefined
-    const shown = (situation ? [situationHome(persona)] : persona !== undefined && isMyPersonaId(persona) ? [myPersonaHome(persona)] : mine(homes)).map((h) => withMyCards(h, pages, dir, drawn?.from))
+    const shown = await Promise.all((situation ? [situationHome(persona)] : persona !== undefined && isMyPersonaId(persona) ? [myPersonaHome(persona)] : mine(homes)).map((h) => withMyPictures(h, pages, dir, images.look, drawn?.from)))
     const borrowed = persona ? borrowedPages(persona, pages) : []
     const homesNow = await Promise.all(shown.map(async (my) => withKeywords(await withGoes(drawn?.unread ? { ...my.home, unread: true as const } : my.home, readLinks, my.goPrints), readKeywords)))
     return c.json({ pages: mine(pages), homes: homesNow, ...(borrowed.length ? { borrowed } : {}), ...(situation ? { drawable: drawablePages(pages) } : {}), errors })

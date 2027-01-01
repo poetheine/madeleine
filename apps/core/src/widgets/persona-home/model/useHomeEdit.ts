@@ -1,3 +1,4 @@
+import type { PrintImage } from '@schemas/card-look'
 import type { HomeCard, HomeView } from '@schemas/home-cards'
 import { useRef, useState } from 'react'
 import { answerHome, readHome, saveHome, undoHome, type Answer, type Reply, type Saved } from '../api/home'
@@ -139,9 +140,9 @@ export function useHomeEdit({ at, words, gone, view, sectionsOf, toCard, maxRows
         return '마지막 저장을 되돌렸다'
       }),
     // 카드 하나의 확인. seen = 그 카드의 글을 보인 때의 지문 — 새로 읽은 지문으로 바꿔 보내지 않는다 (V1). fresh = 다시 읽은 홈 (못 읽으면 null)
-    answer: (a: Answer, id: string, seen: string) =>
+    answer: (a: Answer, id: string, seen: string, pictures?: readonly PrintImage[]) =>
       run(async () => {
-        const r = await answerHome(at, a, seen, id)
+        const r = await answerHome(at, a, seen, id, pictures)
         const fresh = await reload()
         if (r.ok) saved(r.body)
         if (session && fresh) await rejoin(fresh, session)

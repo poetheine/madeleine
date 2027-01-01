@@ -5,12 +5,13 @@
 //   POST /api/free-pages { owner, label } → 201 · POST /api/free-pages/<id>/rename { seen, label } · /move { seen, before } · /delete { seen } · /restore { seen } → { id, seen, order, deleted? }. 파일에 쓰는 것은 free-page-store.ts
 // 터미널에 아무것도 남기지 않는다
 import { borrowedPages, EditError, HomeEditError, withGoes, withKeywords, type ReadKeywords, type ReadLinks } from '@madeleine/db'
-import { BAD_FOLDER, freePageCards, freePageFolder, freePagesDirOf, openFreePage, readFreePages } from '@madeleine/db/free-pages'
+import { BAD_FOLDER, freePageFolder, freePagePictures, freePagesDirOf, openFreePage, readFreePages } from '@madeleine/db/free-pages'
 import type { Ask, PartSite, Road } from '@madeleine/gate'
 import { freePageBoard } from '../../../schemas/free-page-schema.ts'
 import { isFreePageId, isPersonaId } from '../../../schemas/my-persona-schema.ts'
 import { FREE_PAGE_ACTIONS, FREE_PAGE_REASONS, type FreePageStore } from './free-page-store.ts'
 import { strictDenyReason } from './gate/same-screen.ts'
+import { NO_IMAGES, type CardImages } from './home/card-images.ts'
 import { HOME_ACTIONS } from './home/gate.ts'
 import { cardDesk, NoBoard } from './home/route.ts'
 import { dirProblem, WRITE_REASONS, type Io } from './home/store.ts'
@@ -37,8 +38,8 @@ export const NO_FREE_PAGE = '없는 페이지다'
 export const myFreePagesDir = (site: Pick<PartSite, 'id'>, raw: string | undefined, home?: string) => siteDir(site, raw, freePagesDirOf, home)
 
 // dirOf는 요청마다 부른다 — 켠 뒤에 만든 폴더 · 바꾼 링크도 사용자의 폴더와 견주게. own = 사용자의 정해진 폴더 (권한을 좁혀도 되는 자리)
-type Deps = { dirOf: () => string | null; own: boolean; store: FreePageStore; livePersona: (id: unknown) => boolean; readLinks: ReadLinks; readKeywords: ReadKeywords; io?: Io }
-export function mountFreePages(road: Road, { dirOf, own, store, livePersona, readLinks, readKeywords, io }: Deps) {
+type Deps = { dirOf: () => string | null; own: boolean; store: FreePageStore; livePersona: (id: unknown) => boolean; readLinks: ReadLinks; readKeywords: ReadKeywords; images?: Pick<CardImages, 'look'>; io?: Io }
+export function mountFreePages(road: Road, { dirOf, own, store, livePersona, readLinks, readKeywords, images = NO_IMAGES, io }: Deps) {
   road.get('/free-pages', (c) => {
     const asks = [...new URL(c.req.url).searchParams]
     const deleted = asks.length === 1 && asks[0].join('=') === 'deleted=1'
@@ -60,7 +61,7 @@ export function mountFreePages(road: Road, { dirOf, own, store, livePersona, rea
       const def = openFreePage(dir, c.req.param('id'))
       if (dir === null || !def || c.req.query('owner') !== def.owner || !livePersona(def.owner)) return c.json({ detail: NO_FREE_PAGE }, 404, NO_STORE)
       const { pages } = pagesNow()
-      const my = freePageCards(dir, def, pages)
+      const my = await freePagePictures(dir, def, pages, images.look)
       const home = await withKeywords(await withGoes(my.home, readLinks, my.goPrints), readKeywords)
       return c.json({ home, pages: pages.filter((p) => p.persona === def.owner), borrowed: borrowedPages(def.owner, pages) }, 200, NO_STORE)
     } catch {
@@ -69,7 +70,7 @@ export function mountFreePages(road: Road, { dirOf, own, store, livePersona, rea
   })
 
   // 카드의 저장. 판은 읽은 정의에서만 고른다: 요청의 id는 견주기만, 주인은 정의에서. 홈의 길(/api/home/<이름>)의 목록에는 더하지 않는다 (FP12)
-  const cards = cardDesk({ readLinks, log: () => undefined, ...(io && { io }) })
+  const cards = cardDesk({ readLinks, images, log: () => undefined, ...(io && { io }) })
   road.post('/free-pages/:id/cards/:action', (c) =>
     cards(c, () => {
       const open = () => {

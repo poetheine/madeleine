@@ -11,7 +11,8 @@ type Row = { id: string; posts?: number; stopped?: string }
 
 // 파일에서 다시 들이기: 책을 하나씩 차례로. 하나가 멈춰도 다음으로 가고, 책 목록 파일을 읽지 못해서면 거기서 끝낸다 (어느 책을 들여도 같은 까닭으로 멈춘다).
 // 결과는 목록을 다시 읽는 동안에도 남도록 부르는 화면이 들고 있는다. button = 머리의 것 · next = 책의 안내 안의 것 (들이고 나면 안내와 함께 사라지므로 초점을 결과로 옮긴다)
-export function useBringIn(books: Book[], onDone: () => void, closed?: string) {
+// onStart = 다시 들이기 시작했다. clear = 멈춘 까닭이 풀렸다 (고친 것을 파일에 적으며 함께 들였다)
+export function useBringIn(books: Book[], onDone: () => void, closed?: string, onStart?: () => void) {
   const { on } = useMock()
   const [rows, setRows] = useState<Row[] | null>(null)
   const [busy, setBusy] = useState(false)
@@ -25,6 +26,7 @@ export function useBringIn(books: Book[], onDone: () => void, closed?: string) {
   const list = books.filter((b) => b.manifest != null)
   const run = async () => {
     setBusy(true)
+    onStart?.()
     const done: Row[] = []
     setRows(done)
     for (const { id } of list) {
@@ -58,5 +60,5 @@ export function useBringIn(books: Book[], onDone: () => void, closed?: string) {
       {!busy && <Button label="닫기" size="sm" onClick={() => (setRows(null), again.current?.focus())} />}
     </section>
   )
-  return { button, next, result }
+  return { button, next, result, clear: () => setRows(null) }
 }

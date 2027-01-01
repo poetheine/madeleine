@@ -15,13 +15,14 @@ import { keyBlocked } from '@madeleine/foundry/api'
 
 // 출처 글 — 머리 오른쪽, 색 없이 글로 (plan-persona-home.md 3-2절 표)
 export const SOURCE_LABEL: Record<HomeSourceKind, string> = {
-  table: '이 PC의 표',
+  table: '이 PC의 자료',
   file: '이 PC의 파일',
   spec: '명세에만 — 표 없음', // 기획안의 "목업 — 표 없음"은 시안 글. 본 화면은 목업을 그리지 않아서 (정할 것 7 (가))
   external: '바깥 — 누를 때만',
   shortcut: '바로가기',
   heading: '구분 제목',
   document: '이 PC의 문서',
+  calendar: '달력',
 }
 
 // ── 확인 사본과 견준 표시 ── 어느 꼴이든 카드 맨 아래의 띠에, 글과 바탕색 함께. 누가 고쳤는지는 모르므로 말하지 않는다 (security-home-cards.md HC25)
@@ -41,7 +42,11 @@ export const placeOf = (go: HomeGo | HomePendingGo | undefined, screenName: Scre
   !go ? '' : go.kind === 'none' ? go.why : go.kind === 'screen' ? `이 앱 · ${screenName(go.to)}` : go.kind === 'app' ? `앱 · ${go.place}` : go.place
 export const isReceived = (go: HomeGo | HomePendingGo | undefined) => !!go && 'received' in go
 // 이름 · 갈 곳 · 표시를 한 줄로 (접근 이름)
-export const spoken = (c: HomeCard, screenName: ScreenName) => [c.title, placeOf(c.go, screenName), isReceived(c.go) && '받은 링크', markOf(c.check)?.text].filter(Boolean).join(', ')
+// 꾸밈에서 뺀 값의 까닭은 고치는 동안만 카드에 실려 온다 (HomeBoard). 있으면 띠가 한 줄 선다
+export const hasStrip = (c: HomeCard) => !!markOf(c.check) || !!c.lookProblems
+export const lookWhy = ({ lookProblems: why }: HomeCard) => (why ? `꾸밈에서 뺀 값 ${why.length} — ${why[0]}` : undefined)
+
+export const spoken = (c: HomeCard, screenName: ScreenName) => [c.title, placeOf(c.go, screenName), isReceived(c.go) && '받은 링크', markOf(c.check)?.text, lookWhy(c)].filter(Boolean).join(', ')
 
 const atText = (at: Date) => `${at.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}에 읽음`
 
@@ -63,6 +68,7 @@ export function CardFace({ c, h, icon = false, state, lens, screenName, goes = f
   const terms = useTerms()
   const shape = shapeOf(c)
   const mark = markOf(c.check)
+  const why = lookWhy(c)
   const keyword = renamedKeyword(c)
   const count = state?.status === 'ready' && (shape === 'rows' || shape === 'table') && state.count > 0 ? state.count : null
   const arrow = goes && (
@@ -120,16 +126,16 @@ export function CardFace({ c, h, icon = false, state, lens, screenName, goes = f
             키워드 <bdi>{keyword}</bdi>
           </p>
         )}
-        {own ? own.body : (shape !== 'shortcut' && shape !== 'heading') || c.problems ? <Body c={c} h={h} state={state} still={still} taken={(mark ? 16 : 8) + (keyword ? 16 : 0) + (lens ? 16 : 0)} /> : null}
+        {own ? own.body : (shape !== 'shortcut' && shape !== 'heading') || c.problems ? <Body c={c} h={h} state={state} still={still} taken={(hasStrip(c) ? 16 : 8) + (keyword ? 16 : 0) + (lens ? 16 : 0)} /> : null}
         {lens && (
           <p className="home-card__lens" data-lens>
             {lens}
           </p>
         )}
       </div>
-      {mark && (
-        <span className="home-card__mark" data-mark={mark.wait ? 'wait' : 'look'}>
-          {icon ? mark.short : mark.text}
+      {(mark || why) && (
+        <span className="home-card__mark" data-mark={mark?.wait ? 'wait' : 'look'} data-look-why={why && true}>
+          {icon ? (mark?.short ?? '꾸밈') : [mark?.text, why].filter(Boolean).join(' · ')}
         </span>
       )}
     </>

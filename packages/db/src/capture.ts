@@ -6,7 +6,7 @@ import { captureSealOf, captureUrl, planCapture } from './capture-plan.ts'
 import { canCapture, type CaptureLook, type CaptureUndone } from './capture-text.ts'
 import type { Exec, Tx } from './client.ts'
 import { EditError } from './edit-error.ts'
-import { checkLabelIds, labelRules, parseLabelIds } from './labels.ts'
+import { checkLabelIds, isWordLabel, labelRules, parseLabelIds } from './labels.ts'
 import { NO_SITUATIONS, type SituationStates } from './situation-into.ts'
 import { lastEditOf, logLink, setLink, setTrashed } from './link-log.ts'
 import { portalEdits } from './tables/portal/edits.ts'
@@ -33,7 +33,7 @@ async function read(db: Exec, text: string, into: Into, lock: boolean) {
   const address = captureUrl(text)
   const linkRows = address.ok ? db.select(pickLinks).from(links).where(eq(links.url, address.url)) : null
   const [link = null] = linkRows ? await (lock ? linkRows.for('update') : linkRows) : []
-  const all = db.select(pickLabels).from(labels)
+  const all = db.select(pickLabels).from(labels).where(isWordLabel)
   const known = !address.ok ? [] : await (lock ? all.for('share') : all)
   const plan = planCapture(text, link, known, openOf(into))
   return { link, known, plan, seal: captureSealOf(text, plan) }
@@ -60,7 +60,7 @@ export async function saveCapture(db: Exec, text: string, seal: string, into: In
         const values = await labelRules(tx, { name }, null).catch((e: unknown) => {
           throw e instanceof EditError && e.status === 409 ? new Changed() : e
         })
-        const [row] = await tx.insert(labels).values(values as typeof labels.$inferInsert).onConflictDoNothing({ target: labels.nameKey }).returning({ id: labels.id })
+        const [row] = await tx.insert(labels).values(values as typeof labels.$inferInsert).onConflictDoNothing({ target: [labels.scope, labels.nameKey] }).returning({ id: labels.id })
         if (!row) throw new Changed()
         await tx.insert(portalEdits).values({ table: 'portal.labels', rowId: row.id, field: '(new)', before: null, after: values })
         made.push(row.id)

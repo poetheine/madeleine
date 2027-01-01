@@ -1,0 +1,50 @@
+/* 꾸밈 창 (ui/LookEdit.tsx · ui/LookSides.tsx, docs/plan/plan-card-style.md 6절). 창의 나머지는 persona-home.css의 .home-make */
+.home-look > summary { padding: var(--space-3) 0; cursor: pointer; font-weight: 600; }
+.home-look > summary small { margin-left: var(--space-2); font-weight: 400; }
+.home-look > summary:focus-visible, .look-edit :is(textarea, select, input[type='range']):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.look-edit { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); }
+.look-edit > fieldset { width: 100%; box-sizing: border-box; align-items: flex-start; }
+.look-edit p, .look-edit ul { margin: 0; overflow-wrap: anywhere; }
+.look-edit ul { padding-left: var(--space-5); font-size: var(--font-xs); }
+.look-edit p.error { font-size: var(--font-xs); }
+.look-edit__range { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); width: 100%; }
+.look-edit__range input { flex: 1 1 100px; min-width: 0; height: var(--control-h-sm); margin: 0; accent-color: var(--accent); }
+.look-edit__range span { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
+.look-edit__file { display: flex; flex-direction: column; gap: var(--space-1); width: 100%; max-width: 100%; }
+.look-edit__file select { box-sizing: border-box; width: 100%; min-width: 0; height: var(--control-h-sm); }
+.look-edit__code { display: flex; flex-direction: column; gap: var(--space-1); width: 100%; }
+.look-edit__code textarea { box-sizing: border-box; width: 100%; padding: var(--space-2); border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--panel); color: var(--text); font-family: ui-monospace, monospace; font-size: var(--font-2xs); resize: vertical; }
+.look-edit__code textarea[aria-invalid] { border-color: var(--error); }
+
+.look-sets { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.look-sets label { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2); border: 2px solid transparent; border-radius: var(--radius-control); font-size: var(--font-xs); cursor: pointer; }
+.look-sets label:hover { background: var(--fill-hover); }
+.look-sets label:has(:checked) { border-color: var(--accent); }
+.look-sets label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.look-sets input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.look-tones { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.look-tones__dot { box-sizing: border-box; flex: none; width: 14px; height: 14px; margin-right: var(--space-1); border: 1px solid var(--line-strong); border-radius: 50%; forced-color-adjust: none; }
+.look-sets__thumb { box-sizing: border-box; display: grid; place-items: center start; width: 64px; height: 40px; padding: 0 var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); background-color: var(--panel); background-origin: border-box; color: var(--text); font-size: var(--font-md); font-style: normal; font-weight: 600; }
+
+@media (forced-colors: active) { .look-sets label:not(:has(:checked)) { border-color: Canvas; } }
+
+/* 미리 보기 둘 */
+.home-dialog:has(.look-sides) form { height: min(880px, 100dvh - 2 * var(--space-5) - 2px); }
+.look-sides { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; }
+.look-sides[data-beside] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.look-sides__low { grid-column: 1 / -1; }
+.look-sides figure { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.look-sides figcaption, .look-sides [data-reads] { margin: 0; color: var(--muted); font-size: var(--font-xs); font-variant-numeric: tabular-nums; }
+.look-sides__room { padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--bg); color: var(--text); overflow: hidden; }
+.look-sides__low { margin: 0; font-size: var(--font-xs); }
+.look-sides__low:empty { display: none; }
+
+/* 좁은 화면: 한 줄로 서고 미리 보기가 위로 온다. 아래의 칸을 고르는 동안에도 보이게 위에 붙는다 */
+@media (max-width: 720px) {
+  .home-dialog__body:has(.look-sides) { scroll-padding-top: calc(var(--look-sides-h, 0px) + var(--space-2)); }
+  .home-dialog .home-make { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-4); }
+  .home-dialog .home-make__side { display: contents; }
+  .home-make__side > :is(h4, p, .home-card--preview, .look-sides) { order: -1; }
+  .look-sides { position: sticky; top: 0; z-index: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); background: var(--panel); }
+  .look-sides__room { padding: var(--space-2); }
+}

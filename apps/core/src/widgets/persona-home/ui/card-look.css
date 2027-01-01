@@ -1,0 +1,67 @@
+/* 카드 꾸밈 (이슈 #264, docs/plan/plan-card-style.md 4절, docs/security/security-card-style.md CS13). 색은 model/look.ts가 카드에 --look-*로 싣는다.
+   세 층: 면(.home-card__face) · 글(.home-card__in) · 띠(.home-card__mark, 꾸밈이 닿지 않는다). 테두리를 면에 그려 굵어져도 글의 자리와 줄 수가 그대로다.
+   강제 색과 인쇄에서는 아래가 통째로 듣지 않아 꾸미지 않은 카드로 돌아간다 */
+.home-card__face { display: none; }
+@media screen and (forced-colors: none) {
+  /* 카드 상자: 원래 테두리의 자리를 안쪽 여백으로 남긴다. 클래스를 세 번 적은 까닭: 꼴과 상태마다의 테두리 · 바탕(persona-home.css)을 이기게 */
+  .home-card.home-card.home-card[data-look][data-shape] { border: 0; padding: 1px; background: none; }
+  .home-card[data-look] {
+    --own-text: var(--text); --own-muted: var(--muted); --own-line: var(--line); --own-error: var(--error); --own-accent: var(--accent); /* 꾸미지 않은 색. 제 바탕을 가진 것이 되찾아 쓴다 */
+    &[data-look-clear]:not([data-held]) { box-shadow: none; } /* 비치는 면 뒤로 그림자가 보이지 않게 */
+    > .home-size { color: var(--look-muted); }
+  }
+  .home-card__face { display: block; box-sizing: border-box; margin: -1px; pointer-events: none; border: var(--look-edge-w, 1px) solid var(--look-edge, var(--look-line)); border-radius: inherit; background-color: var(--look-back); background-image: var(--look-image, none); background-position: center; background-size: cover; background-repeat: no-repeat; background-origin: border-box; } /* 한 줄(background)로 적으면 막과 그림이 함께일 때 통째로 버려진다 */
+  .home-card[data-look-tile] > .home-card__face { background-position: 0 0; background-size: auto; background-repeat: repeat; } /* SVG에 적힌 크기 그대로 */
+  .home-card[data-look][data-picked] > .home-card__face { border: 2px solid var(--own-accent); }
+  .home-card[data-look][data-lift] > .home-card__face { border: 2px dashed var(--own-accent); }
+
+  /* 한 칸 아이콘과 구분 제목: 배경을 고른 때만 면이 선다. 구분 제목의 테두리는 밑줄로만 */
+  .home-card[data-look][data-icon-only]:not([data-look-face], [data-editing], [data-held], [data-marked], [data-preview]) > .home-card__face { display: none; }
+  .home-card.home-card.home-card[data-look][data-shape='heading']:not([data-held], [data-editing]:not([data-picked])) {
+    padding: 0 0 1px;
+    > .home-card__face { margin: 0 0 -1px; }
+  }
+  .home-card[data-look][data-shape='heading'] {
+    &:not([data-look-face], [data-held]) > .home-card__face { border-radius: 0; background: none; }
+    &:not([data-look-face], [data-held], [data-editing]) > .home-card__face { border-width: 0 0 var(--look-edge-w, 1px); }
+    &:not([data-look-face], [data-held])[data-editing] > .home-card__face { background: var(--home-under, var(--bg)); }
+    &:not([data-look-face], [data-held], [data-picked])[data-editing] > .home-card__face { border: 1px dashed var(--own-line); }
+  }
+  .home-card.home-card[data-look-face][data-shape='heading'] { border-radius: 12px; }
+  .home-card.home-card[data-look-face][data-shape='heading'] .home-card__head { align-items: center; padding-block: 0; padding-left: var(--space-4); }
+
+  /* 글: 공통 이름의 색을 이 카드의 것으로 바꿔, 속의 규칙은 그대로 듣는다 */
+  .home-card[data-look] > .home-card__in {
+    color-scheme: var(--look-side);
+    --text: var(--look-text); --muted: var(--look-muted); --line: var(--look-line); --error: var(--look-red); --accent: var(--look-link);
+    color: var(--text);
+    & .home-card__head { color: var(--look-title); }
+    & :focus-visible, & .cal__grid td:focus-visible > span { outline-color: var(--look-focus); }
+    /* 비치는 올림 · 눌림: 카드 바탕(--panel)에 섞은 색은 꾸민 면 위에서 얼룩이 된다 */
+    & :is(.cal__grid td:not([aria-current], [aria-selected='true']):hover > span, .now__line:hover, .now__tabs button:hover, .now__rest:hover) { background: var(--fill-hover-clear); }
+    & .now__line:active { background: var(--fill-press-clear); }
+    & :is(.turns__waits, .svcs__kinds) button:not(:hover, :active, [aria-pressed='true'], :disabled) { background: transparent; } /* 막대는 카드의 면에 선다 */
+    & .cal__grid td[aria-current] > span { color: var(--look-on); }
+    & .turns { --turn-review: var(--muted); }
+    & .svcs { --svcs-stop: var(--muted); }
+    /* 제 바탕을 가진 것은 제 글자색으로. 밝고 어두운 쪽은 color-scheme이 고른다 */
+    & :where(.btn:not([data-kind='ghost']), .btn[aria-pressed='true'], select, .turns-read[data-old], :is(.turns__waits, .svcs__kinds) button:is(:hover, :active, [aria-pressed='true'], :disabled), .cal__grid td[aria-selected='true']:not([aria-current]) > span, .rich-text__code, .rich-text__table th, .rich-text__mark, .rich-text__pre-wrap, .now-sheet) {
+      --text: var(--own-text); --muted: var(--own-muted); --line: var(--own-line); --error: var(--own-error); --accent: var(--own-accent);
+      color: var(--text);
+    }
+    & :is(.turns__waits, .svcs__kinds) button:disabled { color: var(--text-off); }
+    & .btn:is(:disabled, [aria-disabled='true']) { color: var(--text-off); }
+    & .btn[data-kind='primary'] { color: var(--on-accent); }
+    & .btn[data-kind='danger'] { color: var(--error); }
+    & .cal__grid td[data-red][aria-selected='true']:not([aria-current]) > span { color: var(--error); }
+    /* 코드의 글자색은 화면의 밝고 어두움을 따르고, 펼친 판은 카드 밖에 뜬다 → 화면 쪽으로 */
+    & :is(.rich-text__pre-wrap, .now-sheet) { color-scheme: light dark; --look-focus: var(--own-accent); }
+    /* 꾸밈이 닿지 않는 글 (CS13): 갈 곳 · "받은" · 까닭 · 오류. 본문색이 안 읽혀도 읽히는 색으로, 그런 색이 없으면 제 바탕을 깐다 */
+    & :is(.home-card__goes .home-card__place, .home-card__from small) { color: var(--look-safe); }
+  }
+  .home-card[data-look-back] > .home-card__in :is(.home-card__place, .home-card__from small, .home-card__goes small, .home-card__under small, .home-card__lens, .home-card__note, .home-card__cut, .home-card__error, .doc-note, .svcs__crash, [data-state='crashed']) {
+    --text: var(--own-text); --look-safe: var(--own-text); --error: var(--own-error); --accent: var(--own-accent);
+    background: var(--panel); color: var(--text);
+    &:is(.home-card__error, .doc-note, .svcs__crash, [data-state='crashed']) { color: var(--error); }
+  }
+}

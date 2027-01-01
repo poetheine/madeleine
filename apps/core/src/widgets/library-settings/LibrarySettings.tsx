@@ -50,6 +50,9 @@ export function LibrarySettings() {
           지은이와 출판사는 적어 둔 책에만 보인다. 무늬를 넣으면 제목만 보이는 책이 있다. 위의 책은 모두 지어낸 견본이고, 고른 것은 이 브라우저에만 남는다.
         </p>
       </fieldset>
+      <p>
+        선반의 이름과 색은 <a href="#book-labels">책 레이블</a>에서 고친다.
+      </p>
     </section>
   )
 }

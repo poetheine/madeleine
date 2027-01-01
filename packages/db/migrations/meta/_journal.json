@@ -169,6 +169,13 @@
       "when": 1798628842961,
       "tag": "0023_library_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798645310473,
+      "tag": "0024_label_scope",
+      "breakpoints": true
     }
   ]
 }

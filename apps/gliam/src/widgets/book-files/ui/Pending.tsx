@@ -10,7 +10,8 @@ import './book-files.css'
 // 화면에서 고친 것을 파일에 적기: 단추 → 칸마다 지금 값과 적을 값 → 확인. 버리기는 칸 하나씩이고 한 번 더 묻는다.
 // 적는 것은 본 것 전부다 — 서버가 본 것의 지문을 다시 셈해, 그사이 바뀌었으면 적지 않고 새로 보인다 (docs/security/security-first-book.md 10절)
 // 단추는 책의 안내 안에 서고(entities/book BookNotices) 보인 것은 그 아래에 선다. home = 안내가 사라져 돌아갈 단추가 없을 때 초점이 갈 곳
-export function useWriteBack(bookId: string, closed: string | undefined, onDone: () => void, home: RefObject<HTMLElement | null>) {
+// onWrote = 적고 들이기까지 끝났다. hush = 앞서 한 일의 말을 지운다 (파일에서 다시 들일 때)
+export function useWriteBack(bookId: string, closed: string | undefined, onDone: () => void, home: RefObject<HTMLElement | null>, onWrote?: () => void) {
   const { on } = useMock()
   const [seen, show] = useState<WritePreview | null>(null)
   const [round, setRound] = useState(0) // 새 미리 보기마다 줄을 새로 세운다 — 열려 있던 버리기 확인이 바뀐 값에 남지 않게
@@ -52,6 +53,7 @@ export function useWriteBack(bookId: string, closed: string | undefined, onDone:
     run(async () => {
       setWrote(await writeBook(bookId, seal))
       setSeen(null)
+      onWrote?.()
       onDone()
     })
   const drop = (cell: WriteCell) =>
@@ -126,7 +128,7 @@ export function useWriteBack(bookId: string, closed: string | undefined, onDone:
       )}
     </div>
   )
-  return { button, panel: shown }
+  return { button, panel: shown, hush: () => setSaid(null) }
 }
 
 const Done = ({ wrote }: { wrote: Wrote }) => (

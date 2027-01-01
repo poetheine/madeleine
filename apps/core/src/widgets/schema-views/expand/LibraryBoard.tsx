@@ -1,8 +1,7 @@
 import { LigandLayout, type FormData, type LigandNode, type RenderFieldMap } from '@madeleine/ligand'
 import type { ListMode, PageSchema } from '@schemas/page-schema'
 import { use, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
-import { Link } from 'react-router'
-import { filterSummary, LabelChips, labelIdsOf, labelsOfRow, type Label, type LabelFilter } from '@/entities/label'
+import { byPosition, filterSummary, LabelChips, labelIdsOf, type Label, type LabelFilter } from '@/entities/label'
 import { getRows, patchRow, type Row } from '@/entities/page-data'
 import { failedRead, stamp, useReachAgain, type FailedRead } from '@madeleine/foundry/api'
 import { useOwnPersona } from '@madeleine/foundry/persona'
@@ -17,9 +16,13 @@ import { Detail } from './DetailBar'
 import { FindBox } from './FindBox'
 import { useLabelFilter } from './labelFilter'
 import { LabelFilterRow } from './LabelFilterRow'
-import { booksIn, rowsOf } from './library/rows'
+import { BookLabels } from './library/BookLabels'
+import { booksIn, labelsInOrder, rowsOf, type Row as Shelf } from './library/rows'
+import { colorCells } from './library/BookColors'
+import { Cover } from './library/Faces'
+import { pairColors } from './library/look'
 import { SpineLegend, Spines } from './library/Spines'
-import { byTitle, CLOSED_LINK, exampleLinksOf, findBooks, metaText, noteLinkOf, stateText, toBook, type Book } from './libraryRows'
+import { byTitle, CLOSED_LINK, colorsIn, exampleLinksOf, findBooks, metaText, noteLinkOf, stateText, toBook, type Book } from './libraryRows'
 import { useRowList } from './useRowList'
 import './expand.css'
 
@@ -38,8 +41,8 @@ export function LibraryBoard({ page, cells, mode, onMessage }: Props) {
   const standing = mode === 'spines'
   const base = useId().replace(/:/g, '')
   const table = page.source.table
-  const settingsTo = `${useOwnPersona().base}/settings#labels`
-  const lf = useLabelFilter(true, null)
+  const settingsTo = `${useOwnPersona().base}/settings#book-labels`
+  const lf = useLabelFilter(true, null, 'books')
   const { shownLabels, filter, filtering, filterKey, fetchLabels, receive } = lf
   const [rows, setRows] = useState<Row[] | null>(null)
   const [loadError, setLoadError] = useState<FailedRead | null>(null)
@@ -64,14 +67,19 @@ export function LibraryBoard({ page, cells, mode, onMessage }: Props) {
   useReachAgain(!!loadError?.unreachable && !rows, load)
 
   const all = useMemo(() => byTitle((rows ?? []).map((r) => toBook(r, labelIdsOf(r.labelIds)))), [rows])
-  const labelsOf = (b: Book) => labelsOfRow(b.labelIds, shownLabels)
+  const labelsOf = (b: Book) => labelsInOrder(b.labelIds, shownLabels)
   const [q, setQ] = useState('')
   const finding = !!q.trim()
   const found = findBooks(q, all, labelsOf)
   const kept = filtering ? found.filter((b) => lf.keeps(b.labelIds)) : found
+  // 책장에서 누른 북엔드 (docs/plan/plan-bookshelf.md 16절): 그 레이블이 붙은 책이 어느 선반에 있든 밝다. 찾기 · 거르기와 함께면 모두 맞는 책만.
+  // 주소와 거르기 줄에는 남기지 않는다 — 위의 줄이 늘면 책장이 밀린다. 목록으로 바꾸거나 주소가 바뀌면 풀린다
+  const [pressed, setPressed] = useState<number | null>() // null = 아직 자리 없음
+  const lit = standing && (pressed === null || shownLabels.some((l) => l.id === pressed)) ? pressed : undefined
+  const wears = (b: Book) => (lit === null ? !labelsOf(b).length : b.labelIds.includes(lit!))
   // 책장에서는 선반에 선 차례로 다닌다. 맞지 않는 책은 서 있되 건너뛴다
   const shelves = useMemo(() => (standing ? rowsOf(all, shownLabels) : []), [standing, all, shownLabels])
-  const hits = new Set(kept.map((b) => b.id))
+  const hits = new Set((lit === undefined ? kept : kept.filter(wears)).map((b) => b.id))
   const visible = standing ? booksIn(shelves).filter((b) => hits.has(b.id)) : kept
 
   const list = useRowList({
@@ -88,7 +96,10 @@ export function LibraryBoard({ page, cells, mode, onMessage }: Props) {
     mocked: false,
     load,
     clearFind: () => setQ(''),
-    onAddress: lf.fromAddress,
+    onAddress: (search) => {
+      lf.fromAddress(search)
+      setPressed(undefined)
+    },
     onMessage,
   })
   const { openId, setOpenId, open, active, view, conv, setSaid, round, guard, toFirst } = list
@@ -97,6 +108,16 @@ export function LibraryBoard({ page, cells, mode, onMessage }: Props) {
     lf.setFilter(f)
     toFirst()
   }
+  useEffect(() => {
+    if (!standing) setPressed(undefined)
+  }, [standing])
+  // 누른 뒤의 Tab은 그 선반의 밝은 첫 책에 선다
+  const light = ({ label, books }: Shelf) => {
+    const id = label?.id ?? null
+    setPressed(id === lit ? undefined : id)
+    toFirst(books.find((b) => kept.includes(b))?.id)
+  }
+  const litName = lit === null ? '레이블이 없는 책' : `「${shownLabels.find((l) => l.id === lit)?.name}」 레이블이 붙은 책`
   const addBook = () => {
     // 책장에서는 폼에서 Esc를 누르면 초점이 이 단추로 온다. 다시 누르면 적던 폼으로
     if (standing && openId === 'new') return list.detailProps.asideRef.current?.querySelector<HTMLElement>('.row-editor input:not([type=checkbox])')?.focus()
@@ -105,8 +126,11 @@ export function LibraryBoard({ page, cells, mode, onMessage }: Props) {
       setOpenId('new')
     })
   }
-  // 새 책 폼: 레이블이 0개면 빈 고르기 칸을 그리지 않는다
-  const newCells = shownLabels.length ? cells : cells.filter((c) => c.key !== 'labelIds')
+  // 색은 선 책에서 고른다: 저절로의 색이 제목에서 나온다
+  const newCells = useMemo(() => cells.filter((c) => c.key !== 'coverColor' && c.key !== 'inkColor'), [cells])
+  // 고치기 안에서 만들거나 되살린 책 레이블
+  const addLabel = (l: Label) => receive(byPosition([...lf.labels.filter((x) => x.id !== l.id), l]))
+  const pickLabels: RenderFieldMap = { labelIds: ({ value, onChange }) => <BookLabels value={value as string[]} labels={shownLabels} onChange={onChange} onAdded={addLabel} /> }
 
   if (loadError && !rows)
     return (
@@ -119,9 +143,9 @@ export function LibraryBoard({ page, cells, mode, onMessage }: Props) {
   // 고른 책의 몸 · 새 책의 폼: 두 보기의 오른쪽 칸이 같은 것을 쓴다
   const detail =
     openId === 'new' ? (
-      <RowEditor key={`new-${round}`} page={page} cells={newCells} row={null} defaults={NEW_BOOK} mocked={false} title="새 책" size="sm" foot={EXAMPLE_NOTE} onDone={(m) => void list.added(m)} onDirty={(d) => guard.mark('new', d)} />
+      <RowEditor key={`new-${round}`} page={page} cells={newCells} row={null} defaults={NEW_BOOK} mocked={false} title="새 책" size="sm" foot={EXAMPLE_NOTE} renderField={pickLabels} onDone={(m) => void list.added(m)} onDirty={(d) => guard.mark('new', d)} />
     ) : open && openRaw ? (
-      <BookDetail key={`${open.id}-${round}`} id={`${base}-detail`} book={open} raw={openRaw} table={table} cells={cells} guard={guard} labels={shownLabels} settingsTo={settingsTo} onChanged={list.changed} />
+      <BookDetail key={`${open.id}-${round}`} id={`${base}-detail`} book={open} raw={openRaw} table={table} cells={cells} guard={guard} labels={shownLabels} pickLabels={pickLabels} onChanged={list.changed} />
     ) : null
   const empty = (
     <div className="kb-empty">
@@ -137,18 +161,23 @@ export function LibraryBoard({ page, cells, mode, onMessage }: Props) {
       e.preventDefault()
       const [first] = list.ids
       if (first !== undefined) list.moveTo(first, undefined, () => list.focusList(first))
-    } else if (e.key === 'Escape' && openId === null) {
+    } else if (e.key === 'Escape' && openId === null && q) {
       e.preventDefault()
       setQ('')
       toFirst()
     }
   }
 
-  // 책장에서의 Esc: 왼쪽 어디서든 펼친 책이나 새 책의 폼을 접는다. 오른쪽 칸에서는 목록처럼 먼저 책으로 돌아온다 (Detail)
+  // 책장에서의 Esc: 왼쪽 어디서든 펼친 책이나 새 책의 폼을 접고, 접을 것이 없으면 눌린 북엔드를 푼다. 북엔드 위에서는 북엔드를 먼저.
+  // 오른쪽 칸에서는 목록처럼 먼저 책으로 돌아온다 (Detail)
   const onBoardKey = (e: KeyboardEvent) => {
-    if (!standing || openId === null || e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.isComposing || (e.target as Element).closest('.kb-detail')) return
+    if (!standing || e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.isComposing || (e.target as Element).closest('.kb-detail')) return
+    const release = lit !== undefined && (openId === null || !!(e.target as Element).closest('.bs-end'))
+    if (!release && openId === null) return
     e.preventDefault()
-    list.detailProps.onClose()
+    if (!release) return list.detailProps.onClose()
+    setPressed(undefined)
+    toFirst(active)
   }
 
   return (
@@ -187,9 +216,12 @@ export function LibraryBoard({ page, cells, mode, onMessage }: Props) {
           ) : standing ? (
             <>
               <SpineLegend books={all} />
-              <Spines base={base} rows={shelves} hits={hits} marked={finding || filtering} openId={typeof openId === 'number' ? openId : null} stop={active} onPick={list.clickRow} onMove={(id, then) => list.moveTo(id, undefined, then)} />
+              <Spines base={base} rows={shelves} hits={hits} marked={finding || filtering || lit !== undefined} openId={typeof openId === 'number' ? openId : null} stop={active} lit={lit} onPick={list.clickRow} onLight={light} onMove={(id, then) => list.moveTo(id, undefined, then)} />
+              <p className="bs-hint bs-lit" role="status">
+                {lit !== undefined && `${litName} ${all.filter(wears).length}권${finding || filtering ? ` 가운데 찾은 것 ${hits.size}권` : ''}`}
+              </p>
               <p id={`${base}-keys`} className="bs-hint">
-                화살표로 책을 옮기고 Enter로 책 정보를 여닫는다. 레이블이 여럿인 책은 그 가운데 책이 가장 많은 선반에 선다.
+                화살표로 책을 옮기고 Enter로 책 정보를 여닫는다. 레이블이 여럿인 책은 첫 레이블의 선반에 선다. 북엔드를 누르면 그 레이블이 붙은 책이 모두 밝아지고, 다시 누르거나 Esc로 푼다.
               </p>
             </>
           ) : (
@@ -291,11 +323,11 @@ type DetailProps = {
   cells: ResolvedCell[]
   guard: LeaveGuard
   labels: Label[] // 살아 있는 레이블, 설정의 차례
-  settingsTo: string
+  pickLabels: RenderFieldMap // 고치기의 책 레이블 칸
   onChanged: (m: string) => Promise<void>
 }
 
-function BookDetail({ id, book, raw, table, cells: given, guard, labels, settingsTo, onChanged }: DetailProps) {
+function BookDetail({ id, book, raw, table, cells: given, guard, labels, pickLabels, onChanged }: DetailProps) {
   const root = useRef<HTMLDivElement>(null)
   const Piece = use(BookPieceContext)
   const cells = useMemo(() => longAddress(given), [given])
@@ -308,17 +340,14 @@ function BookDetail({ id, book, raw, table, cells: given, guard, labels, setting
     return () => mark('row', false)
   }, [dirty, mark])
   const nodes = useMemo(() => nodesOf(cells), [cells])
-  const pickLabels = editing && labels.length > 0
-  // 레이블 칸: 보기는 같은 자리에 칩으로 (높이는 고치기의 선택지 줄과 같게), 만든 레이블이 없으면 고치기에 설정으로 가는 한 줄
+  // 책 레이블 칸: 보기는 붙인 차례의 칩으로. 둘 이상이면 어느 선반에 서는지 글로도
+  const worn = labelsInOrder(book.labelIds, labels)
   const labelView: RenderFieldMap = {
     labelIds: () => (
       <div className="lig-field">
-        <div className="lig-field-size lig-field-size--options" aria-hidden="true">
-          {labels.map((l) => (
-            <span key={l.id} className="lig-field-size__option" data-text={l.name} />
-          ))}
+        <div className="lig-field-view">{book.labelIds.length ? <LabelChips labels={worn} max={99} named /> : '-'}
+          {worn.length > 1 && <span className="bs-shelf">꽂을 선반: {worn[0].name}</span>}
         </div>
-        <div className="lig-field-view">{editing ? <Link to={settingsTo}>설정에서 레이블을 만든다 ↗</Link> : book.labelIds.length ? <LabelChips labels={labelsOfRow(book.labelIds, labels)} max={99} named /> : '-'}</div>
       </div>
     ),
   }
@@ -335,7 +364,10 @@ function BookDetail({ id, book, raw, table, cells: given, guard, labels, setting
       )
     },
   }
-  const renderField = { ...(!pickLabels && labelView), ...(!editing && exampleView) }
+  const form = editing ? edit.value : toForm(raw, cells)
+  const change = (next: FormData) => edit.change(pairColors(next, form))
+  const now = { title: String(form.title ?? ''), author: String(form.author ?? ''), publisher: String(form.publisher ?? ''), ...colorsIn(form) } // 고치는 동안의 표지는 적는 대로 바뀐다
+  const renderField = { ...(editing ? pickLabels : { ...labelView, ...exampleView }), ...colorCells(now, editing) }
   const note = noteLinkOf(book.noteUrl)
   const state = stateText(book)
   const by = [book.author, book.reading && (state === '읽는 중' ? state : `읽는 중 ${state}`)].filter(Boolean).join(' · ') // 책장의 책 아래에는 표시만 있다
@@ -343,14 +375,19 @@ function BookDetail({ id, book, raw, table, cells: given, guard, labels, setting
     <div className="kb-exp" id={id} ref={root}>
       <div className="kb-exp__head">
         <Head size="sm" actions={<EditBar edit={edit} root={root} onTrash={() => guard.ask(() => void edit.trash(), '버리고 지우기')} />}>
-          <p className="kb-exp__title">
-            <strong>{book.title}</strong>
-          </p>
-          {by && <p className="kb-sec__note">{by}</p>}
+          <div className="bs-head">
+            <Cover book={now} />
+            <div>
+              <p className="kb-exp__title">
+                <strong>{book.title}</strong>
+              </p>
+              {by && <p className="kb-sec__note">{by}</p>}
+            </div>
+          </div>
         </Head>
         <EditError edit={edit} />
         <Cells cells={edit.adapter}>
-          <LigandLayout nodes={nodes} value={editing ? edit.value : toForm(raw, cells)} mode={editing ? 'edit' : 'view'} renderField={renderField} onChange={edit.change} />
+          <LigandLayout nodes={nodes} value={form} mode={editing ? 'edit' : 'view'} renderField={renderField} onChange={change} />
         </Cells>
         {editing && EXAMPLE_NOTE}
       </div>

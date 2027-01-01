@@ -1,5 +1,5 @@
 // 레이블 (docs/plan/plan-labels.md, 이슈 #89): 형 · 거르기 규칙 · 칩. 설정의 레이블 칸은 widgets/label-settings
-export { createLabel, getLabels, getLabelUsage, orderLabels, patchLabel, restoreLabel, trashLabel, type LabelInput } from './api/labels'
+export { createLabel, getLabels, getLabelSides, getLabelUsage, orderLabels, patchLabel, restoreLabel, trashedIn, trashLabel, type LabelInput } from './api/labels'
 export {
   byPosition,
   CHIP_MAX,
@@ -11,6 +11,7 @@ export {
   LABEL_COLORS,
   LABEL_DESC_MAX,
   LABEL_FILTER_MAX,
+  LABEL_IDS_MAX,
   LABEL_NAME_MAX,
   labelIdsOf,
   labelParam,
@@ -30,6 +31,7 @@ export {
   type Label,
   type LabelColor,
   type LabelFilter,
+  type LabelScope,
   type LabelUsage,
 } from './model/types'
 export { LabelChip, LabelChips } from './ui/LabelChip'

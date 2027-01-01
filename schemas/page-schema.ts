@@ -3,6 +3,7 @@
 //
 // 층: 칸(ligand) < 뷰(form · list · week-grid) < 페이지(이 파일 하나) < 페르소나(껍데기 스키마)
 
+import { cleanDress, type CardCss, type CardLook } from './card-look.ts'
 import { DOC_NAME_HINT, isDocName } from './document-name.ts'
 import { checkLayout, MEMO_ID, shapeOf, type CardShape, type HomeBox } from './home-cards.ts'
 import { hint, quote, tooMany, unknownKeys } from './unknown-keys.ts'
@@ -20,7 +21,8 @@ export type Option = { value: string | number; label: string }
 // order = 옵션 차례 (source.order와 같은 약속, '-'면 큰 것부터). 없으면 id 차례 — 레이블은 ['position'] (docs/plan/plan-labels.md 8-2절)
 // 선택지 = 켠 페르소나 모두. 목록은 화면이 제 것으로 채운다 — 사용자가 만든 페르소나의 이름이 서버의 답과 이 파일에 실리지 않는다 (docs/security/security-persona-create.md PC18)
 export const PERSONA_OPTIONS = 'personas'
-export type OptionsFrom = { from: string; value: string; label: string; order?: string[] }
+// only = 그 필드가 이 값인 줄만 (레이블은 쓰는 곳이 둘이다 — docs/plan/plan-bookshelf.md 15절). 필드가 비어 온 줄은 아직 가르지 않은 것이라 남긴다
+export type OptionsFrom = { from: string; value: string; label: string; order?: string[]; only?: Record<string, string> }
 
 export type PageCell = {
   key: string // = 바인딩된 표의 필드
@@ -90,7 +92,10 @@ export type HomeWeight = (typeof HOME_WEIGHTS)[number]
 //   shortcut = 바로가기: 줄을 읽지 않고 누르면 한 곳을 연다 (to — plan-persona-home-next.md 새 9-6 · security-home-cards.md HC26)
 //   heading = 구분 제목: 자료도 갈 곳도 없는 글 한 줄 (title) — 카드 무리를 나눈다 (새 9-10)
 //   document = 자료 폴더의 마크다운 문서 하나 (doc — docs/spec/spec-document-card.md). 글은 선언에 싣지 않고 카드가 제 길로 읽는다
-export const HOME_SOURCE_KINDS = ['table', 'file', 'spec', 'external', 'shortcut', 'heading', 'document'] as const
+//   calendar = 이번 달과 오늘 (week · holidays — docs/plan/plan-home-calendar.md 14절). 사람의 자료를 읽지 않는다
+export const HOME_SOURCE_KINDS = ['table', 'file', 'spec', 'external', 'shortcut', 'heading', 'document', 'calendar'] as const
+export const WEEK_STARTS = ['sunday', 'monday'] as const
+export type WeekStart = (typeof WEEK_STARTS)[number]
 export type HomeSourceKind = (typeof HOME_SOURCE_KINDS)[number]
 // 거름 하나 (줄을 채울 때 — 단위 2): today = 오늘 · week = 이번 주 (날짜 · 때 필드) · empty = 필드가 빔 (빈 목록도) · yes = 참/거짓 필드가 참 ·
 // label = value에 적은 이름의 레이블이 붙음 (labelIds에서만 — docs/plan/plan-persona-home-next.md 새 4) ·
@@ -109,6 +114,8 @@ export type HomeSource = {
   to?: string // shortcut: 저장된 링크의 번호(link:40) 또는 이 페르소나의 화면 이름 그대로, 자유 페이지(b/<id>). 주소를 적는 칸은 없다
   doc?: string // document: 문서의 이름 (document-name.ts). 경로를 적는 칸은 없다
   from?: 'end' // document: 끝에서부터 보인다. 없으면 처음부터
+  week?: WeekStart // calendar: 한 주의 첫날. 안 적으면 일요일
+  holidays?: boolean // calendar: 공휴일을 보인다. 안 적으면 보인다
   show?: 'count' | 'table' // table: 안 적으면 목록 · 'count' = 줄 대신 거름을 지난 줄의 수 하나 (세기 카드 — row를 쓰지 않는다) · 'table' = 같은 줄을 표로 (첫 열 = row.text, 나머지 열 = 앞글 · 딸린 수 · 곁글. docs/plan/plan-table-card.md)
   row?: HomeRowShow // table: 줄에 보일 필드 (schema:check가 확인). 옵션 이름 · 옵션 차례는 activity 화면의 페이지 스키마 칸에서
 }
@@ -148,6 +155,8 @@ export type HomeSection = {
   activity?: string // 누르면 가는 활동 화면 (깊이 2 아래 route — 페르소나 정의의 활동 · 옆 패널 path)
   area?: string // 부모: 설정의 맡는 영역 값. 맡지 않으면 섹션 대신 맨 아래 한 줄로 (정한 것 9)
   note?: string // 선언에 남기는 메모 (화면에 안 보임)
+  look?: CardLook // 꾸밈 (card-look.ts). 검사가 따로다: 틀린 값만 빠지고 카드는 그려진다
+  css?: CardCss // 손으로 적은 스타일 (card-look.ts)
 }
 export type HomePageSchema = {
   $schema?: string
@@ -170,8 +179,8 @@ const PAGE_KEYS = ['$schema', 'id', 'persona', 'route', 'title', 'view', 'source
 const CELL_KEYS = ['key', 'label', 'type', 'options', 'placeholder', 'rows', 'span', 'required', 'maxFractionDigits'] as const satisfies readonly (keyof PageCell)[]
 const HOME_KEYS = ['$schema', 'id', 'persona', 'route', 'title', 'view', 'sections', 'layout', 'note'] as const satisfies readonly (keyof HomePageSchema)[]
 const NOT_HOME_KEYS = ['source', 'cells', 'summary', 'expand', 'modes', 'group', 'nutrition']
-export const SECTION_KEYS = ['id', 'title', 'weight', 'source', 'icon', 'color', 'empty', 'activity', 'area', 'note'] as const satisfies readonly (keyof HomeSection)[]
-export const SECTION_SOURCE_KEYS = ['kind', 'ref', 'of', 'table', 'order', 'filter', 'row', 'show', 'to', 'doc', 'from'] as const satisfies readonly (keyof HomeSource)[]
+export const SECTION_KEYS = ['id', 'title', 'weight', 'source', 'icon', 'color', 'empty', 'activity', 'area', 'note', 'look', 'css'] as const satisfies readonly (keyof HomeSection)[]
+export const SECTION_SOURCE_KEYS = ['kind', 'ref', 'of', 'table', 'order', 'filter', 'row', 'show', 'to', 'doc', 'from', 'week', 'holidays'] as const satisfies readonly (keyof HomeSource)[]
 export const SECTION_ROW_KEYS = ['label', 'text', 'meta', 'counts'] as const satisfies readonly (keyof HomeRowShow)[]
 export const SECTION_COUNT_KEYS = ['label', 'table', 'by', 'except', 'alive'] as const satisfies readonly (keyof HomeCount)[]
 
@@ -210,7 +219,7 @@ export function checkPageSchema(raw: unknown, where = '페이지 스키마'): st
       else if (typeof c.options === 'string') {
         if (c.options !== PERSONA_OPTIONS) bad(`cells[${i}] (${String(c.key)}): options에 글로 적을 수 있는 것은 "${PERSONA_OPTIONS}"뿐`)
         else if (c.type !== 'checkbox-group') bad(`cells[${i}] (${String(c.key)}): options "${PERSONA_OPTIONS}"는 checkbox-group에만`)
-      } else known(`cells[${i}].options`, c.options, ['from', 'value', 'label', 'order'])
+      } else known(`cells[${i}].options`, c.options, ['from', 'value', 'label', 'order', 'only'])
       if (typeof c.key !== 'string' || typeof c.label !== 'string') bad(`cells[${i}]: key · label이 필요`)
       if (!(CELL_TYPES as readonly string[]).includes(String(c.type))) bad(`cells[${i}] (${String(c.key)}): type "${String(c.type)}"는 없는 칸`)
       const needsOptions = c.type === 'select' || c.type === 'radio-group' || c.type === 'checkbox-group'
@@ -219,6 +228,8 @@ export function checkPageSchema(raw: unknown, where = '페이지 스키마'): st
         bad(`cells[${i}] (${String(c.key)}): options.from · value · label이 필요`)
       if (isObj(c.options) && c.options.order !== undefined && (!Array.isArray(c.options.order) || !c.options.order.every((k) => typeof k === 'string')))
         bad(`cells[${i}] (${String(c.key)}): options.order는 필드 이름의 목록`)
+      if (isObj(c.options) && c.options.only !== undefined && (!isObj(c.options.only) || !Object.values(c.options.only).every((v) => typeof v === 'string')))
+        bad(`cells[${i}] (${String(c.key)}): options.only는 { 필드: "값" }`)
     })
   if (raw.expand !== undefined) {
     if (raw.view !== 'list') bad('expand는 list 뷰에서만')
@@ -266,7 +277,7 @@ function checkHome(raw: Record<string, unknown>, where: string): string[] {
   const ids = new Set<string>()
   let leads = 0
   raw.sections.forEach((s, i) => {
-    checkHomeSection(s).forEach((m) => bad(`sections[${i}]: ${m}`))
+    for (const m of [...checkHomeSection(s), ...cleanDress(s).problems]) bad(`sections[${i}]: ${m}`)
     if (!isObj(s)) return
     if (typeof s.id === 'string') {
       if (ids.has(s.id)) bad(`sections[${i}]: id "${s.id}"가 겹친다`)
@@ -283,7 +294,7 @@ function checkHome(raw: Record<string, unknown>, where: string): string[] {
   return errors
 }
 
-// 섹션(카드) 하나의 모양. 저장소의 home.json과 내 카드 파일(home-cards.ts)이 같은 검사를 지난다. 까닭 글 = 자리: 무엇이 틀렸나 — 쓸 수 있는 것
+// 섹션(카드) 하나의 모양. 저장소의 home.json과 내 카드 파일(home-cards.ts)이 같은 검사를 지난다. 꾸밈(look · css)의 값은 card-look.ts가 따로 본다. 까닭 글 = 자리: 무엇이 틀렸나 — 쓸 수 있는 것
 export function checkHomeSection(s: unknown): string[] {
   if (!isObj(s)) return ['{ }로 감싼 카드 하나여야 한다']
   const errors = unknownKeys('', s, SECTION_KEYS)
@@ -339,6 +350,11 @@ export function checkHomeSection(s: unknown): string[] {
     if (src.from !== undefined && src.from !== 'end') bad('source.from', `${quote(src.from)}은 없는 값 — 끝에서부터 보이려면 "end", 처음부터면 적지 않는다`)
     if (s.activity !== undefined) bad('activity', '문서 카드에는 쓰지 않는다 — "열기"가 그 문서의 화면으로 간다')
   } else for (const k of ['doc', 'from'] as const) if (src[k] !== undefined) bad(`source.${k}`, 'kind가 "document"일 때만 쓴다')
+  if (src.kind === 'calendar') {
+    if (src.week !== undefined && !WEEK_STARTS.some((w) => w === src.week)) bad('source.week', `${quote(src.week)}은 없는 값 — "sunday"나 "monday". 안 적으면 일요일`)
+    if (src.holidays !== undefined && typeof src.holidays !== 'boolean') bad('source.holidays', `${quote(src.holidays)}은 없는 값 — 따옴표 없는 true나 false. 안 적으면 보인다`)
+    if (s.activity !== undefined) bad('activity', '달력 카드에는 쓰지 않는다 — 누르면 가는 화면이 없다')
+  } else for (const k of ['week', 'holidays'] as const) if (src[k] !== undefined) bad(`source.${k}`, 'kind가 "calendar"일 때만 쓴다')
   if (src.kind === 'heading' && s.activity !== undefined) bad('activity', '구분 제목에는 쓰지 않는다 — 누르는 자리가 아니다')
   if (src.show !== undefined) {
     if (src.show === 'table') {

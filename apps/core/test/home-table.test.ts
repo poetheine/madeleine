@@ -71,6 +71,30 @@ describe('모양 검사 (HC52)', () => {
   })
 })
 
+describe('목록 ↔ 표 ↔ 세기 (#269)', () => {
+  const go = (from: Any, ...to: ('list' | 'table' | 'count')[]) => to.reduce((d, look) => withLook(d.source, look, d.kept), { source: from } as ReturnType<typeof withLook>)
+  const then = (d: Any, edit: (row: Any) => Any) => ({ ...d, source: { ...d.source, row: edit(d.source.row) } })
+  const words = startSource('portal.keywords') as Any
+  const back = (d: Any) => withLook(d.source, 'list', d.kept).source.row
+  it('표에서 열을 더하거나 옮긴 뒤 목록으로 돌아와도, 표가 저절로 더한 레이블은 따라오지 않는다', () => {
+    const table = go(words, 'table')
+    expect(table.source.row!.meta).toEqual(['labelIds', 'updatedAt'])
+    expect(back(table)).toEqual(words.row)
+    expect(back(then(table, (r) => addColumn(r, 'note'))).meta).toEqual(['updatedAt', 'note'])
+    expect(back(then(table, (r) => ({ ...r, meta: ['updatedAt', 'labelIds'] })))).toEqual(words.row)
+    expect(back(then(table, (r) => ({ ...r, meta: ['labelIds'] }))).meta).toEqual(['labelIds']) // 날짜를 뺀 것은 사람이다
+    expect(withLook({ ...table.source, row: addColumn(table.source.row!, 'note') } as Any, 'list').source.row!.meta).toEqual(['updatedAt', 'note']) // 저장한 표를 다시 열어 고친 때
+    expect([back(go(words, 'table', 'count', 'table')), back(go(words, 'table', 'count')), back(go(words, 'count', 'table'))]).toEqual([words.row, words.row, words.row])
+  })
+  it('목록에서 사람이 고른 레이블은 표를 다녀와도 그대로다', () => {
+    for (const meta of [['labelIds', 'updatedAt'], ['updatedAt', 'labelIds'], ['labelIds']]) expect([meta, back(go({ ...words, row: { text: 'term', meta } }, 'table')).meta]).toEqual([meta, meta])
+    const ceo = { ...words, row: { text: 'term', meta: ['updatedAt'], counts: [COUNT] } }
+    expect(back(go(ceo, 'table'))).toEqual(ceo.row)
+    expect(back(go(LINKS_URL, 'table'))).toEqual(LINKS_URL.row) // 표가 그리지 않는 주소 칸도
+  })
+  const LINKS_URL = { ...LINKS, row: { text: 'label', meta: ['url', 'createdAt'] } } as Any
+})
+
 describe('자료와 칸은 목록과 같은 검사 (HC53)', () => {
   it('닫힌 자료 · 화면 없는 자료는 표로도 까닭이고, 까닭이 목록과 같다', () => {
     for (const table of [...CLOSED_TABLES, 'portal.memos', 'portal.library', 'portal.edits', 'portal.labels', 'parent.shopping', 'nope']) {
@@ -107,6 +131,14 @@ describe('확인의 판정 (HC57)', () => {
   it('확인 창의 말은 좁아서 숨을 열까지 모두 말하고, 그리지 않는 주소는 말하지 않는다', () => {
     const said = describeCard(tableOf({ text: 'label', label: 'labelIds', counts: [COUNT], meta: ['url', 'note'] }) as Any).find((x) => x.what === '보이는 꼴')!.text
     expect(said).toBe('표 — 링크 이름 · 갈 곳 · 붙은 레이블 · 키워드 · 메모')
+  })
+  it('목록에도 사이트 주소가 보인다고 말한다. 새로 링크를 보이게 되는 때마다 (#269)', () => {
+    const look = (c: Any) => describeCard(c).find((x) => x.what === '보이는 꼴')!.text
+    expect(look(card({ ...LINKS, row: { text: 'label', meta: ['url', 'createdAt'] } }))).toBe('목록 — 링크 이름 · 갈 곳(사이트 주소) · 저장한 때')
+    expect(look(card({ kind: 'table', table: 'portal.keywords', row: { text: 'term', meta: ['updatedAt'] } }))).toBe('목록 — 키워드 · 고친 때')
+    const say = '줄마다 갈 곳(사이트 주소)이 함께 보임'
+    const [words, note] = [section(card({ kind: 'table', table: 'portal.keywords', row: { text: 'term' } })), section(card({ kind: 'file', ref: '-' }))]
+    for (const [a, b, says] of [[words, list, true], [note, list, true], [count, list, true], [count, table, true], [words, count, false], [list, table, false], [list, list, false], [list, words, false]] as const) expect(waits(a, b).includes(say)).toBe(says)
   })
 })
 
@@ -255,6 +287,26 @@ describe('값은 제 열 아래에 (HC54)', () => {
     const [one, two] = lines()
     expect([one.slice(0, 4), two.slice(0, 4)]).toEqual([['링크 1', 'host1.example', '2', '메모 하나'], ['링크 2', 'host2.example', '0', '']])
     expect([one[4] !== '', one[4]]).toEqual([true, two[4]])
+  })
+})
+
+describe('키워드의 줄 (#269)', () => {
+  const words = (over: object = {}) => card({ kind: 'table', table: 'portal.keywords', row: { text: 'term', meta: ['updatedAt'] }, ...over })
+  it('페르소나의 홈에서도 누르면 그 키워드를 펼친 키워드 화면으로 간다. 목록도 표도. 갈무리 보기에는 고리가 없다', async () => {
+    rows = { 'portal.keywords': [{ id: 7, term: '낱말 7', labelIds: [], updatedAt: '2026-12-02T00:00:00Z' }] }
+    for (const [persona, home] of [['ceo', '/cns/ceo'], ['writer', '/gliam/writer']])
+      for (const over of [{}, { show: 'table' }]) {
+        await open(persona, words(over))
+        const links = () => all('[data-card] :is(.home-card__rows, .home-card__table) a') as HTMLAnchorElement[]
+        await until(() => links().length === 1, '고리')
+        expect([persona, links()[0].getAttribute('href')]).toEqual([persona, `${home}/keywords?open=7`])
+        if (EDITION.capture) {
+          capture(true)
+          await until(() => links().length === 0, '갈무리 보기')
+          capture(false)
+        }
+        root?.unmount()
+      }
   })
 })
 
